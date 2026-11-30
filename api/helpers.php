@@ -476,6 +476,9 @@ function elips_session_apply(array $user): void
     $_SESSION['user_id'] = (int) $user['id'];
     $_SESSION['logged_in_at'] = gmdate('c');
     $_SESSION['session_version'] = (int) $user['session_version'];
+    if (function_exists('elips_record_login')) {
+        elips_record_login((int) $user['id']);
+    }
 }
 
 // ---------- Rate limit percobaan gagal ----------

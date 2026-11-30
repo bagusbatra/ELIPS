@@ -11,6 +11,8 @@ require __DIR__ . '/db.php';
 require __DIR__ . '/helpers.php';
 require __DIR__ . '/snapshot.php';
 require __DIR__ . '/actions.php';
+require __DIR__ . '/self_service.php';
+require __DIR__ . '/user_activity.php';
 
 if (session_status() === PHP_SESSION_NONE) {
     session_set_cookie_params([
@@ -71,7 +73,9 @@ try {
     }
 
     elips_sync_class_status();
-    $result = elips_dispatch($action, $payload);
+    $result = elips_self_service_dispatch($action, $payload)
+        ?? elips_user_activity_dispatch($action, $payload)
+        ?? elips_dispatch($action, $payload);
     // Aksi baca-saja / publik / keuangan tidak perlu snapshot penuh
     // (data pembayaran & biodata sengaja tidak ikut snapshot).
     $noSnapshot = [
@@ -83,6 +87,8 @@ try {
         'tutor.document.remove', 'tutor.activationComplete',
         'cert.queue', 'cert.issue', 'cert.mine', 'cert.verify',
         'payment.markPaid', 'payment.verify', 'payment.void', 'payment.settings.get', 'payment.settings.save',
+        'user.activity', 'account.password', 'request.leave.list', 'request.leave.create', 'request.leave.cancel',
+        'request.overtime.list', 'request.overtime.create', 'request.overtime.cancel',
     ];
     // Portal tentor (tp.*) dan halaman publikasi (cp.*) memuat datanya sendiri per halaman, tanpa snapshot.
     if ($result['ok'] && !in_array($action, $noSnapshot, true) && strpos($action, 'tp.') !== 0 && strpos($action, 'cp.') !== 0) {

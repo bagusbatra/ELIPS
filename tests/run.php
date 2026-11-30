@@ -461,9 +461,28 @@ $mkt = new Client($base);
 $mkt->api('auth.login', ['email' => 'dewi.karyawan@example.com', 'password' => 'elips123']);
 $badge = json_decode($mkt->req('GET', '/api/index.php?action=badges')['body'], true);
 t('badges karyawan non-keuangan kosong', ($badge['data'] ?? null) === []);
-$html = $clients['admin']->get('/admin/registrations.php')['body'];
+$html = $clients['admin']->get('/admin/users.php')['body'];
 t('sidebar admin memuat badge merah dengan angka dari server',
     (bool) preg_match('/data-badge="registrationsNew" data-count="' . $newCount . '"/', $html));
+t('Kelola Pengguna memuat kartu ringkasan dan tab Pendaftar',
+    strpos($html, 'id="usStats"') !== false && strpos($html, 'id="uscat-pendaftar"') !== false && strpos($html, 'id="usRegPanel"') !== false);
+t('sidebar tidak lagi memuat menu Pendaftaran Siswa', strpos($html, 'Pendaftaran Siswa') === false);
+$redir = $clients['admin']->req('GET', '/admin/registrations.php');
+t('registrations.php dialihkan ke tab Pendaftar',
+    in_array($redir['code'], [301, 302], true) && strpos($redir['loc'], 'kategori=pendaftar') !== false, $redir['code'] . ' ' . $redir['loc']);
+$redir = $clients['admin']->req('GET', '/admin/enrollment.php');
+t('enrollment.php dialihkan ke tab Siswa',
+    in_array($redir['code'], [301, 302], true) && strpos($redir['loc'], 'kategori=siswa') !== false, $redir['code'] . ' ' . $redir['loc']);
+// Aktivitas masuk: login dicatat, hanya admin yang boleh melihat.
+$act = $clients['admin']->api('user.activity');
+$adminId = (int) $pdo->query("SELECT id FROM users WHERE email = 'admin@example.com'")->fetchColumn();
+t('user.activity memuat catatan masuk admin',
+    !empty($act['ok']) && isset($act['data'][(string) $adminId]['lastLoginAt']) && (int) $act['data'][(string) $adminId]['loginCount'] >= 1, json_encode($act));
+t('user.activity tanpa snapshot', !isset($act['snapshot']));
+$res = $clients['peserta']->api('user.activity');
+t('user.activity ditolak untuk non-admin', empty($res['ok']), $res['message'] ?? '');
+$res = (new Client($base))->api('user.activity');
+t('user.activity ditolak untuk tamu', empty($res['ok']), $res['message'] ?? '');
 $html = $clients['admin']->get('/admin/users.php')['body'];
 t('badge tampil di semua halaman admin', strpos($html, 'nav-badge-red') !== false);
 

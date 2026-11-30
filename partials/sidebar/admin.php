@@ -7,8 +7,62 @@ try {
 } catch (Throwable $e) {
     error_log('[ELIPS badge] ' . $e->getMessage());
 }
+// Mode "dash-glass": sidebar tetap, menu dikelompokkan dan bisa dibuka-tutup.
+$__glass = strpos((string) ($page['body_class'] ?? ''), 'dash-glass') !== false;
+
+// [file, ikon, label, kunci badge|null]
+$__menu = [
+    ['id' => 'pengguna', 'label' => 'Pengguna', 'icon' => 'people', 'items' => [
+        ['users', 'people', 'Kelola Pengguna', ['registrationsNew', 'resetRequests']],
+    ]],
+    ['id' => 'akademik', 'label' => 'Akademik', 'icon' => 'mortarboard', 'items' => [
+        ['courses', 'journal-bookmark', 'Kelola Kursus', null],
+        ['academic', 'diagram-3', 'Kurikulum &amp; Kelas', null],
+        ['schedule', 'calendar-week', 'Kalender &amp; Jadwal', null],
+    ]],
+    ['id' => 'keuangan', 'label' => 'Keuangan &amp; Sertifikat', 'icon' => 'wallet2', 'items' => [
+        ['payments', 'cash-coin', 'Pembayaran', 'unpaidInvoices'],
+        ['certificate-issue', 'patch-check', 'Terbit Sertifikat', null],
+        ['certificates', 'award', 'Kelola Sertifikat', null],
+    ]],
+    ['id' => 'operasional', 'label' => 'Operasional', 'icon' => 'kanban', 'items' => [
+        ['reports', 'file-earmark-bar-graph', 'Laporan', null],
+        ['attendance-recap', 'calendar2-check', 'Rekap Absensi', null],
+        ['shifts', 'clock-history', 'Shift Karyawan', null],
+        ['letters', 'envelope-paper', 'Surat Menyurat', null],
+        ['notifications', 'envelope', 'Notifikasi', null],
+    ]],
+    ['id' => 'sistem', 'label' => 'Sistem', 'icon' => 'sliders', 'items' => [
+        ['audit', 'clock-history', 'Audit Trail', null],
+        ['settings', 'gear', 'Pengaturan', null],
+    ]],
+];
+$__badgeMeta = [
+    'resetRequests' => ['nav-badge-red', 'Permintaan reset sandi'],
+    'registrationsNew' => ['nav-badge-red', 'Pendaftar siswa baru'],
+    'unpaidInvoices' => ['nav-badge-yellow', 'Siswa aktif belum lunas'],
+];
+$__renderLink = function (array $it) use ($__badges, $__badgeMeta): void {
+    [$file, $icon, $label, $badge] = $it;
+    $path = 'admin/' . $file . '.php';
+    ?>
+        <a href="<?= url($path) ?>" class="dashboard-nav-link<?= nav_active($path) ?>">
+            <i class="bi bi-<?= $icon ?>"></i>
+            <span><?= $label ?></span>
+<?php foreach ((array) $badge as $__key): [$cls, $title] = $__badgeMeta[$__key]; $n = (int) $__badges[$__key]; ?>
+            <span class="nav-badge <?= $cls ?>" data-badge="<?= $__key ?>" data-count="<?= $n ?>"<?= $n > 0 ? '' : ' hidden' ?><?= $title !== '' ? ' title="' . $title . '"' : '' ?>><?= $n ?></span>
+<?php endforeach; ?>
+        </a>
+<?php
+};
 ?>
-<aside class="dashboard-sidebar">
+<aside class="dashboard-sidebar" id="dashboardSidebar">
+<?php if ($__glass): ?>
+    <a href="<?= url('admin/dashboard.php') ?>" class="dashboard-brand">
+        <i class="bi bi-mortarboard-fill"></i>
+        <span>ELIPS LMS</span>
+    </a>
+<?php endif; ?>
     <div class="dashboard-sidebar-header">
         <div class="dashboard-user">
             <div class="dashboard-avatar">AD</div>
@@ -18,78 +72,40 @@ try {
             </div>
         </div>
     </div>
-    <nav class="dashboard-nav">
-        <a href="<?= url('admin/dashboard.php') ?>" class="dashboard-nav-link<?= nav_active('admin/dashboard.php') ?>">
-            <i class="bi bi-speedometer2"></i>
-            <span>Dashboard</span>
-        </a>
-        <a href="<?= url('admin/users.php') ?>" class="dashboard-nav-link<?= nav_active('admin/users.php') ?>">
-            <i class="bi bi-people"></i>
-            <span>Kelola Pengguna</span>
-            <span class="nav-badge nav-badge-red" data-badge="resetRequests" data-count="<?= (int) $__badges['resetRequests'] ?>"<?= $__badges['resetRequests'] > 0 ? '' : ' hidden' ?> title="Permintaan reset sandi"><?= (int) $__badges['resetRequests'] ?></span>
-        </a>
-        <a href="<?= url('admin/courses.php') ?>" class="dashboard-nav-link<?= nav_active('admin/courses.php') ?>">
-            <i class="bi bi-journal-bookmark"></i>
-            <span>Kelola Kursus</span>
-        </a>
-        <a href="<?= url('admin/academic.php') ?>" class="dashboard-nav-link<?= nav_active('admin/academic.php') ?>">
-            <i class="bi bi-diagram-3"></i>
-            <span>Kurikulum &amp; Kelas</span>
-        </a>
-        <a href="<?= url('admin/schedule.php') ?>" class="dashboard-nav-link<?= nav_active('admin/schedule.php') ?>">
-            <i class="bi bi-calendar-week"></i>
-            <span>Kalender &amp; Jadwal</span>
-        </a>
-        <a href="<?= url('admin/enrollment.php') ?>" class="dashboard-nav-link<?= nav_active('admin/enrollment.php') ?>">
-            <i class="bi bi-person-check"></i>
-            <span>Penugasan Siswa</span>
-        </a>
-        <a href="<?= url('admin/registrations.php') ?>" class="dashboard-nav-link<?= nav_active('admin/registrations.php') ?>">
-            <i class="bi bi-person-plus"></i>
-            <span>Pendaftaran Siswa</span>
-            <span class="nav-badge nav-badge-red" data-badge="registrationsNew" data-count="<?= (int) $__badges['registrationsNew'] ?>"<?= $__badges['registrationsNew'] > 0 ? '' : ' hidden' ?>><?= (int) $__badges['registrationsNew'] ?></span>
-        </a>
-        <a href="<?= url('admin/payments.php') ?>" class="dashboard-nav-link<?= nav_active('admin/payments.php') ?>">
-            <i class="bi bi-cash-coin"></i>
-            <span>Pembayaran</span>
-            <span class="nav-badge nav-badge-yellow" data-badge="unpaidInvoices" data-count="<?= (int) $__badges['unpaidInvoices'] ?>"<?= $__badges['unpaidInvoices'] > 0 ? '' : ' hidden' ?> title="Siswa aktif belum lunas"><?= (int) $__badges['unpaidInvoices'] ?></span>
-        </a>
-        <a href="<?= url('admin/certificate-issue.php') ?>" class="dashboard-nav-link<?= nav_active('admin/certificate-issue.php') ?>">
-            <i class="bi bi-patch-check"></i>
-            <span>Terbit Sertifikat</span>
-        </a>
-        <a href="<?= url('admin/certificates.php') ?>" class="dashboard-nav-link<?= nav_active('admin/certificates.php') ?>">
-            <i class="bi bi-award"></i>
-            <span>Kelola Sertifikat</span>
-        </a>
-        <a href="<?= url('admin/reports.php') ?>" class="dashboard-nav-link<?= nav_active('admin/reports.php') ?>">
-            <i class="bi bi-file-earmark-bar-graph"></i>
-            <span>Laporan</span>
-        </a>
-        <a href="<?= url('admin/attendance-recap.php') ?>" class="dashboard-nav-link<?= nav_active('admin/attendance-recap.php') ?>">
-            <i class="bi bi-calendar2-check"></i>
-            <span>Rekap Absensi</span>
-        </a>
-        <a href="<?= url('admin/shifts.php') ?>" class="dashboard-nav-link<?= nav_active('admin/shifts.php') ?>">
-            <i class="bi bi-clock-history"></i>
-            <span>Shift Karyawan</span>
-        </a>
-        <a href="<?= url('admin/letters.php') ?>" class="dashboard-nav-link<?= nav_active('admin/letters.php') ?>">
-            <i class="bi bi-envelope-paper"></i>
-            <span>Surat Menyurat</span>
-        </a>
-        <a href="<?= url('admin/notifications.php') ?>" class="dashboard-nav-link<?= nav_active('admin/notifications.php') ?>">
-            <i class="bi bi-envelope"></i>
-            <span>Notifikasi</span>
-        </a>
-        <a href="<?= url('admin/audit.php') ?>" class="dashboard-nav-link<?= nav_active('admin/audit.php') ?>">
-            <i class="bi bi-clock-history"></i>
-            <span>Audit Trail</span>
-        </a>
-        <a href="<?= url('admin/settings.php') ?>" class="dashboard-nav-link<?= nav_active('admin/settings.php') ?>">
-            <i class="bi bi-gear"></i>
-            <span>Pengaturan</span>
-        </a>
+    <nav class="dashboard-nav" aria-label="Menu admin">
+<?php $__renderLink(['dashboard', 'speedometer2', 'Dashboard', null]); ?>
+<?php foreach ($__menu as $__g):
+    $__hasActive = false;
+    foreach ($__g['items'] as $__it) {
+        if (nav_active('admin/' . $__it[0] . '.php') !== '') { $__hasActive = true; }
+    }
+    // Grup dengan satu menu tampil sebagai tautan biasa (tanpa akordeon).
+    if (count($__g['items']) === 1) { $__renderLink($__g['items'][0]); continue; }
+    if (!$__glass): foreach ($__g['items'] as $__it) { $__renderLink($__it); } continue; endif;
+?>
+        <div class="dashboard-nav-section<?= $__hasActive ? ' is-open has-active' : '' ?>" data-group="<?= $__g['id'] ?>">
+            <button type="button" class="dashboard-nav-group" aria-expanded="<?= $__hasActive ? 'true' : 'false' ?>" aria-controls="dnav-<?= $__g['id'] ?>">
+                <i class="bi bi-<?= $__g['icon'] ?> dng-icon"></i>
+                <span class="dng-label"><?= $__g['label'] ?></span>
+                <span class="dng-dot" hidden aria-label="Ada yang perlu ditindaklanjuti"></span>
+                <i class="bi bi-chevron-down dng-chev"></i>
+            </button>
+            <div class="dashboard-nav-items" id="dnav-<?= $__g['id'] ?>">
+                <div class="dashboard-nav-items-inner">
+<?php foreach ($__g['items'] as $__it) { $__renderLink($__it); } ?>
+                </div>
+            </div>
+        </div>
+<?php endforeach; ?>
     </nav>
+<?php if ($__glass): ?>
+    <div class="dashboard-sidebar-foot">
+        <a href="<?= url('admin/profile.php') ?>" class="dashboard-nav-link<?= nav_active('admin/profile.php') ?>"><i class="bi bi-person-circle"></i><span>Profil</span></a>
+        <a href="<?= url('index.php') ?>" class="dashboard-nav-link dashboard-nav-logout" data-logout><i class="bi bi-box-arrow-right"></i><span>Keluar</span></a>
+    </div>
+<?php endif; ?>
 </aside>
 <script src="<?= asset('js/admin-badges.js') ?>" defer></script>
+<?php if ($__glass): ?>
+<script src="<?= asset('js/dashboard-nav.js') ?>" defer></script>
+<?php endif; ?>
