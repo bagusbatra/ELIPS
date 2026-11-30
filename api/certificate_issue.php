@@ -227,6 +227,10 @@ function elips_cert_issue_one(int $classId, int $enrollmentId, array $actor): in
     if (!$student || !$course) {
         throw new ElipsError('Data peserta atau kursus tidak ditemukan.');
     }
+    $payBlock = elips_certificate_payment_block((int) $g['student_id'], (int) $g['course_id']);
+    if ($payBlock !== '') {
+        throw new ElipsError($payBlock);
+    }
     $structure = json_decode((string) $g['structure'], true) ?: [];
     $groups = [];
     foreach ($structure as $grp) {

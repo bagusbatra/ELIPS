@@ -150,7 +150,8 @@ function elips_invoice_recalc(int $invoiceId): array
                 ->execute([$status, $invoiceId]);
             elips_assign_student_number($invoiceId);
         } else {
-            $db->prepare('UPDATE invoices SET status = ?, updated_at = UTC_TIMESTAMP() WHERE id = ?')
+            // Pembayaran dibatalkan setelah lunas: kosongkan paid_at supaya lunas berikutnya bertanggal baru.
+            $db->prepare('UPDATE invoices SET status = ?, paid_at = NULL, updated_at = UTC_TIMESTAMP() WHERE id = ?')
                 ->execute([$status, $invoiceId]);
         }
         return ['paid' => $paid, 'due' => $due, 'status' => $status];
@@ -356,8 +357,15 @@ function elips_payment_store_proof(array $proof): array
 function elips_payment_parse_amount($raw): float
 {
     if (is_string($raw)) {
-        $raw = str_replace(['.', ' '], '', $raw);
-        $raw = str_replace(',', '.', $raw);
+        $raw = trim(str_replace([' ', 'Rp', 'rp'], '', $raw));
+        if (preg_match('/^\d{1,3}(\.\d{3})+(,\d{1,2})?$/', $raw)) {
+            // Format Indonesia: 1.500.000 atau 1.500.000,50
+            $raw = str_replace(',', '.', str_replace('.', '', $raw));
+        } elseif (preg_match('/^\d+,\d{1,2}$/', $raw)) {
+            $raw = str_replace(',', '.', $raw);
+        } elseif (!preg_match('/^\d+(\.\d{1,2})?$/', $raw)) {
+            $raw = str_replace(',', '', str_replace('.', '', $raw));
+        }
     }
     if (!is_numeric($raw)) {
         return 0.0;

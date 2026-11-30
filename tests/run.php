@@ -1402,6 +1402,14 @@ foreach ($res['data']['classes'] ?? [] as $qc) { if ((int) $qc['classId'] === $t
 t('antrean sertifikat memuat angkatan yang nilainya terkirim', $certQ !== null && count($certQ['students']) === 2, json_encode($res['message'] ?? ''));
 t('cert.queue ditolak untuk peserta dan anonim', empty($certStu->api('cert.queue')['ok']) && empty((new Client($base))->api('cert.queue')['ok']));
 t('cert.issue ditolak untuk peserta', empty($certStu->api('cert.issue', ['classId' => $tpClass, 'enrollmentIds' => [$e1]])['ok']));
+$payRow = $pdo->query("SELECT e.student_id, c.course_id FROM enrollments e JOIN classes c ON c.id = e.class_id WHERE e.id = " . (int) $e1)->fetch(PDO::FETCH_ASSOC);
+$pdo->prepare("INSERT INTO invoices (student_id, course_id, course_title, class_name, amount_due, status, created_at) VALUES (?, ?, 'Uji', 'Uji', 500000, 'unpaid', UTC_TIMESTAMP())")
+    ->execute([(int) $payRow['student_id'], (int) $payRow['course_id']]);
+$payInv = (int) $pdo->lastInsertId();
+$res = $certAdmin->api('cert.issue', ['classId' => $tpClass, 'enrollmentIds' => [$e1]]);
+t('sertifikat tidak terbit bila tagihan belum lunas', ($res['data']['issued'] ?? 0) === 0 && (int) $pdo->query("SELECT COUNT(*) FROM certificates WHERE enrollment_id = " . (int) $e1 . " AND status = 'publish'")->fetchColumn() === 0, json_encode($res));
+$pdo->exec("DELETE FROM invoices WHERE id = $payInv");
+t('parse nominal: 1.500.000 / 1500000.50 / 2,5', elips_payment_parse_amount('1.500.000') === 1500000.0 && elips_payment_parse_amount('1500000.50') === 1500000.5 && elips_payment_parse_amount('2,5') === 2.5);
 $res = $certAdmin->api('cert.issue', ['classId' => $tpClass, 'enrollmentIds' => [$e1, $e2]]);
 t('admin menerbitkan sertifikat peserta', !empty($res['ok']) && ($res['data']['issued'] ?? 0) === 2, json_encode($res));
 t('terbit ulang ditolak', empty($certAdmin->api('cert.issue', ['classId' => $tpClass, 'enrollmentIds' => [$e1]])['ok']));
