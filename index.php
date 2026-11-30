@@ -5,7 +5,7 @@ $page = [
     'title' => 'ELIPS LMS - Platform Pelatihan dan Kursus Bersertifikat',
     'description' => 'ELIPS LMS: platform pelatihan dan kursus dengan program unggulan 12 bulan di bidang Teknologi Informasi dan Desain Grafis, progres belajar terpantau, dan sertifikat yang dapat diverifikasi.',
     'css' => ['index'],
-    'body_class' => 'landing',
+    'body_class' => 'landing landing-top',
     'scripts' => ['@crud', 'ui', 'landing'],
     'navbar' => 'landing',
     'footer' => 'landing',
@@ -62,12 +62,41 @@ layout('page', $page);
                          alt="Sesi kolaborasi peserta program ELIPS"
                          onerror="this.onerror=null;this.src='<?= url('assets/img/hero-dummy.svg') ?>'">
                 </div>
+                <!-- Isi hero: di tengah foto penuh. Strip fakta di bawah. -->
                 <div class="lp-hero-card">
-                    <span class="lp-hero-tag">Platform pelatihan ELIPS</span>
                     <p class="lp-hero-title">Pelatihan terarah dengan sertifikat yang dapat diverifikasi.</p>
+                    <p class="lp-hero-sub">Program pelatihan dan kursus ELIPS dengan progres belajar terpantau dan program unggulan 12 bulan.</p>
                     <div class="lp-hero-cta">
                         <a class="lp-btn lp-btn-solid lp-btn-lg lp-btn-has-ic" href="#pelatihan"><span>Lihat pelatihan</span><span class="lp-btn-ic" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="M13 6l6 6-6 6"/></svg></span></a>
                         <a class="lp-btn lp-btn-line lp-btn-lg" href="#sertifikat">Cek sertifikat</a>
+                    </div>
+                </div>
+                <!-- Legalitas dan akreditasi lembaga. Logo ada di assets/img/legalitas/.
+                     Ubah nomor di sini bila ada pembaruan SK. -->
+                <div class="lp-hero-facts" role="list" aria-label="Legalitas dan akreditasi">
+                    <div class="lp-hero-fact" role="listitem">
+                        <span class="lp-hero-fact-logo"><img src="<?= url('assets/img/legalitas/logo-tut-wuri-handayani.png') ?>" width="211" height="214" alt="Logo Tut Wuri Handayani"></span>
+                        <span class="lp-hero-fact-txt">
+                            <span class="lp-hero-fact-issuer">SK Dinas Pendidikan</span>
+                            <strong>421.9/194/438.5.1/2021</strong>
+                            <span class="lp-hero-fact-sub">NPSN K9997165</span>
+                        </span>
+                    </div>
+                    <div class="lp-hero-fact" role="listitem">
+                        <span class="lp-hero-fact-logo"><img src="<?= url('assets/img/legalitas/logo-kabupaten-sidoarjo.png') ?>" width="227" height="204" alt="Logo Kabupaten Sidoarjo"></span>
+                        <span class="lp-hero-fact-txt">
+                            <span class="lp-hero-fact-issuer">SK Dinas Tenaga Kerja</span>
+                            <strong>35.15.119.2023</strong>
+                            <span class="lp-hero-fact-sub">Kabupaten Sidoarjo</span>
+                        </span>
+                    </div>
+                    <div class="lp-hero-fact" role="listitem">
+                        <span class="lp-hero-fact-logo"><img src="<?= url('assets/img/legalitas/logo-la-lpk.png') ?>" width="235" height="209" alt="Logo LA-LPK"></span>
+                        <span class="lp-hero-fact-txt">
+                            <span class="lp-hero-fact-issuer">Akreditasi LA-LPK</span>
+                            <strong>30/KALPK/IX/2026</strong>
+                            <span class="lp-hero-fact-sub">Nomor akreditasi</span>
+                        </span>
                     </div>
                 </div>
                 </div>
@@ -176,36 +205,6 @@ layout('page', $page);
                 </ol>
 
                 <a class="lp-btn lp-btn-solid lp-btn-lg lp-btn-has-ic lp-unggulan-cta" href="<?= url('index.php#pelatihan') ?>"><span>Daftar program unggulan</span><span class="lp-btn-ic" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="M13 6l6 6-6 6"/></svg></span></a>
-            </div>
-        </section>
-
-        <!-- Mitra kerja sama: marquee bergeser ke kanan tanpa henti.
-             Logo sementara diambil dari layanan placeholder internet;
-             ganti dengan logo mitra asli saat tersedia. Dua grup tetap identik. -->
-        <section class="lp-mitra" aria-label="Perusahaan mitra">
-            <div class="lp-marquee" role="group" aria-label="Logo perusahaan mitra">
-                <div class="lp-marquee-track">
-                    <div class="lp-marquee-group">
-                        <div class="lp-logo"><img src="https://placehold.co/160x48/e2e8f0/475569?text=Nusantara+Teknik" width="160" height="48" loading="lazy" alt="Nusantara Teknik"></div>
-                        <div class="lp-logo"><img src="https://placehold.co/160x48/e2e8f0/475569?text=Surya+Mandiri" width="160" height="48" loading="lazy" alt="Surya Mandiri"></div>
-                        <div class="lp-logo"><img src="https://placehold.co/160x48/e2e8f0/475569?text=Arunika+Digital" width="160" height="48" loading="lazy" alt="Arunika Digital"></div>
-                        <div class="lp-logo"><img src="https://placehold.co/160x48/e2e8f0/475569?text=Kencana+Logistik" width="160" height="48" loading="lazy" alt="Kencana Logistik"></div>
-                        <div class="lp-logo"><img src="https://placehold.co/160x48/e2e8f0/475569?text=Bumi+Raya" width="160" height="48" loading="lazy" alt="Bumi Raya"></div>
-                        <div class="lp-logo"><img src="https://placehold.co/160x48/e2e8f0/475569?text=Cakra+Media" width="160" height="48" loading="lazy" alt="Cakra Media"></div>
-                        <div class="lp-logo"><img src="https://placehold.co/160x48/e2e8f0/475569?text=Lentera+Finansial" width="160" height="48" loading="lazy" alt="Lentera Finansial"></div>
-                        <div class="lp-logo"><img src="https://placehold.co/160x48/e2e8f0/475569?text=Wiguna+Konsultan" width="160" height="48" loading="lazy" alt="Wiguna Konsultan"></div>
-                    </div>
-                    <div class="lp-marquee-group" aria-hidden="true">
-                        <div class="lp-logo"><img src="https://placehold.co/160x48/e2e8f0/475569?text=Nusantara+Teknik" width="160" height="48" loading="lazy" alt=""></div>
-                        <div class="lp-logo"><img src="https://placehold.co/160x48/e2e8f0/475569?text=Surya+Mandiri" width="160" height="48" loading="lazy" alt=""></div>
-                        <div class="lp-logo"><img src="https://placehold.co/160x48/e2e8f0/475569?text=Arunika+Digital" width="160" height="48" loading="lazy" alt=""></div>
-                        <div class="lp-logo"><img src="https://placehold.co/160x48/e2e8f0/475569?text=Kencana+Logistik" width="160" height="48" loading="lazy" alt=""></div>
-                        <div class="lp-logo"><img src="https://placehold.co/160x48/e2e8f0/475569?text=Bumi+Raya" width="160" height="48" loading="lazy" alt=""></div>
-                        <div class="lp-logo"><img src="https://placehold.co/160x48/e2e8f0/475569?text=Cakra+Media" width="160" height="48" loading="lazy" alt=""></div>
-                        <div class="lp-logo"><img src="https://placehold.co/160x48/e2e8f0/475569?text=Lentera+Finansial" width="160" height="48" loading="lazy" alt=""></div>
-                        <div class="lp-logo"><img src="https://placehold.co/160x48/e2e8f0/475569?text=Wiguna+Konsultan" width="160" height="48" loading="lazy" alt=""></div>
-                    </div>
-                </div>
             </div>
         </section>
 

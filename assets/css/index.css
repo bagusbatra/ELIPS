@@ -1765,7 +1765,7 @@ body.landing::before {
 .landing .lp-btn-slide {
     background: var(--g-orange);
     color: var(--g-ink);
-    border: 1px solid rgba(255, 255, 255, 0.6);
+    border: none;
     box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.8), 0 8px 20px rgba(233, 140, 30, 0.32);
 }
 .landing .lp-btn-solid:hover,
@@ -2335,7 +2335,7 @@ body.landing::before {
 .landing .lp-btn-solid,
 .landing .lp-nav-actions .lp-btn-ghost {
     background: #e98c1e;
-    border: 1px solid #e98c1e;
+    border: none;
     box-shadow: 0 8px 20px rgba(233, 140, 30, 0.32);
 }
 .landing .lp-btn-solid:hover,
@@ -2427,4 +2427,342 @@ body.landing::before {
     .landing .lp-nav-actions .lp-btn-ghost::before {
         display: none;
     }
+}
+
+/* =====================================================================
+   Bagian atas halaman awal (body.landing-top):
+   - navbar full lebar, transparan di atas foto hero; saat scroll muncul latar
+   - foto hero full satu layar penuh, tanpa bingkai membulat
+   ===================================================================== */
+.landing-top .lp-nav {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    padding: 0;
+    background: transparent;
+    border-bottom: 1px solid transparent;
+    box-shadow: none;
+    transition: background-color 0.3s ease, border-color 0.3s ease, box-shadow 0.3s ease;
+}
+.landing-top .lp-nav.is-scrolled {
+    padding: 0;
+    background: rgba(255, 255, 255, 0.86);
+    -webkit-backdrop-filter: blur(20px) saturate(180%);
+    backdrop-filter: blur(20px) saturate(180%);
+    border-bottom-color: var(--g-edge);
+    box-shadow: 0 8px 28px rgba(154, 70, 7, 0.10);
+}
+.landing-top .lp-nav .lp-nav-bar,
+.landing-top .lp-nav.is-scrolled .lp-nav-bar {
+    background: transparent;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    padding: 20px 24px;
+    transition: padding 0.3s ease;
+}
+.landing-top .lp-nav.is-scrolled .lp-nav-bar {
+    padding: 10px 24px;
+}
+
+/* Di atas foto: teks putih. Setelah scroll kembali ke warna normal. */
+.landing-top .lp-nav:not(.is-scrolled) .lp-brand,
+.landing-top .lp-nav:not(.is-scrolled) .lp-brand svg,
+.landing-top .lp-nav:not(.is-scrolled) .lp-menu-btn {
+    color: #ffffff;
+}
+@media (min-width: 981px) {
+    .landing-top .lp-nav:not(.is-scrolled) .lp-menu-link {
+        color: rgba(255, 255, 255, 0.9);
+    }
+    .landing-top .lp-nav:not(.is-scrolled) .lp-menu-link:hover {
+        color: #ffffff;
+        background: rgba(255, 255, 255, 0.16);
+    }
+    .landing-top .lp-nav:not(.is-scrolled) .lp-menu-link.is-current {
+        color: #ffffff;
+        background: rgba(255, 255, 255, 0.22);
+        box-shadow: none;
+    }
+}
+
+/* Hero: foto full lebar dan satu layar penuh, di bawah navbar */
+.landing-top .lp-hero {
+    padding: 0;
+}
+.landing-top .lp-hero-frame {
+    max-width: none;
+}
+.landing-top .lp-hero-slides {
+    height: 100vh;
+    height: 100svh;
+    min-height: 600px;
+    max-height: 960px;
+    border-radius: 0;
+    box-shadow: none;
+}
+/* Peredam gelap tipis di atas dan bawah agar navbar dan kartu terbaca di foto apa pun */
+.landing-top .lp-hero-slides::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background:
+        linear-gradient(180deg, rgba(42, 23, 8, 0.58) 0, rgba(42, 23, 8, 0) 28%),
+        linear-gradient(0deg, rgba(42, 23, 8, 0.36) 0, rgba(42, 23, 8, 0) 40%);
+}
+.landing-top .lp-hero-card {
+    left: max(24px, calc((100% - 1200px) / 2));
+    bottom: 48px;
+}
+.landing section[id] {
+    scroll-margin-top: 84px;
+}
+
+@media (max-width: 980px) {
+    .landing-top .lp-nav .lp-nav-bar,
+    .landing-top .lp-nav.is-scrolled .lp-nav-bar {
+        padding: 14px 20px;
+    }
+    .landing-top .lp-nav.is-scrolled .lp-nav-bar {
+        padding: 8px 20px;
+    }
+    .landing-top .lp-nav .lp-menu,
+    .landing-top .lp-nav.is-scrolled .lp-menu {
+        left: 12px;
+        right: 12px;
+    }
+}
+@media (max-width: 700px) {
+    /* Tombol hero memenuhi lebar kartu agar teks tidak terpotong */
+    .landing-top .lp-hero-cta .lp-btn {
+        flex: 1 1 100%;
+        justify-content: center;
+    }
+    .landing-top .lp-hero-cta .lp-btn-has-ic {
+        justify-content: space-between;
+    }
+    .landing-top .lp-hero-slides {
+        aspect-ratio: auto;
+        height: 100svh;
+        min-height: 560px;
+        border-radius: 0;
+    }
+    .landing-top .lp-hero-card {
+        left: 12px;
+        right: 12px;
+        bottom: 16px;
+    }
+}
+@media (prefers-reduced-transparency: reduce) {
+    .landing-top .lp-nav.is-scrolled {
+        background: #ffffff;
+        -webkit-backdrop-filter: none;
+        backdrop-filter: none;
+    }
+}
+
+/* =====================================================================
+   Hero desain 2: foto penuh, teks di tengah, strip fakta di bawah
+   ===================================================================== */
+.landing-top .lp-nav .lp-nav-bar,
+.landing-top .lp-nav.is-scrolled .lp-nav-bar {
+    max-width: none;
+    padding-left: clamp(20px, 5.5vw, 80px);
+    padding-right: clamp(20px, 5.5vw, 80px);
+}
+.landing-top .lp-hero-slides::after {
+    background: linear-gradient(180deg, rgba(42, 23, 8, 0.66) 0, rgba(42, 23, 8, 0.5) 45%, rgba(42, 23, 8, 0.78) 100%);
+}
+.landing-top .lp-hero .lp-hero-card {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 0;
+    bottom: 150px;
+    max-width: none;
+    padding: 88px clamp(20px, 8vw, 120px) 0;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    gap: 26px;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+}
+.landing-top .lp-hero .lp-hero-tag {
+    align-self: center;
+    padding: 9px 18px;
+    background: rgba(255, 255, 255, 0.14);
+    border: 1px solid rgba(255, 255, 255, 0.3);
+    color: #ffffff;
+    font-size: 14px;
+}
+.landing-top .lp-hero .lp-hero-title {
+    max-width: 1020px;
+    font-size: clamp(40px, 5.6vw, 80px);
+    line-height: 1.02;
+    color: #ffffff;
+}
+.landing-top .lp-hero .lp-hero-sub {
+    margin: 0;
+    max-width: 640px;
+    font-size: clamp(16px, 1.4vw, 20px);
+    line-height: 1.6;
+    color: rgba(255, 255, 255, 0.88);
+}
+.landing-top .lp-hero .lp-hero-cta {
+    justify-content: center;
+    padding-top: 4px;
+}
+.landing-top .lp-hero .lp-hero-cta .lp-btn-line {
+    background: #ffffff;
+    border-color: #ffffff;
+    color: var(--g-ink);
+}
+.landing-top .lp-hero .lp-hero-cta .lp-btn-line:hover {
+    background: #fdecd5;
+    border-color: #fdecd5;
+}
+.landing-top .lp-hero-facts {
+    position: absolute;
+    left: clamp(20px, 8vw, 120px);
+    right: clamp(20px, 8vw, 120px);
+    bottom: 44px;
+    z-index: 2;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    border-radius: 24px;
+    background: rgba(255, 255, 255, 0.14);
+    border: 1px solid rgba(255, 255, 255, 0.28);
+    -webkit-backdrop-filter: blur(14px);
+    backdrop-filter: blur(14px);
+}
+.landing-top .lp-hero-fact {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 22px 32px;
+    color: #ffffff;
+}
+.landing-top .lp-hero-fact + .lp-hero-fact {
+    border-left: 1px solid rgba(255, 255, 255, 0.25);
+}
+.landing-top .lp-hero-fact strong {
+    font-family: var(--lp-display);
+    font-weight: 800;
+    font-size: 28px;
+    line-height: 1;
+    letter-spacing: -0.02em;
+}
+.landing-top .lp-hero-fact span {
+    font-size: 14px;
+    line-height: 1.3;
+    color: rgba(255, 255, 255, 0.85);
+}
+@media (max-width: 980px) {
+    .landing-top .lp-hero-fact { padding: 18px 20px; }
+    .landing-top .lp-hero-fact strong { font-size: 22px; }
+}
+@media (max-width: 700px) {
+    .landing-top .lp-hero-slides { min-height: 680px; }
+    .landing-top .lp-hero .lp-hero-card {
+        bottom: 118px;
+        padding-top: 76px;
+        gap: 18px;
+    }
+    .landing-top .lp-hero .lp-hero-cta .lp-btn { flex: 1 1 100%; }
+    .landing-top .lp-hero-facts {
+        left: 12px;
+        right: 12px;
+        bottom: 16px;
+        border-radius: 20px;
+    }
+    .landing-top .lp-hero-fact { padding: 14px 12px; gap: 4px; }
+    .landing-top .lp-hero-fact strong { font-size: 16px; }
+    .landing-top .lp-hero-fact span { font-size: 11px; }
+}
+@media (prefers-reduced-transparency: reduce) {
+    .landing-top .lp-hero-facts {
+        background: rgba(42, 23, 8, 0.7);
+        -webkit-backdrop-filter: none;
+        backdrop-filter: none;
+    }
+}
+
+/* Strip hero: legalitas dan akreditasi (logo + nomor) */
+.landing-top .lp-hero-facts .lp-hero-fact {
+    flex-direction: row;
+    align-items: center;
+    gap: 16px;
+    padding: 18px 24px;
+}
+.landing-top .lp-hero-fact-logo {
+    flex: none;
+    width: 64px;
+    height: 64px;
+    display: grid;
+    place-items: center;
+    border-radius: 18px;
+    background: #ffffff;
+    box-shadow: 0 6px 16px rgba(0, 0, 0, 0.18);
+}
+.landing-top .lp-hero-fact-logo img {
+    display: block;
+    width: auto;
+    height: 44px;
+    max-width: 44px;
+    object-fit: contain;
+}
+.landing-top .lp-hero-fact-txt {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    color: #ffffff;
+}
+.landing-top .lp-hero-facts .lp-hero-fact-issuer {
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.07em;
+    text-transform: uppercase;
+    color: #ffb35c;
+}
+.landing-top .lp-hero-facts .lp-hero-fact strong {
+    font-size: 19px;
+    line-height: 1.15;
+    letter-spacing: -0.01em;
+    overflow-wrap: anywhere;
+}
+.landing-top .lp-hero-facts .lp-hero-fact-sub {
+    font-size: 13px;
+    line-height: 1.2;
+    color: rgba(255, 255, 255, 0.82);
+}
+@media (max-width: 1100px) {
+    .landing-top .lp-hero-facts .lp-hero-fact { gap: 12px; padding: 14px 16px; }
+    .landing-top .lp-hero-fact-logo { width: 52px; height: 52px; border-radius: 14px; }
+    .landing-top .lp-hero-fact-logo img { height: 36px; max-width: 36px; }
+    .landing-top .lp-hero-facts .lp-hero-fact strong { font-size: 15px; }
+}
+@media (max-width: 700px) {
+    .landing-top .lp-hero-facts .lp-hero-fact {
+        flex-direction: column;
+        align-items: center;
+        text-align: center;
+        gap: 8px;
+        padding: 12px 6px;
+    }
+    .landing-top .lp-hero-fact-logo { width: 44px; height: 44px; border-radius: 12px; }
+    .landing-top .lp-hero-fact-logo img { height: 30px; max-width: 30px; }
+    .landing-top .lp-hero-fact-txt { align-items: center; gap: 3px; }
+    .landing-top .lp-hero-facts .lp-hero-fact-issuer { font-size: 9px; letter-spacing: 0.04em; }
+    .landing-top .lp-hero-facts .lp-hero-fact strong { font-size: 9.5px; line-height: 1.2; letter-spacing: -0.02em; overflow-wrap: normal; }
+    .landing-top .lp-hero-facts .lp-hero-fact-sub { display: none; }
 }
