@@ -1,3 +1,4 @@
+/* Direktori: assets/css/index.css */
 /* ============================================================
    ELIPS LMS - landing.css
    Gaya khusus halaman awal (index.html), mengikuti desain final.
@@ -1722,5 +1723,708 @@ body.landing :focus-visible {
     .landing .lp-reveal {
         opacity: 1;
         transform: none;
+    }
+}
+
+/* ============================================================
+   Redesain "liquid glass" di atas latar putih (30 Nov 2026)
+   Bagian ini SENGAJA di akhir berkas: hanya menimpa tampilan
+   aturan di atas. Struktur HTML hanya berubah di hero (kartu
+   judul) pada index.php. Blur hanya untuk navbar dan menu;
+   kartu memakai gradien putih tembus pandang + garis tepi +
+   kilau agar tetap ringan di perangkat lama.
+   ============================================================ */
+
+body.landing {
+    --g-ink: #2a1708;
+    --g-edge: rgba(154, 70, 7, 0.12);
+    --g-edge-soft: rgba(154, 70, 7, 0.08);
+    --g-fill: linear-gradient(135deg, rgba(255, 255, 255, 0.96), rgba(255, 249, 241, 0.78));
+    --g-tint: rgba(255, 240, 222, 0.75);
+    --g-shine: inset 0 1px 0 #ffffff, inset 0 -1px 0 rgba(154, 70, 7, 0.05);
+    --g-shadow: 0 12px 36px rgba(154, 70, 7, 0.10);
+    --g-orange: linear-gradient(180deg, #ffb35c, #e98c1e);
+    --g-dark: linear-gradient(135deg, #9a4607, #6b3004);
+}
+
+/* Latar putih dengan dua semburat oranye sangat tipis. */
+body.landing::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background:
+        radial-gradient(520px 420px at 100% 0%, rgba(255, 196, 137, 0.28), transparent 70%),
+        radial-gradient(460px 380px at 0% 70%, rgba(255, 226, 196, 0.30), transparent 70%);
+}
+
+/* ---------- Tombol ---------- */
+.landing .lp-btn-solid,
+.landing .lp-nav-actions .lp-btn-ghost,
+.landing .lp-btn-slide {
+    background: var(--g-orange);
+    color: var(--g-ink);
+    border: 1px solid rgba(255, 255, 255, 0.6);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.8), 0 8px 20px rgba(233, 140, 30, 0.32);
+}
+.landing .lp-btn-solid:hover,
+.landing .lp-nav-actions .lp-btn-ghost:hover {
+    background: linear-gradient(180deg, #ffc27a, #f09a30);
+    color: var(--g-ink);
+}
+.landing .lp-btn-slide {
+    transition: color 0.3s;
+}
+.landing .lp-btn-slide:hover,
+.landing .lp-btn-slide:active,
+.landing .lp-btn-slide:focus-visible {
+    color: #ffffff;
+}
+.landing .lp-btn-line {
+    background: var(--g-tint);
+    color: var(--g-ink);
+    border: 1px solid var(--g-edge);
+    box-shadow: inset 0 1px 0 #ffffff;
+}
+.landing .lp-btn-line:hover {
+    background: rgba(255, 230, 212, 0.95);
+    color: var(--g-ink);
+}
+
+/* ---------- Navbar: kapsul kaca melayang ---------- */
+.landing .lp-nav {
+    background: transparent;
+    border-bottom: 0;
+    padding: 12px 24px 0;
+}
+.landing .lp-nav-bar {
+    background: rgba(255, 255, 255, 0.72);
+    -webkit-backdrop-filter: blur(22px) saturate(180%);
+    backdrop-filter: blur(22px) saturate(180%);
+    border: 1px solid var(--g-edge-soft);
+    border-radius: 999px;
+    padding: 10px 12px 10px 26px;
+    box-shadow: inset 0 1px 0 #ffffff, 0 10px 30px rgba(154, 70, 7, 0.10);
+}
+.landing .lp-menu {
+    gap: 4px;
+}
+.landing .lp-menu-link {
+    padding: 9px 16px;
+    border-bottom: 0;
+    border-radius: 999px;
+}
+.landing .lp-menu-link:hover {
+    background: var(--g-tint);
+    color: var(--g-ink);
+}
+.landing .lp-menu-link.is-current {
+    background: var(--g-tint);
+    color: var(--g-ink);
+    font-weight: 600;
+    border-bottom: 0;
+    box-shadow: inset 0 1px 0 #ffffff;
+}
+
+/* Saat di-scroll: tetap kaca (tidak lagi bar oranye). */
+.landing .lp-nav.is-scrolled {
+    background: transparent;
+    padding: 12px 24px 0;
+}
+.landing .lp-nav.is-scrolled .lp-nav-bar {
+    background: rgba(255, 255, 255, 0.84);
+    border-radius: 999px;
+    padding: 10px 12px 10px 26px;
+    box-shadow: inset 0 1px 0 #ffffff, 0 12px 32px rgba(154, 70, 7, 0.16);
+}
+.landing .lp-nav.is-scrolled .lp-brand,
+.landing .lp-nav.is-scrolled .lp-nav-actions .btn-ghost,
+.landing .lp-nav.is-scrolled .lp-menu-btn {
+    color: var(--lp-ink);
+}
+.landing .lp-nav.is-scrolled .lp-brand svg {
+    color: var(--lp-orange);
+}
+.landing .lp-nav.is-scrolled .lp-menu-link {
+    color: var(--lp-muted);
+}
+.landing .lp-nav.is-scrolled .lp-menu-link.is-current {
+    color: var(--g-ink);
+    border-bottom-color: transparent;
+}
+.landing .lp-nav.is-scrolled .lp-menu-link:hover {
+    color: var(--g-ink);
+    background: var(--g-tint);
+    text-decoration: none;
+}
+.landing .lp-nav.is-scrolled .lp-nav-actions .btn-outline {
+    color: var(--lp-orange-text);
+    border-color: var(--lp-orange-text);
+}
+.landing .lp-nav.is-scrolled .lp-nav-actions .lp-btn-ghost,
+.landing .lp-nav.is-scrolled .lp-btn-register {
+    background: var(--g-orange);
+    color: var(--g-ink);
+}
+.landing .lp-nav.is-scrolled .lp-nav-actions .lp-btn-ghost:hover {
+    background: linear-gradient(180deg, #ffc27a, #f09a30);
+    color: var(--g-ink);
+    text-decoration: none;
+}
+.landing .lp-nav.is-scrolled :focus-visible {
+    outline-color: var(--lp-ink);
+}
+
+/* ---------- Hero: foto dalam bingkai membulat + kartu kaca ---------- */
+.landing .lp-hero {
+    padding: 20px 24px 0;
+    overflow: visible;
+}
+.landing .lp-hero-frame {
+    position: relative;
+    max-width: 1200px;
+    margin: 0 auto;
+}
+.landing .lp-hero-slides {
+    height: 560px;
+    max-height: none;
+    border-radius: 40px;
+    overflow: hidden;
+    box-shadow: 0 24px 60px rgba(154, 70, 7, 0.18);
+}
+.landing .lp-hero-card {
+    position: absolute;
+    left: 28px;
+    bottom: 28px;
+    max-width: 540px;
+    padding: 32px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    border-radius: 32px;
+    background: var(--g-fill);
+    -webkit-backdrop-filter: blur(24px) saturate(180%);
+    backdrop-filter: blur(24px) saturate(180%);
+    border: 1px solid var(--g-edge);
+    box-shadow: var(--g-shine), 0 18px 48px rgba(42, 23, 8, 0.22);
+}
+.landing .lp-hero-tag {
+    align-self: flex-start;
+    padding: 6px 14px;
+    border-radius: 999px;
+    background: var(--g-tint);
+    border: 1px solid var(--g-edge);
+    color: var(--lp-orange-text);
+    font-size: 13px;
+    font-weight: 600;
+}
+.landing .lp-hero-title {
+    margin: 0;
+    font-family: var(--lp-display);
+    font-weight: 800;
+    font-size: 44px;
+    line-height: 1.05;
+    letter-spacing: -0.035em;
+    color: var(--lp-ink);
+    text-wrap: balance;
+}
+.landing .lp-hero-cta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+}
+
+/* ---------- Pelatihan ---------- */
+.landing .lp-lok-trigger {
+    border-radius: 999px;
+    background: var(--g-fill);
+    border-color: var(--g-edge);
+    box-shadow: var(--g-shine), var(--g-shadow);
+}
+.landing .lp-lok-menu {
+    background: rgba(255, 255, 255, 0.94);
+    -webkit-backdrop-filter: blur(22px) saturate(180%);
+    backdrop-filter: blur(22px) saturate(180%);
+    border-color: var(--g-edge);
+    border-radius: 24px;
+    box-shadow: var(--g-shine), 0 18px 44px rgba(74, 38, 10, 0.18);
+}
+.landing .lp-card {
+    background: var(--g-fill);
+    border: 1px solid var(--g-edge);
+    border-radius: 28px;
+    box-shadow: var(--g-shine), var(--g-shadow);
+    transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.25s, border-color 0.15s;
+}
+.landing .lp-card:hover {
+    transform: translateY(-4px);
+    border-color: rgba(233, 140, 30, 0.45);
+    box-shadow: var(--g-shine), 0 18px 44px rgba(154, 70, 7, 0.18);
+}
+.landing .lp-chip {
+    background: rgba(255, 255, 255, 0.82);
+    -webkit-backdrop-filter: blur(10px);
+    backdrop-filter: blur(10px);
+    border: 1px solid var(--g-edge);
+    color: var(--lp-orange-text);
+    box-shadow: inset 0 1px 0 #ffffff;
+}
+.landing .lp-card-body {
+    padding: 20px;
+}
+
+/* ---------- Program unggulan ---------- */
+.landing .lp-unggulan {
+    background: transparent;
+    padding: 80px 0;
+}
+.landing .lp-track {
+    background: var(--g-fill);
+    border: 1px solid var(--g-edge);
+    border-radius: 32px;
+    box-shadow: var(--g-shine), var(--g-shadow);
+}
+.landing .lp-track-ic {
+    border-radius: 18px;
+    background: var(--g-orange);
+    color: var(--g-ink);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.8), 0 6px 16px rgba(233, 140, 30, 0.30);
+}
+.landing .lp-checks {
+    border-top-color: var(--g-edge-soft);
+}
+.landing .lp-steps {
+    gap: 16px;
+}
+.landing .lp-step {
+    padding: 24px;
+    border-top: 0;
+    border: 1px solid var(--g-edge);
+    border-radius: 28px;
+    background: var(--g-fill);
+    box-shadow: var(--g-shine), var(--g-shadow);
+}
+.landing .lp-step::before {
+    display: none;
+}
+.landing .lp-step-when {
+    display: inline-block;
+    padding: 5px 12px;
+    border-radius: 999px;
+    background: var(--g-tint);
+    border: 1px solid var(--g-edge);
+    font-size: 12px;
+    color: var(--lp-orange-text);
+}
+
+/* ---------- Mitra ---------- */
+.landing .lp-mitra {
+    background: transparent;
+}
+.landing .lp-marquee {
+    padding: 40px 0;
+}
+.landing .lp-marquee-group {
+    gap: 20px;
+    padding-right: 20px;
+}
+.landing .lp-logo {
+    padding: 10px 22px;
+    border-radius: 999px;
+    background: var(--g-fill);
+    border: 1px solid var(--g-edge);
+    box-shadow: var(--g-shine), 0 6px 18px rgba(154, 70, 7, 0.08);
+}
+
+/* ---------- Cek sertifikat: panel oranye gelap ---------- */
+.landing .lp-cert-panel {
+    border-radius: 40px;
+    background: var(--g-dark);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25), 0 20px 50px rgba(107, 48, 4, 0.30);
+}
+.landing .lp-cert-panel .lp-h2 {
+    color: #ffffff;
+}
+.landing .lp-cert-panel .lp-lead,
+.landing .lp-cert-panel .lp-label,
+.landing .lp-cert-panel .lp-hint {
+    color: #ffe6d4;
+}
+.landing .lp-cert-panel .lp-input {
+    background: rgba(255, 255, 255, 0.94);
+    border-color: rgba(255, 255, 255, 0.5);
+}
+.landing .lp-cert-panel :focus-visible {
+    outline-color: #ffffff;
+}
+
+/* ---------- Profil ---------- */
+.landing .lp-profil {
+    background: transparent;
+}
+.landing .lp-profil-grid {
+    padding-top: 72px;
+    padding-bottom: 88px;
+}
+.landing .lp-profil-media img {
+    border-radius: 40px;
+    box-shadow: 0 24px 60px rgba(154, 70, 7, 0.18);
+}
+
+/* ---------- Footer: panel kaca gelap membulat ---------- */
+.landing .lp-footer {
+    margin: 0 24px 24px;
+    padding: 56px 0 28px;
+    border-radius: 40px;
+    background: var(--g-dark);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25), 0 20px 50px rgba(107, 48, 4, 0.28);
+}
+
+/* ---------- Responsif untuk redesain ---------- */
+@media (max-width: 980px) {
+    .landing .lp-nav,
+    .landing .lp-nav.is-scrolled {
+        padding: 10px 12px 0;
+    }
+    .landing .lp-nav-bar,
+    .landing .lp-nav.is-scrolled .lp-nav-bar {
+        border-radius: 999px;
+        padding: 8px 8px 8px 20px;
+    }
+    .landing .lp-menu {
+        background: rgba(255, 255, 255, 0.94);
+        -webkit-backdrop-filter: blur(22px) saturate(180%);
+        backdrop-filter: blur(22px) saturate(180%);
+        border-color: var(--g-edge);
+        border-radius: 28px;
+    }
+    .landing .lp-menu-link.is-current {
+        background: var(--g-tint);
+    }
+    .landing .lp-nav.is-scrolled .lp-menu-link {
+        color: var(--lp-ink);
+    }
+    .landing .lp-hero-slides {
+        height: 480px;
+    }
+    .landing .lp-hero-title {
+        font-size: 36px;
+    }
+}
+@media (max-width: 700px) {
+    .landing .lp-hero {
+        padding: 12px 12px 0;
+    }
+    .landing .lp-hero-slides {
+        height: auto;
+        aspect-ratio: 4 / 5;
+        border-radius: 32px;
+    }
+    .landing .lp-hero-card {
+        left: 10px;
+        right: 10px;
+        bottom: 10px;
+        max-width: none;
+        padding: 20px;
+        border-radius: 26px;
+    }
+    .landing .lp-hero-title {
+        font-size: 28px;
+    }
+    .landing .lp-hero-cta .lp-btn {
+        flex: 1 1 140px;
+        padding: 0 16px;
+    }
+    .landing .lp-cert-panel {
+        padding: 32px 22px;
+        border-radius: 32px;
+    }
+    .landing .lp-footer {
+        margin: 0 12px 12px;
+        border-radius: 32px;
+    }
+}
+@media (prefers-reduced-motion: reduce) {
+    .landing .lp-card {
+        transition: none;
+    }
+    .landing .lp-card:hover {
+        transform: none;
+    }
+}
+@media (prefers-reduced-transparency: reduce) {
+    .landing .lp-nav-bar,
+    .landing .lp-nav.is-scrolled .lp-nav-bar,
+    .landing .lp-menu,
+    .landing .lp-hero-card,
+    .landing .lp-lok-menu {
+        background: #ffffff;
+        -webkit-backdrop-filter: none;
+        backdrop-filter: none;
+    }
+}
+
+/* ---------- Dekorasi latar beranimasi + parallax ---------- */
+.landing .lp-bg {
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    overflow: hidden;
+    pointer-events: none;
+}
+.landing .lp-orb,
+.landing .lp-ring,
+.landing .lp-dots {
+    position: absolute;
+    display: block;
+    will-change: transform;
+}
+.landing .lp-orb i,
+.landing .lp-ring i,
+.landing .lp-dots i {
+    display: block;
+    width: 100%;
+    height: 100%;
+    border-radius: 50%;
+    animation: lp-float var(--lp-dur, 24s) ease-in-out infinite alternate;
+}
+/* Gradien radial (bukan filter blur) supaya animasi tetap ringan. */
+.landing .lp-orb-a { width: 620px; height: 620px; top: -180px; right: -160px; --lp-dur: 26s; }
+.landing .lp-orb-a i { background: radial-gradient(circle, rgba(255, 179, 92, 0.55), transparent 68%); }
+.landing .lp-orb-b { width: 560px; height: 560px; top: 34%; left: -220px; --lp-dur: 30s; }
+.landing .lp-orb-b i { background: radial-gradient(circle, rgba(255, 214, 170, 0.60), transparent 68%); animation-delay: -6s; }
+.landing .lp-orb-c { width: 460px; height: 460px; top: 66%; right: 4%; --lp-dur: 22s; }
+.landing .lp-orb-c i { background: radial-gradient(circle, rgba(255, 160, 80, 0.38), transparent 68%); animation-delay: -11s; }
+.landing .lp-orb-d { width: 340px; height: 340px; top: 12%; left: 16%; --lp-dur: 20s; }
+.landing .lp-orb-d i { background: radial-gradient(circle, rgba(255, 226, 196, 0.70), transparent 68%); animation-delay: -3s; }
+.landing .lp-ring { border-radius: 50%; }
+.landing .lp-ring i { border: 1.5px solid rgba(233, 140, 30, 0.24); }
+.landing .lp-ring-a { width: 340px; height: 340px; top: 22%; right: 7%; --lp-dur: 34s; }
+.landing .lp-ring-b { width: 190px; height: 190px; top: 58%; left: 9%; --lp-dur: 28s; }
+.landing .lp-ring-b i { animation-delay: -9s; border-style: dashed; }
+.landing .lp-dots { width: 240px; height: 240px; top: 46%; right: 14%; }
+.landing .lp-dots i {
+    border-radius: 0;
+    background-image: radial-gradient(rgba(233, 140, 30, 0.38) 1.6px, transparent 1.8px);
+    background-size: 24px 24px;
+    -webkit-mask-image: radial-gradient(circle, #000 30%, transparent 72%);
+    mask-image: radial-gradient(circle, #000 30%, transparent 72%);
+    animation: lp-dots-pulse 7s ease-in-out infinite alternate;
+}
+@keyframes lp-float {
+    0%   { transform: translate3d(0, 0, 0) scale(1); }
+    50%  { transform: translate3d(36px, -28px, 0) scale(1.07); }
+    100% { transform: translate3d(-28px, 34px, 0) scale(0.95); }
+}
+@keyframes lp-dots-pulse {
+    from { opacity: 0.35; transform: translate3d(0, 0, 0); }
+    to   { opacity: 0.75; transform: translate3d(12px, -12px, 0); }
+}
+
+/* Parallax hero: foto bergeser lebih lambat dari halaman, kartu sedikit berlawanan.
+   Nilai --lp-hero-shift diisi landing.js saat scroll. */
+.landing .lp-hero-slide {
+    transform: translate3d(0, var(--lp-hero-shift, 0px), 0) scale(1.14);
+    will-change: transform;
+}
+.landing .lp-hero-card {
+    transform: translate3d(0, calc(var(--lp-hero-shift, 0px) * -0.7), 0);
+    will-change: transform;
+}
+
+@media (max-width: 700px) {
+    .landing .lp-orb-a { width: 380px; height: 380px; top: -120px; right: -140px; }
+    .landing .lp-orb-b { width: 340px; height: 340px; left: -160px; }
+    .landing .lp-orb-c { width: 300px; height: 300px; }
+    .landing .lp-ring-a,
+    .landing .lp-dots { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .landing .lp-orb i,
+    .landing .lp-ring i,
+    .landing .lp-dots i {
+        animation: none;
+    }
+    .landing .lp-hero-slide {
+        transform: none;
+    }
+    .landing .lp-hero-card {
+        transform: none;
+    }
+}
+.landing .lp-profil-media {
+    overflow: hidden;
+    border-radius: 40px;
+}
+.landing .lp-profil-media img {
+    will-change: transform;
+}
+
+/* ---------- Dekorasi: hapus aksen yang menempel pada tiap section ----------
+   Aksen lama (lingkaran di .lp-pelatihan, .lp-sertifikat, .lp-mitra) terpotong
+   oleh tepi section. Diganti lapisan latar tunggal .lp-bg yang tidak terpotong. */
+.landing .lp-pelatihan::before,
+.landing .lp-pelatihan::after,
+.landing .lp-sertifikat::before,
+.landing .lp-sertifikat::after,
+.landing .lp-mitra::before,
+.landing .lp-mitra::after {
+    content: none;
+    display: none;
+}
+.landing .lp-pelatihan,
+.landing .lp-sertifikat,
+.landing .lp-mitra {
+    overflow: visible;
+}
+/* Marquee tetap memotong logo di tepinya sendiri, bukan di tepi section. */
+.landing .lp-mitra {
+    overflow-x: clip;
+}
+
+/* ---------- Tombol modern: lembut, berkilau, responsif disentuh ---------- */
+.landing .lp-btn {
+    letter-spacing: -0.01em;
+    transition:
+        transform 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+        box-shadow 0.28s ease,
+        background 0.3s ease,
+        color 0.25s ease,
+        border-color 0.25s ease;
+}
+.landing .lp-btn-lg {
+    min-height: 56px;
+    padding: 0 32px;
+}
+.landing .lp-btn:hover {
+    transform: translateY(-2px) scale(1.015);
+}
+.landing .lp-btn:active {
+    transform: translateY(0) scale(0.97);
+    transition-duration: 0.1s;
+}
+
+/* Kilau menyapu saat hover (tombol berisi, bukan tombol geser). */
+.landing .lp-btn-solid,
+.landing .lp-btn-line,
+.landing .lp-nav-actions .lp-btn-ghost {
+    position: relative;
+    overflow: hidden;
+    isolation: isolate;
+}
+.landing .lp-btn-solid::before,
+.landing .lp-btn-line::before,
+.landing .lp-nav-actions .lp-btn-ghost::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: linear-gradient(105deg, transparent 35%, rgba(255, 255, 255, 0.7) 50%, transparent 65%);
+    transform: translateX(-130%);
+    transition: transform 0.8s cubic-bezier(0.22, 1, 0.36, 1);
+    pointer-events: none;
+}
+.landing .lp-btn-solid:hover::before,
+.landing .lp-btn-line:hover::before,
+.landing .lp-nav-actions .lp-btn-ghost:hover::before {
+    transform: translateX(130%);
+}
+
+/* Tombol utama: kaca oranye dengan kilap atas dan cahaya lembut di bawahnya. */
+.landing .lp-btn-solid,
+.landing .lp-nav-actions .lp-btn-ghost {
+    background: #e98c1e;
+    border: 1px solid #e98c1e;
+    box-shadow: 0 8px 20px rgba(233, 140, 30, 0.32);
+}
+.landing .lp-btn-solid:hover,
+.landing .lp-nav-actions .lp-btn-ghost:hover {
+    background: #f29a2c;
+    border-color: #f29a2c;
+    box-shadow: 0 16px 34px rgba(233, 140, 30, 0.48);
+}
+
+/* Tombol sekunder: kaca bening bergaris tipis. */
+.landing .lp-btn-line {
+    background: #ffffff;
+    border: 1.5px solid #2a1708;
+    box-shadow: none;
+}
+.landing .lp-btn-line:hover {
+    background: #fdecd5;
+    border-color: #2a1708;
+    box-shadow: 0 10px 24px rgba(42, 23, 8, 0.14);
+}
+
+/* Tombol geser (Lihat Detail, profil): tambah kilap dan cahaya, efek geser tetap. */
+.landing .lp-btn-slide {
+    background: #e98c1e;
+    box-shadow: 0 8px 20px rgba(233, 140, 30, 0.30);
+}
+.landing .lp-btn-slide:hover {
+    box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.5),
+        0 14px 30px rgba(42, 23, 8, 0.28);
+}
+
+/* Tombol dengan ikon bulat di ujung kanan (aksi utama). */
+.landing .lp-btn-has-ic {
+    gap: 14px;
+    padding: 0 8px 0 28px;
+}
+.landing .lp-btn-ic {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 40px;
+    height: 40px;
+    flex: none;
+    border-radius: 999px;
+    background: var(--g-ink);
+    color: #ffffff;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25);
+    transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.landing .lp-btn-has-ic:hover .lp-btn-ic {
+    transform: translateX(3px) rotate(-45deg);
+}
+
+/* Tombol di navbar: sedikit lebih ringkas dan cair. */
+.landing .lp-nav-actions .lp-btn {
+    min-height: 42px;
+    padding: 0 24px;
+}
+
+.landing .lp-btn:focus-visible {
+    outline: 3px solid rgba(233, 140, 30, 0.55);
+    outline-offset: 3px;
+}
+
+@media (max-width: 700px) {
+    .landing .lp-btn-lg {
+        min-height: 54px;
+        padding: 0 24px;
+    }
+    .landing .lp-btn-has-ic {
+        padding: 0 7px 0 22px;
+    }
+}
+@media (prefers-reduced-motion: reduce) {
+    .landing .lp-btn,
+    .landing .lp-btn-ic {
+        transition: none;
+    }
+    .landing .lp-btn:hover,
+    .landing .lp-btn:active {
+        transform: none;
+    }
+    .landing .lp-btn-has-ic:hover .lp-btn-ic {
+        transform: none;
+    }
+    .landing .lp-btn-solid::before,
+    .landing .lp-btn-line::before,
+    .landing .lp-nav-actions .lp-btn-ghost::before {
+        display: none;
     }
 }

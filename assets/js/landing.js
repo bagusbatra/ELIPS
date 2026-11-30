@@ -8,6 +8,9 @@
 //  4. Filter lokasi pada daftar pelatihan.
 //  5. Hero carousel: tiga foto bergantian tiap 10 detik, jeda saat di-hover.
 //  6. Animasi masuk/keluar konten saat scroll atas/bawah (IntersectionObserver).
+//  7. Parallax: dekorasi latar (data-parallax), foto hero, dan foto profil bergeser
+//     dengan kecepatan berbeda saat scroll. Dimatikan bila pengguna memilih
+//     mengurangi gerakan (prefers-reduced-motion).
 // Dimuat SETELAH ui.js, karena ui.js yang merender kartu kursus
 // dan membuka/menutup menu lewat class "active" pada #navMenu.
 // ============================================================
@@ -419,5 +422,66 @@
                 revealItems.forEach(function (el) { revealObserver.observe(el); });
             }
         }
+    });
+})();
+
+(function () {
+    'use strict';
+
+    // Parallax saat scroll. Hormati preferensi "kurangi gerakan".
+    if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        return;
+    }
+
+    function ready(fn) {
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', fn);
+        } else {
+            fn();
+        }
+    }
+
+    ready(function () {
+        var layers = Array.prototype.slice.call(document.querySelectorAll('[data-parallax]'));
+        var hero = document.querySelector('.lp-hero');
+        var profil = document.querySelector('.lp-profil-media img');
+        if (layers.length === 0 && !hero && !profil) return;
+
+        var ticking = false;
+
+        function update() {
+            ticking = false;
+            var y = window.pageYOffset || document.documentElement.scrollTop || 0;
+
+            // Dekorasi latar: naik lebih lambat daripada isi halaman.
+            for (var i = 0; i < layers.length; i++) {
+                var speed = parseFloat(layers[i].getAttribute('data-parallax')) || 0;
+                layers[i].style.transform = 'translate3d(0,' + (-y * speed).toFixed(1) + 'px,0)';
+            }
+
+            // Hero: hanya dihitung selama masih terlihat.
+            if (hero && y < 1200) {
+                hero.style.setProperty('--lp-hero-shift', (Math.min(y, 900) * 0.16).toFixed(1) + 'px');
+            }
+
+            // Foto profil: bergeser tipis relatif terhadap tengah layar.
+            if (profil) {
+                var rect = profil.getBoundingClientRect();
+                var vh = window.innerHeight || 800;
+                if (rect.bottom > 0 && rect.top < vh) {
+                    var offset = ((rect.top + rect.height / 2) - vh / 2) * -0.06;
+                    profil.style.transform = 'translate3d(0,' + offset.toFixed(1) + 'px,0) scale(1.06)';
+                }
+            }
+        }
+
+        window.addEventListener('scroll', function () {
+            if (!ticking) {
+                ticking = true;
+                window.requestAnimationFrame(update);
+            }
+        }, { passive: true });
+        window.addEventListener('resize', update);
+        update();
     });
 })();

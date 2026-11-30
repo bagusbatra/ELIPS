@@ -1,0 +1,56 @@
+/* Direktori: assets/css/glass-real.css */
+/*
+ * Kaca asli: refraksi + aberasi kromatik + kilau rim.
+ * Aktif hanya jika glass-real.js memasang html.glass-refract (Chromium).
+ * Peramban lain tetap memakai tampilan blur dari index.css.
+ *
+ * Hanya kartu konten yang memakai kaca asli. Navbar dan tombol tetap kaca biasa.
+ * Elemen kaca ditandai atribut data-glass (kartu lp-card/lp-track/lp-step otomatis). Filter SVG-nya dibuat per elemen
+ * oleh JS dan diberikan lewat variabel --glass-filter.
+ */
+html.glass-refract [data-glass] {
+    -webkit-backdrop-filter: blur(1.2px) var(--glass-filter, blur(0px)) saturate(1.7) brightness(1.05);
+    backdrop-filter: blur(1.2px) var(--glass-filter, blur(0px)) saturate(1.7) brightness(1.05);
+}
+
+/* Kartu hero: rim 16px membelokkan foto, inti buram-putih agar teks terbaca */
+html.glass-refract .landing .lp-hero-card[data-glass] {
+    isolation: isolate;
+    background: linear-gradient(135deg, rgba(255, 252, 247, 0.22), rgba(255, 244, 230, 0.12));
+    border: 1px solid rgba(255, 255, 255, 0.6);
+    box-shadow:
+        inset 2px 2px 0 rgba(255, 255, 255, 0.95),
+        inset -2px -2px 0 rgba(255, 255, 255, 0.5),
+        inset 0 0 30px rgba(255, 255, 255, 0.35),
+        0 24px 60px rgba(42, 23, 8, 0.3);
+}
+html.glass-refract .landing .lp-hero-card[data-glass]::before {
+    content: "";
+    position: absolute;
+    inset: 14px;
+    z-index: -1;
+    border-radius: 22px;
+    background: linear-gradient(135deg, rgba(255, 252, 247, 0.9), rgba(255, 243, 228, 0.82));
+    box-shadow: inset 0 1px 0 #ffffff, 0 0 0 1px rgba(154, 70, 7, 0.06);
+}
+
+/* Kartu konten (kursus, program unggulan, tahapan): tepi membelokkan latar */
+html.glass-refract .landing .lp-card[data-glass],
+html.glass-refract .landing .lp-track[data-glass],
+html.glass-refract .landing .lp-step[data-glass] {
+    background: linear-gradient(135deg, rgba(255, 255, 255, 0.62), rgba(255, 246, 235, 0.34));
+    border: 1px solid rgba(255, 255, 255, 0.65);
+    box-shadow:
+        inset 2px 2px 0 rgba(255, 255, 255, 0.95),
+        inset -2px -2px 0 rgba(255, 255, 255, 0.55),
+        inset 0 0 26px rgba(255, 255, 255, 0.3),
+        0 16px 40px rgba(154, 70, 7, 0.16);
+}
+html.glass-refract .landing .lp-card[data-glass]:hover {
+    border-color: rgba(233, 140, 30, 0.55);
+    box-shadow:
+        inset 2px 2px 0 rgba(255, 255, 255, 0.95),
+        inset -2px -2px 0 rgba(255, 255, 255, 0.55),
+        inset 0 0 26px rgba(255, 255, 255, 0.3),
+        0 22px 50px rgba(154, 70, 7, 0.24);
+}

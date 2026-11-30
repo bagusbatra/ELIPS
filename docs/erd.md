@@ -1,15 +1,15 @@
 # ERD — ELIPS LMS
 
-**Versi dokumen:** 4.0  
-**Tanggal:** 2026-11-14  
-**Status:** Dual-mode - skema fisik MySQL 8 v4.0 Phase 1-6 + absensi karyawan (role `karyawan`, unique key harian, modul absensi bersama, halaman `employee/attendance.html`, dan divisi `users.division`) + dashboard Marketing (campaign, lead, follow-up, target bulanan) + fallback koleksi `localStorage`  
-**Dokumen terkait:** `prd.md`, `log.md`, `api/schema.sql`
+**Versi dokumen:** 4.1  
+**Tanggal:** 2026-11-30  
+**Status:** Dual-mode - skema fisik MySQL 8 v4.1: Phase 1-6 + absensi karyawan + dashboard Marketing (campaign, lead, follow-up, target, task, client) + alur pendaftaran publik → aktivasi akun siswa → enrollment → tagihan/pembayaran + fallback koleksi `localStorage`  
+**Dokumen terkait:** `prd.md`, `log.md`, `api/schema.sql`, `api/migrations.php`, `api/registrations.php`, `api/activation.php`, `api/billing.php`
 
 ---
 
 ## 1. Ringkasan
 
-ELIPS LMS adalah aplikasi Learning Management System dengan empat role: **Admin**, **Instruktur**, **Peserta**, dan **Karyawan**. Pada mode server, data disimpan di **MySQL 8** dengan 44 tabel (39 domain inti + 5 operasional/pribadi) dan foreign key fisik (lihat §13 dan §16). Pada mode fallback, data disimpan sebagai koleksi JSON di `localStorage` dengan model logis yang sama. Sesi login pada mode server disimpan di sesi PHP native; token **"ingat saya"** disimpan sebagai hash di tabel `user_devices`, bukan di `localStorage`.
+ELIPS LMS adalah aplikasi Learning Management System dengan empat role: **Admin**, **Instruktur**, **Peserta**, dan **Karyawan**. Pada mode server, data disimpan di **MySQL 8**: 47 tabel statis di `api/schema.sql` (42 domain inti + 5 operasional/pribadi) ditambah 7 tabel yang dibuat otomatis oleh `api/migrations.php` untuk pendaftaran, aktivasi, biodata, reset sandi, tagihan, pembayaran, dan pengaturan (total **54 tabel inti** setelah instalasi), dengan foreign key fisik (lihat §13 dan §16). Selain itu ada tabel dinamis per fitur (mis. `tutor_profiles`, `certificate_seq`) yang dibuat saat fitur tersebut dipakai. Pada mode fallback, data disimpan sebagai koleksi JSON di `localStorage` dengan model logis yang sama; alur aktivasi/tagihan/pembayaran hanya tersedia pada mode server. Sesi login pada mode server disimpan di sesi PHP native; token **"ingat saya"** disimpan sebagai hash di tabel `user_devices`, bukan di `localStorage`.
 
 Sejak v4.0, kursus dipisahkan dari penyelenggaraannya:
 
@@ -21,6 +21,7 @@ Kursus → Kelas/Angkatan → Tugas/Submission dan Ujian/Hasil Ujian
 Kursus → Kelas/Angkatan → Materi Tambahan Kelas
 Cabang → Kelas/Angkatan → Sesi Pertemuan
 Kelas → Skema Penilaian → Komponen → Nilai Komponen → Finalisasi → Koreksi
+Kursus → Kelas → Pendaftaran Publik → Link Aktivasi → Akun Peserta → Enrollment → Invoice → Pembayaran
 ```
 
 Relasi utama:
@@ -34,6 +35,10 @@ Instruktur ── membuat ──► Tugas & Ujian ── menghasilkan ──► 
 Instruktur ── menyusun ──► Skema Penilaian ── menghitung ──► Nilai Akhir ── finalisasi ──► Koreksi beralasan
 Peserta ── terdaftar melalui ──► Enrollment (kelas) ──► Progres Materi ──► Nilai ──► Sertifikat
 Peserta ── menyelesaikan ──► ClassLessonProgress / ClassMaterialProgress (dan CompletedLesson legacy)
+Publik ── mengisi formulir ──► CourseRegistration (`baru`) ── Admin kirim link ──► `menunggu` (kursi ditahan)
+Calon Peserta ── aktivasi token ──► StudentProfile + sandi ──► Akun `peserta` aktif + Enrollment + Invoice
+Invoice ── dibayar (bukti/config/verifikasi) ──► Payments ──► `paid` + nomor siswa EC-xxxxxx
+Admin ── mengelola ──► PasswordResetRequest, MarketingTask, MarketingClient
 Semua aktivitas penting ── dicatat ──► AuditLog
 Publikasi kursus / penerbitan sertifikat ── menghasilkan ──► Notification
 ```
@@ -42,12 +47,12 @@ Publikasi kursus / penerbitan sertifikat ── menghasilkan ──► Notificat
 
 | Termasuk ERD | Tidak termasuk |
 |---|---|
-| 39 tabel domain MySQL + 5 tabel operasional (audit, notifikasi, absensi staf, jadwal shift, perangkat pengguna) dan koleksi `localStorage` yang setara | Halaman statis dan tampilan UI |
-| Relasi, kardinalitas, foreign key, dan aturan hapus | Data pengaturan halaman Admin (belum dipersistensi) |
-| Enum status dan lifecycle (kursus, kurikulum, kelas, sesi, presensi, enrollment, akses materi, tugas, ujian, skema nilai, finalisasi, sertifikat) | Data laporan/statistik turunan (dihitung saat runtime) |
+| 42 tabel domain statis + 5 tabel operasional (audit, notifikasi, absensi staf, jadwal shift, perangkat pengguna) + 7 tabel migrasi aktivasi/tagihan dan koleksi `localStorage` yang setara | Halaman statis dan tampilan UI |
+| Relasi, kardinalitas, foreign key, dan aturan hapus | Data pengaturan halaman Admin yang belum dipersistensi (di luar `app_settings`) |
+| Enum status dan lifecycle (kursus, kurikulum, kelas, sesi, presensi, enrollment, pendaftaran, aktivasi, tagihan, pembayaran, reset sandi, akses materi, tugas, ujian, skema nilai, finalisasi, sertifikat) | Data laporan/statistik turunan (dihitung saat runtime) |
 | Sesi PHP native (bukan tabel) | Integrasi email nyata (masih simulasi/outbox) |
 
-Catatan: 39 tabel domain inti mencakup tabel akademik Phase 1-4, sembilan tabel Phase 5 (`assignments`, `assignment_files`, `assignment_rubrics`, `submissions`, `submission_files`, `submission_reviews`, `exams`, `exam_participants`, `exam_results`), lima tabel Phase 6 (`predicate_ranges`, `grade_schemes`, `grade_scheme_components`, `grade_component_scores`, `grade_corrections`), tabel administrasi `letters` (surat masuk/keluar), dan empat tabel Marketing (`marketing_campaigns`, `marketing_leads`, `marketing_followups`, `marketing_targets`). Lima tabel operasional/pribadi adalah `audit_logs`, `notifications`, `staff_attendances`, `staff_shifts`, dan `user_devices` (token "ingat saya" per perangkat), sehingga total 44 tabel. Phase 5 dan Phase 6 sebelumnya belum tercatat pada dokumen ini; angka 23 tabel adalah dokumentasi lama yang sudah dikoreksi.
+Catatan: 42 tabel domain statis mencakup tabel akademik Phase 1-4, sembilan tabel Phase 5 (`assignments`, `assignment_files`, `assignment_rubrics`, `submissions`, `submission_files`, `submission_reviews`, `exams`, `exam_participants`, `exam_results`), lima tabel Phase 6 (`predicate_ranges`, `grade_schemes`, `grade_scheme_components`, `grade_component_scores`, `grade_corrections`), tabel administrasi `letters` (surat masuk/keluar), enam tabel Marketing (`marketing_campaigns`, `marketing_leads`, `marketing_followups`, `marketing_targets`, `marketing_tasks`, `marketing_clients`), dan `course_registrations`. Lima tabel operasional/pribadi adalah `audit_logs`, `notifications`, `staff_attendances`, `staff_shifts`, dan `user_devices` (token "ingat saya" per perangkat), sehingga total 47 tabel statis. `api/migrations.php` menambahkan tujuh tabel inti saat instalasi/pemutakhiran: `account_tokens`, `student_profiles`, `password_reset_requests`, `invoices`, `payments`, `counters`, dan `app_settings` (total 54 tabel inti). Angka 44 dan 23 adalah dokumentasi lama yang sudah dikoreksi.
 
 ---
 
@@ -738,6 +743,157 @@ erDiagram
         datetime updatedAt
     }
 
+    COURSE_REGISTRATIONS {
+        number id PK
+        number courseId FK
+        string courseTitle
+        number classId FK
+        string className
+        number amountDue
+        string name
+        string birthPlace
+        date birthDate
+        string address
+        string phone
+        string phoneNorm
+        string email
+        enum status
+        number studentId FK
+        number enrollmentId FK
+        datetime convertedAt
+        datetime activationSentAt
+        string notes
+        datetime createdAt
+        datetime updatedAt
+    }
+
+    ACCOUNT_TOKENS {
+        number id PK
+        number userId FK
+        enum purpose
+        string tokenHash UK
+        number registrationId FK
+        number resetRequestId
+        datetime expiresAt
+        datetime usedAt
+        datetime revokedAt
+        number createdBy FK
+        datetime createdAt
+    }
+
+    STUDENT_PROFILES {
+        number userId PK
+        string fullName
+        string address
+        string phone
+        string birthPlace
+        date birthDate
+        string religion
+        string educationLevel
+        string educationInstitution
+        string educationMajor
+        number educationYear
+        string occupation
+        string occupationOther
+        datetime completedAt
+        datetime createdAt
+        datetime updatedAt
+    }
+
+    PASSWORD_RESET_REQUESTS {
+        number id PK
+        number userId FK
+        enum status
+        datetime requestedAt
+        string requestedIp
+        number handledBy FK
+        datetime handledAt
+    }
+
+    INVOICES {
+        number id PK
+        number registrationId FK
+        number studentId FK
+        number enrollmentId FK
+        number courseId FK
+        number classId FK
+        string courseTitle
+        string className
+        number amountDue
+        enum status
+        string studentNumber UK
+        number numberSeq UK
+        datetime paidAt
+        datetime createdAt
+        datetime updatedAt
+    }
+
+    PAYMENTS {
+        number id PK
+        number invoiceId FK
+        number amount
+        string method
+        date paidDate
+        string note
+        string proofFile
+        string proofMime
+        enum status
+        enum source
+        number submittedBy FK
+        number verifiedBy FK
+        datetime verifiedAt
+        string rejectReason
+        string voidReason
+        number voidedBy FK
+        datetime voidedAt
+        datetime createdAt
+        datetime updatedAt
+    }
+
+    COUNTERS {
+        string name PK
+        number value
+    }
+
+    APP_SETTINGS {
+        string name PK
+        text value
+        datetime updatedAt
+    }
+
+    MARKETING_TASKS {
+        number id PK
+        number ownerId FK
+        number campaignId FK
+        number leadId FK
+        string title
+        text description
+        enum type
+        enum priority
+        enum status
+        date dueDate
+        datetime completedAt
+        datetime createdAt
+        datetime updatedAt
+    }
+
+    MARKETING_CLIENTS {
+        number id PK
+        number ownerId FK
+        number campaignId FK
+        string name
+        string company
+        string pic
+        string phone
+        string email
+        string city
+        string address
+        enum status
+        text notes
+        datetime createdAt
+        datetime updatedAt
+    }
+
     CATEGORIES |o--o{ COURSES : "mengklasifikasikan"
     USERS |o--o{ COURSES : "mengampu sebagai instruktur"
     COURSES ||--o{ CURRICULUM_VERSIONS : "memiliki versi"
@@ -845,9 +1001,30 @@ erDiagram
     ENROLLMENTS ||--o{ EXAM_RESULTS : "memperoleh hasil ujian"
     USERS ||--o{ EXAM_RESULTS : "menerima hasil ujian"
     USERS |o--o{ EXAM_RESULTS : "menilai hasil ujian"
+    COURSES ||--o{ COURSE_REGISTRATIONS : "didaftarkan publik"
+    CLASSES |o--o{ COURSE_REGISTRATIONS : "memiliki pendaftar"
+    USERS |o--o{ COURSE_REGISTRATIONS : "menjadi siswa hasil konversi"
+    ENROLLMENTS |o--o{ COURSE_REGISTRATIONS : "dihasilkan saat aktivasi"
+    USERS ||--o{ ACCOUNT_TOKENS : "memiliki token aktivasi/reset"
+    COURSE_REGISTRATIONS |o--o{ ACCOUNT_TOKENS : "menerbitkan link aktivasi"
+    PASSWORD_RESET_REQUESTS |o--o| ACCOUNT_TOKENS : "memakai token reset"
+    USERS ||--o| STUDENT_PROFILES : "melengkapi biodata siswa"
+    USERS ||--o{ PASSWORD_RESET_REQUESTS : "meminta reset sandi"
+    USERS |o--o{ PASSWORD_RESET_REQUESTS : "menangani permintaan reset"
+    USERS ||--o{ INVOICES : "memiliki tagihan"
+    COURSE_REGISTRATIONS |o--o| INVOICES : "menghasilkan tagihan"
+    ENROLLMENTS |o--o| INVOICES : "menagih enrollment"
+    COURSES ||--o{ INVOICES : "memiliki tagihan"
+    INVOICES ||--o{ PAYMENTS : "menerima pembayaran"
+    USERS |o--o{ PAYMENTS : "menginput/menverifikasi pembayaran"
+    USERS ||--o{ MARKETING_TASKS : "memiliki tugas"
+    MARKETING_CAMPAIGNS |o--o{ MARKETING_TASKS : "menaungi tugas"
+    MARKETING_LEADS |o--o{ MARKETING_TASKS : "menaungi tugas follow-up"
+    USERS ||--o{ MARKETING_CLIENTS : "memiliki klien"
+    MARKETING_CAMPAIGNS |o--o{ MARKETING_CLIENTS : "menaungi klien"
 ```
 
-> **Cara membaca:** `USERS |o--o{ CLASSES` berarti satu instruktur dapat mengampu nol atau banyak kelas, sedangkan satu kelas memiliki nol atau satu instruktur (boleh `null` saat draft atau setelah dilepas). Relasi peserta ke kelas bersifat **N—N** dan dipecah melalui `ENROLLMENTS`. Setiap kelas menunjuk tepat satu `curriculum_versions`; begitu kelas dibuat, versi tersebut berstatus `locked`. Sejak Phase 4, setiap kelas dapat memiliki satu pengaturan akses materi dan banyak materi tambahan; progres materi disimpan per enrollment agar peserta yang mengikuti beberapa kelas tidak saling menimpa. Sejak Phase 5, tugas (`assignments`) dan ujian (`exams`) terikat ke kelas dan versi kurikulum, dengan submission/review dan peserta/hasil ujian sebagai entitas turunan. Sejak Phase 6, satu kelas memiliki tepat satu skema penilaian (`grade_schemes`), skema berisi komponen berbobot, nilai komponen disimpan per enrollment, dan nilai akhir yang telah difinalisasi dapat dikoreksi melalui `grade_corrections` beralasan. Sejak increment Marketing, satu karyawan Marketing memiliki banyak campaign dan lead, setiap lead dapat tertaut ke satu campaign, setiap lead memiliki banyak follow-up, dan setiap karyawan memiliki satu target per periode bulanan (`marketing_targets`). Notasi `|o` di sisi `USERS` menandai FK yang boleh `null`; `||` menandai FK yang wajib terisi.
+> **Cara membaca:** `USERS |o--o{ CLASSES` berarti satu instruktur dapat mengampu nol atau banyak kelas, sedangkan satu kelas memiliki nol atau satu instruktur (boleh `null` saat draft atau setelah dilepas). Relasi peserta ke kelas bersifat **N—N** dan dipecah melalui `ENROLLMENTS`. Setiap kelas menunjuk tepat satu `curriculum_versions`; begitu kelas dibuat, versi tersebut berstatus `locked`. Sejak Phase 4, setiap kelas dapat memiliki satu pengaturan akses materi dan banyak materi tambahan; progres materi disimpan per enrollment agar peserta yang mengikuti beberapa kelas tidak saling menimpa. Sejak Phase 5, tugas (`assignments`) dan ujian (`exams`) terikat ke kelas dan versi kurikulum, dengan submission/review dan peserta/hasil ujian sebagai entitas turunan. Sejak Phase 6, satu kelas memiliki tepat satu skema penilaian (`grade_schemes`), skema berisi komponen berbobot, nilai komponen disimpan per enrollment, dan nilai akhir yang telah difinalisasi dapat dikoreksi melalui `grade_corrections` beralasan. Sejak increment Marketing, satu karyawan Marketing memiliki banyak campaign, lead, follow-up, target, task, dan client; task/client dapat tertaut opsional ke campaign (task juga ke lead). Sejak v4.1, formulir publik membuat `COURSE_REGISTRATIONS` (`baru`) untuk satu kursus dan satu kelas; setelah admin mengirim link aktivasi, status menjadi `menunggu` dan kursi kelas ditahan. Token disimpan sebagai hash di `ACCOUNT_TOKENS`, akun `peserta` dibuat dengan status `menunggu`, lalu `activation.complete` menyimpan `STUDENT_PROFILES`, sandi, `ENROLLMENTS`, dan `INVOICES` serta menandai pendaftaran `terdaftar`. Pembayaran (`PAYMENTS`) selalu terikat ke satu invoice; nomor siswa `EC-xxxxxx` diambil dari `COUNTERS`, dan konfigurasi rekening disimpan di `APP_SETTINGS`. Notasi `|o` di sisi entitas menandai FK yang boleh `null`; `||` menandai FK yang wajib terisi.
 
 ---
 
@@ -900,9 +1077,12 @@ Pada mode server, entitas yang sama disimpan di tabel MySQL bernama snake_case (
 | 41 | `MARKETING_LEADS` | `elips_marketingLeads` | Array of object | Lead milik karyawan Marketing: kontak, sumber, status, minat, jadwal follow-up, konversi, nilai pendaftaran, dan tautan campaign |
 | 42 | `MARKETING_FOLLOWUPS` | `elips_marketingFollowups` | Array of object | Catatan follow-up per lead: kanal, tanggal, hasil, dan jadwal berikutnya |
 | 43 | `MARKETING_TARGETS` | `elips_marketingTargets` | Array of object | Target bulanan per karyawan dan periode: lead, follow-up, pendaftaran, dan pendapatan |
-| 44 | `SESSION` | `elips_session` | Object tunggal | Sesi user yang sedang login (mode server: sesi PHP) |
+| 44 | `MARKETING_TASKS` | `elips_marketingTasks` | Array of object | Tugas pribadi karyawan Marketing: jenis, prioritas, status, tenggat, serta tautan opsional ke campaign/lead |
+| 45 | `MARKETING_CLIENTS` | `elips_marketingClients` | Array of object | Klien milik karyawan Marketing: kontak, perusahaan, kota, status, dan campaign tertaut |
+| 46 | `COURSE_REGISTRATIONS` | `elips_courseRegistrations` | Array of object | Calon siswa dari formulir publik halaman detail kursus: biodata, kelas pilihan, nominal tagihan, status, dan tautan akun/enrollment hasil aktivasi (mode server: tabel `course_registrations`) |
+| 47 | `SESSION` | `elips_session` | Object tunggal | Sesi user yang sedang login (mode server: sesi PHP) |
 
-Key lama yang dimigrasikan: `elips_enrolled` (self-enrollment) dipindahkan ke `elips_enrollments` oleh `seed.js`, lalu dihapus. Pada migrasi v3 → v4, `seed.js` membuat entri `elips_categories`/`elips_curriculumVersions`/`elips_classes`/`elips_branches` bila belum ada, mengisi `curriculumVersionId` pada modul/materi lama, lalu menambahkan sesi dan presensi demo untuk kelas migrasi. Kelas lama tanpa cabang diberi `branchId = null` agar tetap kompatibel. Sejak Phase 4, `seed.js` juga menormalisasi empat koleksi materi/progres; kelas yang belum memiliki pengaturan akses **tidak** dibuatkan baris, sehingga default implisit `open` tetap sama dengan mode server. Sejak Phase 5, `seed.js` menambahkan koleksi tugas/ujian beserta submission, review, peserta, dan hasil ujian demo. Sejak Phase 6, `seed.js` menambahkan sembilan predikat default, satu skema penilaian demo untuk kelas 1, tiga komponen (tugas 30%, ujian 40%, manual 30%), nilai komponen manual, dan koleksi koreksi kosong. Empat key Marketing bersifat opsional dan hanya diisi lewat halaman campaign/dashboard karyawan divisi Marketing atau `api/seed-marketing-leads.php` pada mode server; key tidak dibuat otomatis oleh `seed.js`.
+Key lama yang dimigrasikan: `elips_enrolled` (self-enrollment) dipindahkan ke `elips_enrollments` oleh `seed.js`, lalu dihapus. Pada migrasi v3 → v4, `seed.js` membuat entri `elips_categories`/`elips_curriculumVersions`/`elips_classes`/`elips_branches` bila belum ada, mengisi `curriculumVersionId` pada modul/materi lama, lalu menambahkan sesi dan presensi demo untuk kelas migrasi. Kelas lama tanpa cabang diberi `branchId = null` agar tetap kompatibel. Sejak Phase 4, `seed.js` juga menormalisasi empat koleksi materi/progres; kelas yang belum memiliki pengaturan akses **tidak** dibuatkan baris, sehingga default implisit `open` tetap sama dengan mode server. Sejak Phase 5, `seed.js` menambahkan koleksi tugas/ujian beserta submission, review, peserta, dan hasil ujian demo. Sejak Phase 6, `seed.js` menambahkan sembilan predikat default, satu skema penilaian demo untuk kelas 1, tiga komponen (tugas 30%, ujian 40%, manual 30%), nilai komponen manual, dan koleksi koreksi kosong. Enam key Marketing (`elips_marketingCampaigns`, `elips_marketingLeads`, `elips_marketingFollowups`, `elips_marketingTargets`, `elips_marketingTasks`, `elips_marketingClients`) bersifat opsional dan hanya diisi lewat halaman campaign/dashboard karyawan divisi Marketing atau `api/seed-marketing-leads.php` pada mode server; key tidak dibuat otomatis oleh `seed.js`. `elips_courseRegistrations` dipakai sebagai fallback lokal bila API/database tidak aktif; pada mode server pendaftaran disimpan di MySQL lewat `course.register` dan `activation.info`/`activation.complete`. Tujuh entitas server-only (`ACCOUNT_TOKENS`, `STUDENT_PROFILES`, `PASSWORD_RESET_REQUESTS`, `INVOICES`, `PAYMENTS`, `COUNTERS`, `APP_SETTINGS`) tidak memiliki key `localStorage` dan tidak masuk snapshot bootstrap.
 
 ---
 
@@ -984,7 +1164,7 @@ Menyimpan kursus beserta instruktur pengampu dan status publikasinya.
 | `modules` | number | — | Ya | `0` | Counter jumlah modul; dihitung ulang oleh `syncCourseCounters` |
 | `lessons` | number | — | Ya | `0` | Counter jumlah materi |
 | `totalLessons` | number | — | Ya | `0` | Duplikat dari `lessons` untuk kompatibilitas tampilan |
-| `status` | enum | — | Ya | `draft` | `draft`, `published` |
+| `status` | enum | — | Ya | `draft` | `draft`, `published`, `archived` |
 | `createdAt` | date | — | Ya | hari ini | `YYYY-MM-DD` |
 | `updatedAt` | datetime | — | Tidak | — | ISO 8601 |
 
@@ -1003,6 +1183,7 @@ Menyimpan kursus beserta instruktur pengampu dan status publikasinya.
 draft ── publikasi (validasi lolos) ──► published
 published ── tarik ke draft ──► draft
 published ── instruktur dilepas/dihapus/nonaktif ──► draft
+published ── diarsipkan ──► archived (tidak dipakai untuk pendaftaran publik)
 ```
 
 ---
@@ -2082,7 +2263,7 @@ Pencatatan surat masuk dan surat keluar yang dikelola Admin melalui halaman `adm
 
 ### 5.12c MARKETING_CAMPAIGNS, MARKETING_LEADS, MARKETING_FOLLOWUPS, MARKETING_TARGETS
 
-Empat entitas Marketing dipakai oleh halaman Campaigns dan dashboard karyawan divisi Marketing. Data campaign, lead, dan follow-up bersifat pribadi milik karyawan yang menanganinya; Admin dapat memantau seluruh data. Mode lokal memakai key `elips_marketingCampaigns`, `elips_marketingLeads`, `elips_marketingFollowups`, dan `elips_marketingTargets`.
+Enam entitas Marketing dipakai oleh halaman Campaigns dan dashboard karyawan divisi Marketing. Data campaign, lead, follow-up, target, task, dan client bersifat pribadi milik karyawan yang menanganinya; Admin dapat memantau seluruh data. Mode lokal memakai key `elips_marketingCampaigns`, `elips_marketingLeads`, `elips_marketingFollowups`, `elips_marketingTargets`, `elips_marketingTasks`, dan `elips_marketingClients`.
 
 **`MARKETING_CAMPAIGNS` — `elips_marketingCampaigns`**
 
@@ -2169,7 +2350,9 @@ Empat entitas Marketing dipakai oleh halaman Campaigns dan dashboard karyawan di
 - Status `terdaftar` mengisi `convertedAt` sekali; nilai `enrollmentValue` dihitung ke capaian bulanan hanya bila `convertedAt` berada pada periode aktif.
 - Mencatat follow-up menyinkronkan `nextFollowupDate` lead dan mengubah status `baru` → `dihubungi`. Menghapus follow-up menghitung ulang jadwal dari follow-up tersisa.
 - Target di-upsert per `(userId, period)`; unique key `uq_marketing_targets_user_period` mencegah duplikat.
-- Keempat tabel tidak dimasukkan ke snapshot bootstrap; campaign dibaca lewat `marketing.campaign.list`, dashboard lewat `marketing.dashboard`, dan penulisan lewat `marketing.*`. Setiap create/update/delete dicatat sebagai audit `marketing_campaign`, `marketing_lead`, `marketing_followup`, atau `marketing_target`.
+- Keenam tabel tidak dimasukkan ke snapshot bootstrap; campaign dibaca lewat `marketing.campaign.list`, dashboard lewat `marketing.dashboard`, dan penulisan lewat `marketing.*`. Setiap create/update/delete dicatat sebagai audit `marketing_campaign`, `marketing_lead`, `marketing_followup`, `marketing_target`, `marketing_task`, atau `marketing_client`.
+- Task (`marketing_tasks`) memiliki `type` `follow_up`/`campaign`/`administrasi`/`lainnya`, prioritas `rendah`/`sedang`/`tinggi`, dan status `belum`/`proses`/`selesai`/`batal`; `dueDate`, `campaignId`, dan `leadId` opsional, dan `completedAt` diisi saat status `selesai`.
+- Client (`marketing_clients`) memiliki status `prospek`/`aktif`/`nonaktif`, dapat tertaut ke satu campaign, dan menyimpan kontak/perusahaan/kota/alamat/catatan milik karyawan Marketing.
 
 ---
 
@@ -2198,6 +2381,160 @@ Menyimpan token **"ingat saya"** per perangkat. Hanya tersedia di mode server; m
 - Token berstatus `rotated` yang dipakai ulang dianggap pencurian: semua perangkat pengguna dicabut (`reuse`), `users.session_version` dinaikkan, dan percobaan dicatat di Audit Trail.
 - Token yang dicabut karena `logout`, `admin`, `security`, atau `expired` hanya ditolak tanpa mencabut perangkat baru.
 - Baris yang sudah dicabut lebih dari 30 hari dipangkas otomatis. Token dan hash tidak pernah masuk snapshot bootstrap.
+
+---
+
+### 5.14 COURSE_REGISTRATIONS — `elips_courseRegistrations`
+
+Calon siswa dari formulir **Daftar Sekarang** pada halaman detail kursus. Di mode server entitas ini adalah tabel `course_registrations`; di mode lokal fallback ke `localStorage`. Pendaftaran **bukan** akun pengguna sampai admin mengirim link aktivasi dan calon siswa menyelesaikan aktivasi.
+
+| Field | Tipe | Key | Wajib | Default | Keterangan |
+|---|---|---|---|---|---|
+| `id` | number | PK | Ya | `max(id)+1` | ID pendaftaran |
+| `courseId` | number | FK → `courses.id` | Ya | — | Program yang dipilih; `ON DELETE CASCADE` |
+| `courseTitle` | string | — | Ya | `''` | Snapshot judul program saat formulir dikirim |
+| `classId` | number/null | FK → `classes.id` | Tidak | `null` | Kelas/angkatan pilihan; `ON DELETE SET NULL` |
+| `className` | string | — | Ya | `''` | Snapshot nama kelas |
+| `amountDue` | number | — | Ya | `0` | Snapshot nominal tagihan (harga diskon bila berlaku) |
+| `name` | string | — | Ya | — | Nama lengkap calon siswa |
+| `birthPlace` | string | — | Ya | `''` | Tempat lahir |
+| `birthDate` | date/null | — | Ya | `null` | Tanggal lahir `YYYY-MM-DD` |
+| `address` | string | — | Ya | — | Alamat lengkap |
+| `phone` | string | — | Ya | — | No Telpon/WhatsApp apa adanya |
+| `phoneNorm` | string | — | Ya | `''` | Nomor ternormalisasi `62…` untuk pengecekan duplikat |
+| `email` | string | — | Ya | — | Email aktif; dipakai sebagai kunci kontak |
+| `status` | enum | — | Ya | `baru` | `baru`, `dihubungi`, `menunggu`, `terdaftar`, `batal` |
+| `studentId` | number/null | FK → `users.id` | Tidak | `null` | Akun peserta hasil konversi; `ON DELETE SET NULL` |
+| `enrollmentId` | number/null | FK → `enrollments.id` | Tidak | `null` | Enrollment hasil aktivasi; `ON DELETE SET NULL` |
+| `convertedAt` | datetime/null | — | Tidak | `null` | Waktu pendaftaran menjadi `terdaftar` |
+| `activationSentAt` | datetime/null | — | Tidak | `null` | Waktu link aktivasi terakhir dikirim |
+| `notes` | string | — | Tidak | `''` | Catatan admin, termasuk alasan pembatalan |
+| `createdAt` | datetime | — | Ya | sekarang | Waktu formulir dikirim |
+| `updatedAt` | datetime/null | — | Tidak | `null` | Waktu perubahan terakhir |
+
+**Aturan:**
+
+- Formulir hanya menerima kursus berstatus `published` dan kelas berstatus `open` dengan kursi tersedia.
+- Honeypot `website` yang terisi mengembalikan sukses palsu tanpa menyimpan data; pembatasan 8 percobaan per 10 menit per IP.
+- Duplikat ditolak bila email + kursus sudah memiliki pendaftaran `baru`/`dihubungi`/`menunggu`, atau sudah ada enrollment aktif untuk kursus yang sama.
+- `amountDue` memakai `discount_price` hanya bila lebih kecil dari `price` dan lebih dari 0.
+- Kursi kelas dihitung dari enrollment `active`/`pending` **ditambah** pendaftaran `menunggu`; status `baru` belum memakai kursi.
+- Status `menunggu` yang tidak diaktivasi dalam 14 hari dibatalkan otomatis dan token aktivasinya dicabut.
+- Data pribadi pendaftar tidak pernah masuk snapshot bootstrap; admin membacanya lewat `course.registration.list`.
+
+**Lifecycle status:**
+
+```text
+baru ── admin menandai dihubungi ──► dihubungi ── kirim link aktivasi ──► menunggu
+baru/dihubungi/menunggu ── admin batalkan / kedaluwarsa 14 hari ──► batal
+menunggu ── siswa menyelesaikan aktivasi ──► terdaftar (student_id + enrollment_id + converted_at)
+menunggu ── siswa sudah aktif ──► terdaftar (mode 'existing', tanpa akun baru)
+```
+
+---
+
+### 5.15 Entitas Aktivasi dan Tagihan (server-only, `api/migrations.php`)
+
+Tujuh entitas berikut dibuat otomatis oleh `elips_migrate_activation_schema()`/`elips_migrate_billing_tables()` dan **tidak** memiliki koleksi `localStorage`. Karena itu, seluruh akses melewati API dan data sensitif tidak pernah dikirim ke snapshot bootstrap.
+
+**`ACCOUNT_TOKENS`**
+
+| Field | Tipe | Key | Wajib | Keterangan |
+|---|---|---|---|---|
+| `id` | number | PK | Ya | ID token |
+| `userId` | number | FK → `users.id` | Ya | Pemilik token; `ON DELETE CASCADE` |
+| `purpose` | enum | — | Ya | `activation` atau `reset` (ditambah `tutor_activation` oleh modul tutor) |
+| `tokenHash` | string(64) | UK | Ya | SHA-256 dari token mentah; token mentah hanya muncul sekali saat dibuat |
+| `registrationId` | number/null | FK → `course_registrations.id` | Tidak | Pendaftaran yang ditautkan; `ON DELETE SET NULL` |
+| `resetRequestId` | number/null | — | Tidak | Permintaan reset sandi terkait |
+| `expiresAt` | datetime | — | Ya | Aktivasi 7 hari, reset 24 jam |
+| `usedAt` | datetime/null | — | Tidak | Diisi sekali saat token berhasil dipakai |
+| `revokedAt` | datetime/null | — | Tidak | Diisi saat dicabut (kirim ulang, batal, kedaluwarsa) |
+| `createdBy` | number/null | FK → `users.id` | Tidak | Admin pengirim link |
+| `createdAt` | datetime | — | Ya | Waktu token diterbitkan |
+
+**`STUDENT_PROFILES`**
+
+| Field | Tipe | Key | Wajib | Keterangan |
+|---|---|---|---|---|
+| `userId` | number | PK, FK → `users.id` | Ya | Satu profil per akun; `ON DELETE CASCADE` |
+| `fullName` | string | — | Ya | Nama lengkap siswa |
+| `address` | string | — | Tidak | Alamat |
+| `phone` | string | — | Tidak | Telepon |
+| `birthPlace`, `birthDate` | string / date | — | Tidak | Tempat dan tanggal lahir |
+| `religion`, `educationLevel`, `educationInstitution`, `educationMajor`, `educationYear`, `occupation`, `occupationOther` | string/number | — | Tidak | Biodata tambahan saat aktivasi |
+| `completedAt` | datetime/null | — | Tidak | Waktu biodata dilengkapi |
+| `createdAt`, `updatedAt` | datetime | — | Ya/Tidak | Audit waktu |
+
+**`PASSWORD_RESET_REQUESTS`**
+
+| Field | Tipe | Key | Wajib | Keterangan |
+|---|---|---|---|---|
+| `id` | number | PK | Ya | ID permintaan |
+| `userId` | number | FK → `users.id` | Ya | Pemilik akun; `ON DELETE CASCADE` |
+| `status` | enum | — | Ya | `pending`, `sent`, `done`, `cancelled` |
+| `requestedAt` | datetime | — | Ya | Waktu permintaan |
+| `requestedIp` | string | — | Tidak | IP peminta |
+| `handledBy` | number/null | FK → `users.id` | Tidak | Admin yang memproses |
+| `handledAt` | datetime/null | — | Tidak | Waktu pemrosesan |
+
+**`INVOICES`**
+
+| Field | Tipe | Key | Wajib | Keterangan |
+|---|---|---|---|---|
+| `id` | number | PK | Ya | ID tagihan |
+| `registrationId` | number/null | FK → `course_registrations.id` | Tidak | Unik; `ON DELETE SET NULL` |
+| `studentId` | number | FK → `users.id` | Ya | Pemilik tagihan; `ON DELETE RESTRICT` |
+| `enrollmentId` | number/null | FK → `enrollments.id` | Tidak | Unik; `ON DELETE SET NULL` |
+| `courseId`, `classId` | number | FK → `courses.id` / `classes.id` | Ya/Tidak | Konteks tagihan |
+| `courseTitle`, `className`, `amountDue` | string / number | — | Ya | Snapshot dari pendaftaran |
+| `status` | enum | — | Ya | `unpaid`, `partial`, `paid` |
+| `studentNumber` | string/null | UK | Tidak | Nomor siswa `EC-000001`, diisi saat lunas |
+| `numberSeq` | number/null | UK | Tidak | Urutan nomor dari `COUNTERS` |
+| `paidAt` | datetime/null | — | Tidak | Waktu lunas |
+| `createdAt`, `updatedAt` | datetime | — | Ya/Tidak | Audit waktu |
+
+**`PAYMENTS`**
+
+| Field | Tipe | Key | Wajib | Keterangan |
+|---|---|---|---|---|
+| `id` | number | PK | Ya | ID pembayaran |
+| `invoiceId` | number | FK → `invoices.id` | Ya | `ON DELETE RESTRICT` |
+| `amount` | number | — | Ya | Nominal pembayaran |
+| `method` | string | — | Ya | `transfer`, tunai, dll.; default `transfer` |
+| `paidDate` | date/null | — | Tidak | Tanggal bayar |
+| `note` | string | — | Tidak | Catatan |
+| `proofFile`, `proofMime` | string/null | — | Tidak | Bukti transfer privat (JPG/PNG/PDF, maks. 2 MB) |
+| `status` | enum | — | Ya | `pending`, `verified`, `rejected`, `void` |
+| `source` | enum | — | Ya | `student` atau `admin` |
+| `submittedBy`, `verifiedBy`, `voidedBy` | number/null | FK → `users.id` | Tidak | Aktor submit/verifikasi/pembatalan |
+| `verifiedAt`, `voidedAt` | datetime/null | — | Tidak | Waktu verifikasi/pembatalan |
+| `rejectReason`, `voidReason` | string | — | Tidak | Alasan penolakan/pembatalan |
+| `createdAt`, `updatedAt` | datetime | — | Ya/Tidak | Audit waktu |
+
+**`COUNTERS`** — `name` (PK), `value`; baris awal `student_number = 0` dan dinaikkan dalam transaksi saat nomor siswa diterbitkan.
+
+**`APP_SETTINGS`** — `name` (PK), `value` (teks), `updatedAt`; menyimpan konfigurasi seperti rekening pembayaran (`payment_bank`).
+
+**Aturan:**
+
+- Token aktivasi berlaku 7 hari, token reset 24 jam; token lama untuk tujuan dan pengguna yang sama dicabut saat token baru diterbitkan.
+- `activation.complete` berjalan transaksional: memeriksa token dan pendaftaran `menunggu`, menulis sandi + `session_version`, menyimpan `student_profiles`, membuat enrollment dan invoice, menandai token `used_at`, lalu pendaftaran `terdaftar`.
+- Status invoice dihitung ulang dari jumlah pembayaran `verified`: `unpaid` (0), `partial` (>0 tetapi < tagihan), `paid` (>= tagihan). Program gratis langsung `paid`.
+- Pembayaran `void` tetap disimpan sebagai histori, tidak dihapus, dan tidak memutar ulang nomor siswa.
+
+---
+
+### 5.16 MARKETING_TASKS dan MARKETING_CLIENTS — `elips_marketingTasks`, `elips_marketingClients`
+
+Aturan akses dan lifecycle ada di §5.12c. Field utama:
+
+| Entitas | Field |
+|---|---|
+| `MARKETING_TASKS` | `id`, `ownerId` (FK `users.id`), `campaignId`/`leadId` (FK opsional), `title`, `description`, `type`, `priority`, `status`, `dueDate`, `completedAt`, `createdAt`, `updatedAt` |
+| `MARKETING_CLIENTS` | `id`, `ownerId` (FK `users.id`), `campaignId` (FK opsional), `name`, `company`, `pic`, `phone`, `email`, `city`, `address`, `status`, `notes`, `createdAt`, `updatedAt` |
+
+Keduanya mengikuti aturan kepemilikan karyawan Marketing yang sama dengan campaign/lead: karyawan hanya melihat data miliknya, Admin dapat melihat seluruhnya, dan data tidak masuk snapshot bootstrap.
 
 ---
 
@@ -2283,11 +2620,29 @@ Menyimpan token **"ingat saya"** per perangkat. Hanya tersedia di mode server; m
 | R66 | `GRADES` → `GRADE_CORRECTIONS` | 1 — N | `grade_corrections.gradeId` | Nilai dihapus: koreksi dihapus | Koreksi hanya untuk nilai finalized |
 | R67 | `ENROLLMENTS` → `GRADE_CORRECTIONS` | 1 — N | `grade_corrections.enrollmentId` | Enrollment dihapus: koreksi dihapus | Denormalisasi |
 | R68 | `USERS` (aktor) → `GRADE_CORRECTIONS` | 1 — N | `grade_corrections.actorId` | User dihapus: FK `SET NULL` | Audit koreksi |
+| R69 | `COURSES` → `COURSE_REGISTRATIONS` | 1 — N | `course_registrations.course_id` | Kursus dihapus: pendaftaran ikut terhapus (`CASCADE`) | Formulir publik hanya untuk kursus `published` |
+| R70 | `CLASSES` → `COURSE_REGISTRATIONS` | 1 — 0..N | `course_registrations.class_id` | Kelas dihapus: `class_id = NULL` (`SET NULL`) | Pendaftaran `menunggu` memakai kursi kelas |
+| R71 | `USERS` (siswa) → `COURSE_REGISTRATIONS` | 1 — 0..N | `course_registrations.student_id` | User dihapus: `student_id = NULL` (`SET NULL`) | Diisi saat konversi/aktivasi |
+| R72 | `ENROLLMENTS` → `COURSE_REGISTRATIONS` | 1 — 0..1 | `course_registrations.enrollment_id` | Enrollment dihapus: `enrollment_id = NULL` (`SET NULL`) | Enrollment hasil aktivasi |
+| R73 | `USERS` → `ACCOUNT_TOKENS` | 1 — N | `account_tokens.user_id` | User dihapus: token dihapus (`CASCADE`) | Token aktivasi/reset, hanya hash SHA-256 |
+| R74 | `COURSE_REGISTRATIONS` → `ACCOUNT_TOKENS` | 1 — 0..N | `account_tokens.registration_id` | Pendaftaran dihapus: `registration_id = NULL` (`SET NULL`) | Link aktivasi yang dikirim admin |
+| R75 | `USERS` → `STUDENT_PROFILES` | 1 — 0..1 | `student_profiles.user_id` | User dihapus: profil dihapus (`CASCADE`) | PK = FK, satu profil per akun |
+| R76 | `USERS` → `PASSWORD_RESET_REQUESTS` | 1 — N | `password_reset_requests.user_id` | User dihapus: permintaan dihapus (`CASCADE`) | `handled_by = NULL` bila admin dihapus |
+| R77 | `USERS` (siswa) → `INVOICES` | 1 — N | `invoices.student_id` | User dihapus: tagihan ditolak (`RESTRICT`) | Akun dengan tagihan tidak bisa dihapus langsung |
+| R78 | `COURSE_REGISTRATIONS` → `INVOICES` | 1 — 0..1 | `invoices.registration_id` | Pendaftaran dihapus: FK `SET NULL` | Unik per pendaftaran |
+| R79 | `ENROLLMENTS` → `INVOICES` | 1 — 0..1 | `invoices.enrollment_id` | Enrollment dihapus: FK `SET NULL` | Unik per enrollment |
+| R80 | `INVOICES` → `PAYMENTS` | 1 — N | `payments.invoice_id` | Invoice dihapus: pembayaran ditolak (`RESTRICT`) | Status invoice dihitung dari pembayaran `verified` |
+| R81 | `USERS` (Marketing) → `MARKETING_TASKS` | 1 — N | `marketing_tasks.owner_id` | User dihapus: tugas dihapus (`CASCADE`) | Tugas pribadi karyawan |
+| R82 | `MARKETING_CAMPAIGNS` / `MARKETING_LEADS` → `MARKETING_TASKS` | 1 — 0..N | `marketing_tasks.campaign_id`, `marketing_tasks.lead_id` | Induk dihapus: FK `SET NULL` | Tugas tetap ada tanpa campaign/lead |
+| R83 | `USERS` (Marketing) → `MARKETING_CLIENTS` | 1 — N | `marketing_clients.owner_id` | User dihapus: klien dihapus (`CASCADE`) | Klien pribadi karyawan |
+| R84 | `MARKETING_CAMPAIGNS` → `MARKETING_CLIENTS` | 1 — 0..N | `marketing_clients.campaign_id` | Campaign dihapus: FK `SET NULL` | Klien boleh tanpa campaign |
+| R85 | `COUNTERS` → `INVOICES` | 1 — 0..N | `invoices.number_seq` (logis) | Baris counter tidak dihapus | Nomor siswa tidak dipakai ulang |
 
 ### 6.1 Relasi Banyak-ke-Banyak
 
 | Relasi | Tabel Penghubung | Atribut Penghubung | Keunikan |
 |---|---|---|---|
+| Calon peserta ↔ Kelas | `COURSE_REGISTRATIONS` | `status`, `amountDue`, `activationSentAt` | email + kursus pada status `baru`/`dihubungi`/`menunggu` |
 | Peserta ↔ Kelas | `ENROLLMENTS` | `status`, `enrolledAt`, `enrolledBy` | `(studentId, classId)` |
 | Peserta ↔ Materi (progres) | `COMPLETED_LESSONS` | `completedAt` | `(studentId, courseId, lessonId)` |
 | Peserta ↔ Komponen Nilai | `GRADE_COMPONENT_SCORES` | `score`, `status`, `assessedAt` | `(componentId, enrollmentId)` |
@@ -2302,8 +2657,8 @@ Menyimpan token **"ingat saya"** per perangkat. Hanya tersedia di mode server; m
 | Aturan | Penegak |
 |---|---|
 | Email pengguna unik | `crud-users.js` |
-| Role hanya `admin`/`instruktur`/`peserta` | `core.isValidRole` + `crud-users.js` |
-| Status user hanya `aktif`/`nonaktif` | `core.isValidUserStatus` |
+| Role hanya `admin`/`instruktur`/`peserta`/`karyawan` | `core.isValidRole` + `crud-users.js` |
+| Status user hanya `aktif`/`nonaktif`/`menunggu` | `core.isValidUserStatus` + migrasi `users.status` |
 | Password wajib minimal 8 karakter saat create; opsional saat update | `crud-users.js` |
 | Login hanya untuk email/password valid dan akun aktif | `crud-users.js` (`authenticateUser`) |
 | Halaman role hanya dapat dibuka dengan sesi dan role yang sesuai | `auth.js` (`requireRole`) |
@@ -2348,6 +2703,19 @@ Menyimpan token **"ingat saya"** per perangkat. Hanya tersedia di mode server; m
 | Submission `accepted` tidak dapat dikirim ulang | `api/actions.php`, `crud-tasks.js` |
 | Hasil ujian unik per (ujian, enrollment) dan skor ≤ `maxScore` | `api/actions.php`, `crud-tasks.js` |
 | Nilai `missing` pada ujian tidak dikonversi menjadi 0 | engine grading |
+| Formulir publik hanya untuk kursus `published` dan kelas `open` yang masih ada kursi | `course.register`, `course.classes` |
+| Honeypot `website` terisi → sukses palsu tanpa penyimpanan; maksimal 8 submit per 10 menit per IP | `course.register` |
+| Email + kursus tidak boleh memiliki pendaftaran `baru`/`dihubungi`/`menunggu` ganda | `course.register` + index `idx_course_reg_email` |
+| Nomor siswa dan email pendaftar tidak bocor ke response publik/snapshot | `course.register`, `course.registration.list`, `activation.info` |
+| Link aktivasi hanya untuk akun/pendaftaran `menunggu`, token belum terpakai dan belum kedaluwarsa | `activation.info`, `activation.complete` (`FOR UPDATE`) |
+| Token disimpan sebagai SHA-256; token mentah hanya dikirim sekali ke admin | `elips_token_issue` (`api/activation.php`) |
+| Pendaftaran `menunggu` lebih dari 14 hari dibatalkan otomatis dan kursi dilepas | `elips_registrations_expire_stale` |
+| Akun `menunggu` belum dapat login sampai sandi dibuat via aktivasi | `auth.login`, `activation.complete` |
+| Tagihan unik per pendaftaran dan per enrollment; nomor siswa unik dan berurutan | UNIQUE `invoices.registration_id`/`enrollment_id`/`student_number`/`number_seq` + `counters` |
+| Status tagihan dihitung ulang dari pembayaran `verified`, bukan dari input manual | `elips_invoice_recalc` |
+| Bukti pembayaran dibatasi JPG/PNG/PDF maks. 2 MB dan path privat tidak diekspos | `payment.submit` |
+| Pembayaran `void` tetap tersimpan sebagai histori dan tidak mengulang nomor siswa | `payment.void`, `elips_invoice_recalc` |
+| Tugas/client Marketing hanya untuk karyawan `division = 'marketing'` atau Admin | `elips_require_marketing_access` |
 
 ### 7.2 Integritas pada Mode Fallback
 
@@ -2385,10 +2753,16 @@ Tugas (`assignment.classroom`/`detail`/`submit`) dan ujian (`exam.classroom`/`de
 
 | Entitas | Field | Nilai | Transisi yang Diizinkan |
 |---|---|---|---|
-| Pengguna | `status` | `aktif`, `nonaktif` | aktif ↔ nonaktif |
-| Pengguna | `role` | `admin`, `instruktur`, `peserta` | Dapat diubah; perubahan dari instruktur melepas kursus |
+| Pengguna | `status` | `aktif`, `nonaktif`, `menunggu` | `menunggu` → `aktif` (aktivasi selesai); aktif ↔ nonaktif |
+| Pengguna | `role` | `admin`, `instruktur`, `peserta`, `karyawan` | Dapat diubah; pendaftaran publik membuat `peserta`; perubahan dari instruktur melepas kursus |
 | Kategori | `status` | `active`, `inactive` | active ↔ inactive |
-| Kursus | `status` | `draft`, `published` | draft → published (validasi), published → draft |
+| Kursus | `status` | `draft`, `published`, `archived` | draft → published (validasi), published → draft, published → archived |
+| Pendaftaran Siswa | `status` | `baru`, `dihubungi`, `menunggu`, `terdaftar`, `batal` | baru → dihubungi → menunggu → terdaftar; baru/dihubungi/menunggu → batal; menunggu > 14 hari → batal |
+| Token Akun | — | unused / used / revoked / expired | Token aktif dipakai sekali (`used_at`) atau dicabut saat kirim ulang/batal; kedaluwarsa 7 hari (aktivasi) / 24 jam (reset) |
+| Permintaan Reset Sandi | `status` | `pending`, `sent`, `done`, `cancelled` | pending → sent → done/cancelled |
+| Siswa | `profile.completedAt` | null / datetime | Diisi saat `activation.complete` menyimpan biodata |
+| Tagihan | `status` | `unpaid`, `partial`, `paid` | unpaid → partial → paid; paid → partial/unpaid bila pembayaran dibatalkan; program gratis langsung paid |
+| Pembayaran | `status` | `pending`, `verified`, `rejected`, `void` | pending → verified/rejected; verified → void (histori tetap ada) |
 | Versi Kurikulum | `status` | `draft`, `published`, `locked`, `retired` | draft → published; published → locked (saat kelas dibuat); published/locked → retired; draft → deleted |
 | Kelas | `status` | `draft`, `open`, `ready`, `ongoing`, `completed`, `cancelled`, `archived` | draft → open → ongoing → completed → archived; draft/open/ongoing → cancelled |
 | Sesi Pertemuan | `status` | `scheduled`, `confirmed`, `completed`, `rescheduled`, `cancelled`, `no_show` | scheduled → confirmed/completed/cancelled/no_show/rescheduled; confirmed → completed/cancelled/no_show/rescheduled; completed final |
@@ -2405,6 +2779,19 @@ Tugas (`assignment.classroom`/`detail`/`submit`) dan ujian (`exam.classroom`/`de
 | Koreksi Nilai | — | append-only | Setiap koreksi menambah baris, tidak menghapus histori |
 | Sertifikat | `status` | `draft`, `publish` | draft → publish; publish tidak kembali ke draft |
 | Notifikasi | `status` | `sent` | Tidak berubah (simulasi) |
+
+Alur status pendaftaran → siswa → tagihan:
+
+```text
+Publik kirim formulir ──► course_registrations.baru (belum pakai kursi)
+Admin kirim link ──► menunggu (kursi ditahan) + users.peserta.status='menunggu'
+Siswa isi biodata + sandi ──► user aktif + student_profiles + enrollment + invoice unpaid
+                              + course_registrations.terdaftar + token used
+Atau: admin batalkan / 14 hari tanpa aktivasi ──► batal (kursi lepas, token dicabut)
+
+Invoice: unpaid ──▼ pembayaran verified ──► partial ──► paid (+ nomor EC-xxxxxx)
+Pembayaran: pending ──► verified / rejected; verified ──► void (histori tetap ada)
+```
 
 ---
 
@@ -2446,6 +2833,11 @@ Tugas (`assignment.classroom`/`detail`/`submit`) dan ujian (`exam.classroom`/`de
 | `attendanceCorrections.sessionId`, `enrollmentId` | Konteks koreksi | `attendances` | Denormalisasi untuk query rekap |
 | `auditLogs.actorName`, `actorRole`, `entityLabel` | Identitas saat kejadian | `users`/entitas | Snapshot historis |
 | `notifications.recipientName`, `recipientEmail`, `recipientRole`, `entityLabel` | Data saat notifikasi dibuat | `users`/entitas | Snapshot historis |
+| `courseRegistrations.courseTitle`, `className`, `amountDue` | Judul program, nama kelas, dan nominal | `courses`/`classes` | Snapshot saat formulir dikirim; tidak berubah bila harga diedit kemudian |
+| `courseRegistrations.phoneNorm` | Nomor WhatsApp ternormalisasi `62…` | `courseRegistrations.phone` | Dinormalisasi saat submit dan saat migrasi data lama |
+| `invoices.courseTitle`, `className`, `amountDue` | Konteks penagihan | `course_registrations` | Disalin saat invoice dibuat, sebelum pendaftaran dihubungkan |
+| `invoices.studentNumber`, `numberSeq` | Nomor siswa `EC-xxxxxx` | `counters.student_number` | Diterbitkan sekali saat tagihan lunas; tidak dipakai ulang |
+| `payments.proofFile`, `proofMime` | Bukti transfer | berkas yang diunggah | Disimpan privat; client hanya menerima metadata |
 
 **Tujuan:**
 
@@ -2525,6 +2917,20 @@ Keterangan:
 | Hapus **Predikat** | — | — | — | — | — | Dihapus | Huruf tersimpan tetap ada pada nilai finalized |
 | **Finalisasi** | — | — | — | `status` → `finalized`, snapshot ditulis | — | — | Tidak membuat sertifikat otomatis |
 | **Koreksi** | — | — | Opsional diperbarui | `finalScore`/`grade` diperbarui | Tambah baris | — | Append-only, alasan wajib |
+
+### 10.4 Cascade Pendaftaran, Aktivasi, dan Tagihan
+
+| Operasi | COURSE_REGISTRATIONS | ACCOUNT_TOKENS | USERS | ENROLLMENTS | INVOICES | PAYMENTS | STUDENT_PROFILES | Catatan |
+|---|---|---|---|---|---|---|---|---|
+| Hapus **Kursus** | Dihapus | Token pendaftaran tetap dengan `registration_id = NULL` | — | Dihapus | Tagihan terkait tetap dengan `course_id` yatim | Tetap | — | FK `course_registrations.course_id` `CASCADE` |
+| Hapus **Kelas** | `classId → null`, nama kelas snapshot tetap | — | — | Dihapus | `classId → null` | — | — | Kursi dilepas |
+| Hapus **Pendaftaran** | Dihapus | `registrationId → null` | Akun siswa tetap | Enrollment tetap | `registrationId → null` | — | — | Riwayat tagihan tetap terbaca |
+| Hapus **Akun siswa** | `studentId → null` | Token dihapus | Dihapus | Dihapus | Ditolak (`RESTRICT`) | Tetap | Dihapus | Akun dengan tagihan belum lunas tidak boleh dihapus langsung |
+| Hapus **Enrollment** | `enrollmentId → null` | — | — | Dihapus | `enrollmentId → null` | Tetap | — | Tagihan tetap melekat pada siswa |
+| **Kirim ulang link** | `activationSentAt` diperbarui | Token lama `revoked_at`, token baru dibuat | Tetap `menunggu` | — | — | — | — | Jumlah kursi tidak berubah |
+| **Batalkan pendaftaran** | `status → batal`, alasan di `notes` | Token belum terpakai dicabut | Akun `menunggu` tetap ada | — | — | — | — | Kursi dilepas |
+| **Aktivasi berhasil** | `status → terdaftar`, `studentId`/`enrollmentId`/`convertedAt` diisi | Token `used_at` | `menunggu → aktif`, sandi + `session_version` | Baris baru | Baris baru `unpaid` | — | Baris baru | Satu transaksi |
+| **Bayar / verifikasi** | — | — | — | — | Status dihitung ulang; lunas dapat `EC-xxxxxx` | `pending → verified` | — | Pembayaran `void` tidak menghapus histori |
 
 ---
 
@@ -3077,6 +3483,18 @@ Nilai hasil finalisasi skema (enrollment 1 setelah komponen Tugas dikecualikan):
 | Lead Marketing | `MARKETING_LEADS` | Filter `ownerId` (Admin: opsional), urut `updatedAt`/`createdAt` desc; cari status, sumber, kota, jadwal follow-up, dan campaign |
 | Follow-up Marketing | `MARKETING_FOLLOWUPS` | Filter `ownerId`/`leadId`, urut `followupDate` desc lalu `id` desc, batas 500 baris pada dashboard |
 | Target Marketing | `MARKETING_TARGETS` | Cari `(userId, period)` unik; daftar per periode |
+| Task Marketing | `MARKETING_TASKS` | Filter `ownerId`, `status`, `priority`, `dueDate`; urut `dueDate` |
+| Client Marketing | `MARKETING_CLIENTS` | Filter `ownerId`, `campaignId`, `status` |
+| Pendaftar publik | `COURSE_REGISTRATIONS` | Filter `courseId`, `classId`, `status`, `email`, `phoneNorm`; urut `createdAt` desc |
+| Cek duplikat pendaftar | `COURSE_REGISTRATIONS` + `ENROLLMENTS` | Cari email + kursus pada status `baru`/`dihubungi`/`menunggu`, atau enrollment aktif peserta |
+| Kursi kelas | `CLASSES` + `ENROLLMENTS` + `COURSE_REGISTRATIONS` | Hitung enrollment `active`/`pending` + pendaftaran `menunggu` |
+| Token aktivasi/reset | `ACCOUNT_TOKENS` | Cari `token_hash` unik, lalu cek `purpose`, `expiresAt`, `usedAt`, `revokedAt` |
+| Biodata siswa | `STUDENT_PROFILES` | Cari `userId` unik |
+| Permintaan reset sandi | `PASSWORD_RESET_REQUESTS` | Filter `userId`, `status`; urut `requestedAt` desc |
+| Tagihan siswa | `INVOICES` | Filter `studentId`, `status`; cari `registrationId`/`enrollmentId` unik; cari `studentNumber` |
+| Pembayaran invoice | `PAYMENTS` | Filter `invoiceId`, `status`; jumlah `amount` yang `verified` untuk hitung ulang tagihan |
+| Nomor siswa | `COUNTERS` | Baca/inkrement `name = 'student_number'` dengan `FOR UPDATE` |
+| Rekening pembayaran | `APP_SETTINGS` | Cari `name = 'payment_bank'` |
 
 ### 12.1 Index yang Dipakai di MySQL
 
@@ -3118,12 +3536,18 @@ Nilai hasil finalisasi skema (enrollment 1 setelah komponen Tugas dikecualikan):
 - `marketing_leads(owner_id)`, `marketing_leads(campaign_id)`, `marketing_leads(status)`, `marketing_leads(next_followup_date)`, `marketing_leads(converted_at)`
 - `marketing_followups(lead_id)`, `marketing_followups(owner_id, followup_date)`, `marketing_followups(followup_date)`
 - `marketing_targets(user_id, period)` unik, `marketing_targets(period)`
+- `marketing_tasks(owner_id)`, `marketing_tasks(status)`, `marketing_tasks(priority)`, `marketing_tasks(due_date)`, `marketing_tasks(campaign_id)`, `marketing_tasks(lead_id)`
+- `marketing_clients(owner_id)`, `marketing_clients(campaign_id)`, `marketing_clients(status)`
+- `users(phone_norm)` unik; `course_registrations(course_id)`, `course_registrations(email)`, `course_registrations(status)`, `course_registrations(class_id, status)`, `course_registrations(phone_norm)`
+- `account_tokens(token_hash)` unik, `account_tokens(user_id, purpose)`; `student_profiles(user_id)` primary key; `password_reset_requests(status)`, `password_reset_requests(user_id, status)`
+- `invoices(registration_id)`, `invoices(enrollment_id)`, `invoices(student_number)`, `invoices(number_seq)` unik; `invoices(student_id)`, `invoices(status)`, `invoices(course_id)`
+- `payments(invoice_id, status)`, `payments(status)`; `counters(name)` dan `app_settings(name)` primary key
 
 ---
 
 ## 13. Skema Fisik MySQL (Terimplementasi)
 
-Skema fisik ada di `api/schema.sql` dan dibuat oleh `api/install.php`. Pemetaan entitas logis ke tabel:
+Skema fisik statis ada di `api/schema.sql` dan dibuat oleh `api/install.php`; tujuh tabel aktivasi/tagihan dibuat oleh `api/migrations.php` setelah skema dijalankan, dan tabel per fitur lain dibuat saat fitur terkait dipakai. Pemetaan entitas logis ke tabel:
 
 | Entitas Logis | Tabel | Primary Key | Foreign Key / Unique |
 |---|---|---|---|
@@ -3171,6 +3595,16 @@ Skema fisik ada di `api/schema.sql` dan dibuat oleh `api/install.php`. Pemetaan 
 | `MARKETING_FOLLOWUPS` | `marketing_followups` | `id` | `lead_id` → `marketing_leads.id` CASCADE; `owner_id` → `users.id` CASCADE; index (`lead_id`), (`owner_id`, `followup_date`), (`followup_date`) |
 | `MARKETING_TARGETS` | `marketing_targets` | `id` | `user_id` → `users.id` CASCADE; UNIQUE(`user_id`, `period`); index (`period`) |
 | `USER_DEVICES` | `user_devices` | `id` | `user_id` → `users.id` CASCADE; `token_hash` UNIQUE; index (`user_id`), (`expires_at`) |
+| `COURSE_REGISTRATIONS` | `course_registrations` | `id` | `course_id` → `courses.id` CASCADE; `class_id` → `classes.id` SET NULL; `student_id` → `users.id` SET NULL; `enrollment_id` → `enrollments.id` SET NULL |
+| `MARKETING_TASKS` | `marketing_tasks` | `id` | `owner_id` → `users.id` CASCADE; `campaign_id` → `marketing_campaigns.id` SET NULL; `lead_id` → `marketing_leads.id` SET NULL |
+| `MARKETING_CLIENTS` | `marketing_clients` | `id` | `owner_id` → `users.id` CASCADE; `campaign_id` → `marketing_campaigns.id` SET NULL |
+| `ACCOUNT_TOKENS` | `account_tokens` (migrasi) | `id` | `user_id` → `users.id` CASCADE; `registration_id` → `course_registrations.id` SET NULL; `token_hash` UNIQUE |
+| `STUDENT_PROFILES` | `student_profiles` (migrasi) | `user_id` | `user_id` → `users.id` CASCADE (PK = FK) |
+| `PASSWORD_RESET_REQUESTS` | `password_reset_requests` (migrasi) | `id` | `user_id` → `users.id` CASCADE; `handled_by` → `users.id` (logis) |
+| `INVOICES` | `invoices` (migrasi) | `id` | `student_id` → `users.id` RESTRICT; `registration_id` → `course_registrations.id` SET NULL; `enrollment_id` → `enrollments.id` SET NULL; `student_number`/`number_seq` UNIQUE |
+| `PAYMENTS` | `payments` (migrasi) | `id` | `invoice_id` → `invoices.id` RESTRICT; index (`invoice_id`, `status`) |
+| `COUNTERS` | `counters` (migrasi) | `name` | Baris awal `student_number = 0` |
+| `APP_SETTINGS` | `app_settings` (migrasi) | `name` | Konfigurasi seperti `payment_bank` |
 | `SESSION` | Sesi PHP native | — | Tidak ada tabel `sessions`; cookie sesi hanya menyimpan ID sesi |
 
 **Catatan implementasi:**
@@ -3193,6 +3627,7 @@ Skema fisik ada di `api/schema.sql` dan dibuat oleh `api/install.php`. Pemetaan 
 | Penulisan | `ELIPS.write(key, value)` melakukan `JSON.stringify` |
 | ID | `ELIPS.nextId(list)` = `max(id)+1` per koleksi |
 | Normalisasi | `seed.js` menjalankan migrasi saat modul dimuat, termasuk normalisasi sertifikat, migrasi v3 → v4 (kategori, versi kurikulum, kelas migrasi, `curriculumVersionId` pada modul/materi), normalisasi Phase 4 (`classMaterialSettings`, `classMaterials`, `classLessonProgress`, `classMaterialProgress`), seed Phase 5 (tugas/ujian beserta submission, review, peserta, hasil), dan seed Phase 6 (`predicateRanges`, `gradeSchemes`, `gradeSchemeComponents`, `gradeComponentScores`, `gradeCorrections`); dilewati pada mode server |
+| Pendaftaran publik | Mode lokal menyimpan `elips_courseRegistrations` dengan status `baru` lewat `ELIPS.addCourseRegistration()` bila API tidak aktif. Konversi/aktivasi, tagihan, dan pembayaran tidak tersedia di mode lokal |
 | Default akses materi | Kelas tanpa baris pengaturan memakai default implisit `open`; `seed.js` tidak membuat baris untuk setiap kelas |
 | File privat | Mode lokal tidak menyimpan file biner; hanya metadata. Path/konten materi tetap mengikuti aturan akses yang sama |
 | Batas log | Audit dan notifikasi maksimal 1000 entri, terbaru di depan |
@@ -3239,9 +3674,14 @@ USERS              1 ─── N AUDIT_LOGS / NOTIFICATIONS
 USERS (admin)      1 ─── N STAFF_ATTENDANCES
 USERS (admin)      1 ─── N STAFF_SHIFTS
 USERS (admin)      1 ─── N LETTERS
-USERS (Marketing)  1 ─── N MARKETING_CAMPAIGNS / MARKETING_LEADS / MARKETING_FOLLOWUPS / MARKETING_TARGETS
-MARKETING_CAMPAIGNS 1 ─── N (opsional) MARKETING_LEADS
-MARKETING_LEADS    1 ─── N MARKETING_FOLLOWUPS
+USERS (Marketing)  1 ─── N MARKETING_CAMPAIGNS / MARKETING_LEADS / MARKETING_FOLLOWUPS / MARKETING_TARGETS / MARKETING_TASKS / MARKETING_CLIENTS
+MARKETING_CAMPAIGNS 1 ─── N (opsional) MARKETING_LEADS / MARKETING_TASKS / MARKETING_CLIENTS
+MARKETING_LEADS    1 ─── N MARKETING_FOLLOWUPS / (opsional) MARKETING_TASKS
+COURSES            1 ─── N COURSE_REGISTRATIONS N ─── 1 CLASSES
+COURSE_REGISTRATIONS 1 ─── 0..1 USERS (siswa) / ENROLLMENTS / INVOICES
+USERS              1 ─── N ACCOUNT_TOKENS / PASSWORD_RESET_REQUESTS / INVOICES / PAYMENTS
+USERS              1 ─── 0..1 STUDENT_PROFILES
+INVOICES           1 ─── N PAYMENTS; COUNTERS 1 ─── N INVOICES (nomor siswa)
 USERS              1 ─── N USER_DEVICES
 USERS              1 ─── 0..1 SESSION
 ```
@@ -3254,6 +3694,9 @@ Dengan demikian, inti model data ELIPS LMS adalah:
 - **Sesi Pertemuan** sebagai jadwal pertemuan per kelas, dengan JP rencana/aktual dan status kehadiran sesi.
 - **Presensi** sebagai catatan kehadiran peserta per sesi, dilengkapi audit koreksi beralasan.
 - **Enrollment** sebagai penghubung peserta ke kelas/kursus.
+- **CourseRegistration** sebagai calon siswa dari formulir publik, dengan status `baru` → `menunggu` → `terdaftar`/`batal` dan kursi kelas yang ditahan selama 14 hari.
+- **AccountToken** dan **StudentProfile** sebagai mekanisme aktivasi akun `peserta` (token hanya disimpan sebagai hash SHA-256).
+- **Invoice** dan **Payment** sebagai tagihan dan bukti pembayaran; nomor siswa `EC-xxxxxx` diterbitkan sekali saat tagihan lunas.
 - **Pengaturan Akses Materi** sebagai kebijakan per kelas (`open`/`sequential`/`scheduled`/`conditional`) dan kontrol persetujuan instruktur.
 - **Materi Tambahan Kelas** sebagai bahan pendukung di luar kurikulum, dengan file privat dan status wajib/opsional/referensi.
 - **Progres Kelas** (`ClassLessonProgress`/`ClassMaterialProgress`) sebagai bukti penyelesaian per enrollment.
@@ -3265,12 +3708,13 @@ Dengan demikian, inti model data ELIPS LMS adalah:
 - **AuditLogs** dan **Notifications** sebagai catatan operasional yang bersifat historis.
 - **StaffAttendances** sebagai absensi harian pribadi admin (maks. satu `in` + satu `out` per hari di UI), lengkap dengan foto, lokasi GPS otomatis, dan metadata perangkat.
 - **Letters** sebagai arsip surat masuk/keluar dengan detail lengkap, sifat, status, dan pembuat; dikelola khusus Admin.
+- **MarketingTask** dan **MarketingClient** sebagai tugas dan klien pribadi karyawan Marketing, dengan tautan opsional ke campaign/lead.
 
 ---
 
 ## 16. Skema Fisik MySQL 8 (Terimplementasi)
 
-Bagian ini mendokumentasikan skema yang benar-benar dieksekusi oleh `api/schema.sql` (database `elips_lms`, `ENGINE=InnoDB`, `utf8mb4_unicode_ci`, timezone koneksi UTC). Installer `api/install.php` membuat database, menjalankan skema, lalu mengisi data demo.
+Bagian ini mendokumentasikan skema yang benar-benar dieksekusi oleh `api/schema.sql` (database `elips_lms`, `ENGINE=InnoDB`, `utf8mb4_unicode_ci`, timezone koneksi UTC), ditambah tujuh tabel yang dibuat oleh `api/migrations.php` setelah skema dijalankan. Installer `api/install.php` membuat database, menjalankan skema, menjalankan migrasi aktivasi/tagihan, lalu mengisi data demo. Tabel yang dibuat dinamis oleh fitur tertentu (mis. tutor dan sertifikat) tidak termasuk daftar inti ini.
 
 ### 16.1 Ringkasan Tabel
 
@@ -3320,6 +3764,16 @@ Bagian ini mendokumentasikan skema yang benar-benar dieksekusi oleh `api/schema.
 | 42 | `marketing_followups` | Catatan follow-up per lead | `id`, `lead_id`, `owner_id`, `channel`, `followup_date`, `outcome`, `next_date` | `lead_id` → `marketing_leads.id` (`CASCADE`); `owner_id` → `users.id` (`CASCADE`); index(`lead_id`), (`owner_id`, `followup_date`), (`followup_date`) |
 | 43 | `marketing_targets` | Target bulanan per karyawan Marketing | `id`, `user_id`, `period`, `leads_target`, `followups_target`, `enrollments_target`, `revenue_target` | `user_id` → `users.id` (`CASCADE`); unik(`user_id`, `period`); index(`period`) |
 | 44 | `user_devices` | Token "ingat saya" per perangkat (hash SHA-256) | `id`, `user_id`, `token_hash`, `device_label`, `expires_at`, `revoked_at`, `revoked_reason` | `user_id` → `users.id` (`ON DELETE CASCADE`); `token_hash` UNIQUE |
+| 45 | `course_registrations` | Calon siswa dari formulir publik detail kursus | `id`, `course_id`, `class_id`, `course_title`, `class_name`, `amount_due`, `name`, `phone_norm`, `email`, `status`, `student_id`, `enrollment_id`, `activation_sent_at` | `course_id` → `courses.id` (`CASCADE`); `class_id` → `classes.id`, `student_id` → `users.id`, `enrollment_id` → `enrollments.id` (`SET NULL`) |
+| 46 | `marketing_tasks` | Tugas pribadi karyawan Marketing | `id`, `owner_id`, `campaign_id`, `lead_id`, `title`, `type`, `priority`, `status`, `due_date`, `completed_at` | `owner_id` → `users.id` (`CASCADE`); `campaign_id` → `marketing_campaigns.id`, `lead_id` → `marketing_leads.id` (`SET NULL`) |
+| 47 | `marketing_clients` | Klien pribadi karyawan Marketing | `id`, `owner_id`, `campaign_id`, `name`, `company`, `phone`, `email`, `city`, `status` | `owner_id` → `users.id` (`CASCADE`); `campaign_id` → `marketing_campaigns.id` (`SET NULL`) |
+| 48 | `account_tokens` | Token aktivasi/reset akun (hash SHA-256; dibuat migrasi) | `id`, `user_id`, `purpose`, `token_hash`, `registration_id`, `expires_at`, `used_at`, `revoked_at` | `user_id` → `users.id` (`CASCADE`); `registration_id` → `course_registrations.id` (`SET NULL`); `token_hash` UNIQUE |
+| 49 | `student_profiles` | Biodata siswa saat aktivasi (dibuat migrasi) | `user_id`, `full_name`, `birth_date`, `education_level`, `occupation`, `completed_at` | `user_id` → `users.id` (`CASCADE`, PK = FK) |
+| 50 | `password_reset_requests` | Permintaan reset sandi yang ditangani Admin (dibuat migrasi) | `id`, `user_id`, `status`, `requested_at`, `handled_by`, `handled_at` | `user_id` → `users.id` (`CASCADE`) |
+| 51 | `invoices` | Tagihan siswa hasil pendaftaran (dibuat migrasi) | `id`, `registration_id`, `student_id`, `enrollment_id`, `course_id`, `amount_due`, `status`, `student_number`, `number_seq` | `student_id` → `users.id` (`RESTRICT`); `registration_id`/`enrollment_id` (`SET NULL`); `student_number`/`number_seq` UNIQUE |
+| 52 | `payments` | Pembayaran dan bukti transfer per tagihan (dibuat migrasi) | `id`, `invoice_id`, `amount`, `method`, `proof_file`, `status`, `source`, `verified_by` | `invoice_id` → `invoices.id` (`RESTRICT`); index (`invoice_id`, `status`) |
+| 53 | `counters` | Penghitung nomor siswa global (dibuat migrasi) | `name`, `value` | `name` PK; baris awal `student_number = 0` |
+| 54 | `app_settings` | Pengaturan aplikasi seperti rekening pembayaran (dibuat migrasi) | `name`, `value`, `updated_at` | `name` PK |
 
 Sesi login **tidak** memakai tabel: autentikasi memakai sesi PHP native (`$_SESSION`) dengan cookie `HttpOnly` dan `SameSite=Lax`. Token "ingat saya" disimpan di `user_devices` (hanya hash) dan dikirim sebagai cookie `elips_remember` yang juga `HttpOnly` (+ `Secure` saat HTTPS).
 
@@ -3333,9 +3787,10 @@ Sesi login **tidak** memakai tabel: autentikasi memakai sesi PHP native (`$_SESS
 | `name` | `VARCHAR(150)` | tidak | — | Nama lengkap |
 | `email` | `VARCHAR(190)` | tidak | — | Unik, dipakai login |
 | `phone` | `VARCHAR(40)` | tidak | `''` | Nomor telepon |
+| `phone_norm` | `VARCHAR(20)` | ya | `NULL` | Nomor ternormalisasi `62…` untuk login/kontak; UNIQUE, ditambah migrasi (`uq_users_phone_norm`) |
 | `password_hash` | `VARCHAR(255)` | tidak | — | `password_hash()`; tidak pernah masuk snapshot |
-| `role` | `ENUM('admin','instruktur','peserta','karyawan')` | tidak | `'peserta'` | Role akun; `karyawan` hanya untuk absensi |
-| `status` | `ENUM('aktif','nonaktif')` | tidak | `'aktif'` | Status akun |
+| `role` | `ENUM('admin','instruktur','peserta','karyawan')` | tidak | `'peserta'` | Role akun; `karyawan` untuk absensi/divisi |
+| `status` | `ENUM('aktif','nonaktif','menunggu')` | tidak | `'aktif'` | Status akun; `menunggu` sampai sandi dibuat via aktivasi |
 | `session_version` | `INT UNSIGNED` | tidak | `0` | Versi sesi; naik saat login baru/ganti password/nonaktif/reset perangkat |
 | `created_at` | `DATE` | tidak | `CURRENT_DATE` | Tanggal dibuat |
 | `updated_at` | `DATETIME` | ya | `NULL` | Waktu perubahan terakhir (UTC) |
@@ -3377,7 +3832,7 @@ Sesi login **tidak** memakai tabel: autentikasi memakai sesi PHP native (`$_SESS
 | `category_id` | `INT UNSIGNED` | ya | `NULL` | Kategori terstruktur |
 | `description` | `TEXT` | tidak | — | Deskripsi |
 | `instructor_id` | `INT UNSIGNED` | ya | `NULL` | Satu instruktur pengampu |
-| `status` | `ENUM('draft','published')` | tidak | `'draft'` | Lifecycle kursus |
+| `status` | `ENUM('draft','published','archived')` | tidak | `'draft'` | Lifecycle kursus; `archived` tidak menerima pendaftaran publik |
 | `created_at` | `DATE` | tidak | `CURRENT_DATE` | Tanggal dibuat |
 | `updated_at` | `DATETIME` | ya | `NULL` | Waktu perubahan terakhir |
 
@@ -4062,6 +4517,177 @@ Catatan: `uq_certificates_enrollment (enrollment_id)` memastikan satu sertifikat
 | `revoked_at` | `DATETIME` | ya | `NULL` | Waktu dicabut |
 | `revoked_reason` | `VARCHAR(40)` | tidak | `''` | `rotated`/`superseded`/`logout`/`admin`/`security`/`expired`/`reuse` |
 
+**`course_registrations`**
+
+| Kolom | Tipe | Null | Default | Keterangan |
+|---|---|---|---|---|
+| `id` | `INT UNSIGNED` | tidak | AUTO_INCREMENT | Primary key |
+| `course_id` | `INT UNSIGNED` | tidak | — | Program (FK `courses.id`, CASCADE) |
+| `course_title` | `VARCHAR(200)` | tidak | `''` | Snapshot judul program |
+| `class_id` | `INT UNSIGNED` | ya | `NULL` | Kelas pilihan (FK `classes.id`, SET NULL) |
+| `class_name` | `VARCHAR(150)` | tidak | `''` | Snapshot nama kelas |
+| `amount_due` | `DECIMAL(12,2)` | tidak | `0.00` | Snapshot nominal tagihan |
+| `name` | `VARCHAR(150)` | tidak | — | Nama calon siswa |
+| `birth_place` | `VARCHAR(100)` | tidak | `''` | Tempat lahir |
+| `birth_date` | `DATE` | ya | `NULL` | Tanggal lahir |
+| `address` | `VARCHAR(500)` | tidak | `''` | Alamat lengkap |
+| `phone` | `VARCHAR(40)` | tidak | `''` | No Telpon/WhatsApp |
+| `phone_norm` | `VARCHAR(20)` | tidak | `''` | Nomor ternormalisasi `62…` |
+| `email` | `VARCHAR(190)` | tidak | — | Email aktif |
+| `status` | `ENUM('baru','dihubungi','menunggu','terdaftar','batal')` | tidak | `'baru'` | Lifecycle pendaftaran |
+| `student_id` | `INT UNSIGNED` | ya | `NULL` | Akun peserta (FK `users.id`, SET NULL) |
+| `enrollment_id` | `INT UNSIGNED` | ya | `NULL` | Enrollment hasil aktivasi (FK `enrollments.id`, SET NULL) |
+| `converted_at` | `DATETIME` | ya | `NULL` | Waktu menjadi `terdaftar` |
+| `activation_sent_at` | `DATETIME` | ya | `NULL` | Waktu link aktivasi dikirim |
+| `notes` | `VARCHAR(1000)` | tidak | `''` | Catatan admin/ pembatalan |
+| `created_at` | `DATETIME` | tidak | `CURRENT_TIMESTAMP` | Waktu submit |
+| `updated_at` | `DATETIME` | ya | `NULL` | Waktu perubahan terakhir |
+
+**`marketing_tasks`**
+
+| Kolom | Tipe | Null | Default | Keterangan |
+|---|---|---|---|---|
+| `id` | `INT UNSIGNED` | tidak | AUTO_INCREMENT | Primary key |
+| `owner_id` | `INT UNSIGNED` | tidak | — | Pemilik (FK `users.id`, CASCADE) |
+| `campaign_id` | `INT UNSIGNED` | ya | `NULL` | Campaign terkait (FK, SET NULL) |
+| `lead_id` | `INT UNSIGNED` | ya | `NULL` | Lead terkait (FK, SET NULL) |
+| `title` | `VARCHAR(150)` | tidak | — | Judul tugas |
+| `description` | `VARCHAR(1000)` | tidak | `''` | Detail tugas |
+| `type` | `ENUM('follow_up','campaign','administrasi','lainnya')` | tidak | `'lainnya'` | Jenis tugas |
+| `priority` | `ENUM('rendah','sedang','tinggi')` | tidak | `'sedang'` | Prioritas |
+| `status` | `ENUM('belum','proses','selesai','batal')` | tidak | `'belum'` | Status tugas |
+| `due_date` | `DATE` | ya | `NULL` | Tenggat |
+| `completed_at` | `DATETIME` | ya | `NULL` | Waktu selesai |
+| `created_at` | `DATETIME` | tidak | `CURRENT_TIMESTAMP` | Waktu dibuat |
+| `updated_at` | `DATETIME` | ya | `NULL` | Waktu diperbarui |
+
+**`marketing_clients`**
+
+| Kolom | Tipe | Null | Default | Keterangan |
+|---|---|---|---|---|
+| `id` | `INT UNSIGNED` | tidak | AUTO_INCREMENT | Primary key |
+| `owner_id` | `INT UNSIGNED` | tidak | — | Pemilik (FK `users.id`, CASCADE) |
+| `campaign_id` | `INT UNSIGNED` | ya | `NULL` | Campaign terkait (FK, SET NULL) |
+| `name` | `VARCHAR(150)` | tidak | — | Nama klien |
+| `company` | `VARCHAR(150)` | tidak | `''` | Perusahaan |
+| `pic` | `VARCHAR(150)` | tidak | `''` | Contact person |
+| `phone` | `VARCHAR(30)` | tidak | `''` | Telepon |
+| `email` | `VARCHAR(190)` | tidak | `''` | Email |
+| `city` | `VARCHAR(100)` | tidak | `''` | Kota |
+| `address` | `VARCHAR(255)` | tidak | `''` | Alamat |
+| `status` | `ENUM('prospek','aktif','nonaktif')` | tidak | `'prospek'` | Status klien |
+| `notes` | `VARCHAR(1000)` | tidak | `''` | Catatan |
+| `created_at` | `DATETIME` | tidak | `CURRENT_TIMESTAMP` | Waktu dibuat |
+| `updated_at` | `DATETIME` | ya | `NULL` | Waktu diperbarui |
+
+**`account_tokens`** (dibuat `api/migrations.php`)
+
+| Kolom | Tipe | Null | Default | Keterangan |
+|---|---|---|---|---|
+| `id` | `INT UNSIGNED` | tidak | AUTO_INCREMENT | Primary key |
+| `user_id` | `INT UNSIGNED` | tidak | — | Pemilik token (FK `users.id`, CASCADE) |
+| `purpose` | `ENUM('activation','reset')` | tidak | — | Tujuan token; `tutor_activation` ditambah modul tutor |
+| `token_hash` | `CHAR(64)` | tidak | — | SHA-256 token mentah; UNIQUE |
+| `registration_id` | `INT UNSIGNED` | ya | `NULL` | Pendaftaran terkait (FK, SET NULL) |
+| `reset_request_id` | `INT UNSIGNED` | ya | `NULL` | Permintaan reset terkait |
+| `expires_at` | `DATETIME` | tidak | — | Kedaluwarsa |
+| `used_at` | `DATETIME` | ya | `NULL` | Waktu pemakaian |
+| `revoked_at` | `DATETIME` | ya | `NULL` | Waktu pencabutan |
+| `created_by` | `INT UNSIGNED` | ya | `NULL` | Admin pengirim |
+| `created_at` | `DATETIME` | tidak | `CURRENT_TIMESTAMP` | Waktu terbit |
+
+**`student_profiles`** (dibuat `api/migrations.php`)
+
+| Kolom | Tipe | Null | Default | Keterangan |
+|---|---|---|---|---|
+| `user_id` | `INT UNSIGNED` | tidak | — | PK sekaligus FK `users.id` (CASCADE) |
+| `full_name` | `VARCHAR(150)` | tidak | — | Nama lengkap siswa |
+| `address` | `VARCHAR(500)` | tidak | `''` | Alamat |
+| `phone` | `VARCHAR(40)` | tidak | `''` | Telepon |
+| `birth_place` | `VARCHAR(100)` | tidak | `''` | Tempat lahir |
+| `birth_date` | `DATE` | ya | `NULL` | Tanggal lahir |
+| `religion` | `VARCHAR(30)` | tidak | `''` | Agama |
+| `education_level` | `VARCHAR(20)` | tidak | `''` | Jenjang pendidikan |
+| `education_institution` | `VARCHAR(150)` | tidak | `''` | Nama institusi |
+| `education_major` | `VARCHAR(150)` | tidak | `''` | Jurusan |
+| `education_year` | `SMALLINT UNSIGNED` | ya | `NULL` | Tahun lulus |
+| `occupation` | `VARCHAR(60)` | tidak | `''` | Pekerjaan |
+| `occupation_other` | `VARCHAR(100)` | tidak | `''` | Pekerjaan lain |
+| `completed_at` | `DATETIME` | ya | `NULL` | Waktu biodata lengkap |
+| `created_at` | `DATETIME` | tidak | `CURRENT_TIMESTAMP` | Waktu dibuat |
+| `updated_at` | `DATETIME` | ya | `NULL` | Waktu diperbarui |
+
+**`password_reset_requests`** (dibuat `api/migrations.php`)
+
+| Kolom | Tipe | Null | Default | Keterangan |
+|---|---|---|---|---|
+| `id` | `INT UNSIGNED` | tidak | AUTO_INCREMENT | Primary key |
+| `user_id` | `INT UNSIGNED` | tidak | — | Pemilik akun (FK `users.id`, CASCADE) |
+| `status` | `ENUM('pending','sent','done','cancelled')` | tidak | `'pending'` | Status permintaan |
+| `requested_at` | `DATETIME` | tidak | `CURRENT_TIMESTAMP` | Waktu permintaan |
+| `requested_ip` | `VARCHAR(45)` | tidak | `''` | IP peminta |
+| `handled_by` | `INT UNSIGNED` | ya | `NULL` | Admin yang memproses |
+| `handled_at` | `DATETIME` | ya | `NULL` | Waktu pemrosesan |
+
+**`invoices`** (dibuat `api/migrations.php`)
+
+| Kolom | Tipe | Null | Default | Keterangan |
+|---|---|---|---|---|
+| `id` | `INT UNSIGNED` | tidak | AUTO_INCREMENT | Primary key |
+| `registration_id` | `INT UNSIGNED` | ya | `NULL` | Pendaftaran (FK, SET NULL), UNIQUE |
+| `student_id` | `INT UNSIGNED` | tidak | — | Siswa (FK `users.id`, RESTRICT) |
+| `enrollment_id` | `INT UNSIGNED` | ya | `NULL` | Enrollment (FK, SET NULL), UNIQUE |
+| `course_id` | `INT UNSIGNED` | tidak | — | Program |
+| `class_id` | `INT UNSIGNED` | ya | `NULL` | Kelas |
+| `course_title` | `VARCHAR(200)` | tidak | `''` | Snapshot judul |
+| `class_name` | `VARCHAR(150)` | tidak | `''` | Snapshot kelas |
+| `amount_due` | `DECIMAL(12,2)` | tidak | `0.00` | Total tagihan |
+| `status` | `ENUM('unpaid','partial','paid')` | tidak | `'unpaid'` | Status tagihan |
+| `student_number` | `VARCHAR(20)` | ya | `NULL` | Nomor siswa `EC-xxxxxx`, UNIQUE |
+| `number_seq` | `INT UNSIGNED` | ya | `NULL` | Urutan nomor, UNIQUE |
+| `paid_at` | `DATETIME` | ya | `NULL` | Waktu lunas |
+| `created_at` | `DATETIME` | tidak | `CURRENT_TIMESTAMP` | Waktu dibuat |
+| `updated_at` | `DATETIME` | ya | `NULL` | Waktu diperbarui |
+
+**`payments`** (dibuat `api/migrations.php`)
+
+| Kolom | Tipe | Null | Default | Keterangan |
+|---|---|---|---|---|
+| `id` | `INT UNSIGNED` | tidak | AUTO_INCREMENT | Primary key |
+| `invoice_id` | `INT UNSIGNED` | tidak | — | Tagihan (FK `invoices.id`, RESTRICT) |
+| `amount` | `DECIMAL(12,2)` | tidak | — | Nominal bayar |
+| `method` | `VARCHAR(40)` | tidak | `'transfer'` | Metode pembayaran |
+| `paid_date` | `DATE` | ya | `NULL` | Tanggal bayar |
+| `note` | `VARCHAR(500)` | tidak | `''` | Catatan |
+| `proof_file` | `VARCHAR(190)` | ya | `NULL` | Path bukti transfer (privat) |
+| `proof_mime` | `VARCHAR(60)` | tidak | `''` | MIME bukti |
+| `status` | `ENUM('pending','verified','rejected','void')` | tidak | `'pending'` | Status verifikasi |
+| `source` | `ENUM('student','admin')` | tidak | `'student'` | Sumber pembayaran |
+| `submitted_by` | `INT UNSIGNED` | ya | `NULL` | Siswa pengirim bukti |
+| `verified_by` | `INT UNSIGNED` | ya | `NULL` | Admin/keuangan verifikator |
+| `verified_at` | `DATETIME` | ya | `NULL` | Waktu verifikasi |
+| `reject_reason` | `VARCHAR(500)` | tidak | `''` | Alasan penolakan |
+| `void_reason` | `VARCHAR(500)` | tidak | `''` | Alasan pembatalan |
+| `voided_by` | `INT UNSIGNED` | ya | `NULL` | Aktor pembatalan |
+| `voided_at` | `DATETIME` | ya | `NULL` | Waktu pembatalan |
+| `created_at` | `DATETIME` | tidak | `CURRENT_TIMESTAMP` | Waktu dibuat |
+| `updated_at` | `DATETIME` | ya | `NULL` | Waktu diperbarui |
+
+**`counters`** (dibuat `api/migrations.php`)
+
+| Kolom | Tipe | Null | Default | Keterangan |
+|---|---|---|---|---|
+| `name` | `VARCHAR(40)` | tidak | — | PK; `student_number` |
+| `value` | `BIGINT UNSIGNED` | tidak | `0` | Nilai penghitung, diinkrement dalam transaksi |
+
+**`app_settings`** (dibuat `api/migrations.php`)
+
+| Kolom | Tipe | Null | Default | Keterangan |
+|---|---|---|---|---|
+| `name` | `VARCHAR(60)` | tidak | — | PK; mis. `payment_bank` |
+| `value` | `TEXT` | tidak | — | Nilai pengaturan |
+| `updated_at` | `DATETIME` | ya | `NULL` | Waktu diperbarui |
+
 ### 16.3 Index dan Constraint
 
 | Tabel | Index / Constraint | Tipe |
@@ -4132,6 +4758,18 @@ Catatan: `uq_certificates_enrollment (enrollment_id)` memastikan satu sertifikat
 | `marketing_targets` | `idx_marketing_targets_period (period)` | INDEX |
 | `user_devices` | `uq_user_devices_token (token_hash)` | UNIQUE |
 | `user_devices` | `idx_user_devices_user (user_id)`, `idx_user_devices_expires (expires_at)` | INDEX |
+| `users` | `uq_users_phone_norm (phone_norm)` | UNIQUE (migrasi) |
+| `course_registrations` | `idx_course_reg_course (course_id)`, `idx_course_reg_email (email)`, `idx_course_reg_status (status)`, `idx_course_reg_class (class_id, status)`, `idx_course_reg_phone (phone_norm)` | INDEX |
+| `marketing_tasks` | `idx_marketing_tasks_owner (owner_id)`, `idx_marketing_tasks_status (status)`, `idx_marketing_tasks_priority (priority)`, `idx_marketing_tasks_due (due_date)`, `idx_marketing_tasks_campaign (campaign_id)`, `idx_marketing_tasks_lead (lead_id)` | INDEX |
+| `marketing_clients` | `idx_marketing_clients_owner (owner_id)`, `idx_marketing_clients_campaign (campaign_id)`, `idx_marketing_clients_status (status)` | INDEX |
+| `account_tokens` | `uq_account_tokens_hash (token_hash)` | UNIQUE (migrasi) |
+| `account_tokens` | `idx_account_tokens_user (user_id, purpose)` | INDEX (migrasi) |
+| `password_reset_requests` | `idx_pw_reset_status (status)`, `idx_pw_reset_user (user_id, status)` | INDEX (migrasi) |
+| `student_profiles` | PK (`user_id`) | PRIMARY KEY (migrasi) |
+| `invoices` | `uq_invoices_registration (registration_id)`, `uq_invoices_enrollment (enrollment_id)`, `uq_invoices_student_number (student_number)`, `uq_invoices_number_seq (number_seq)` | UNIQUE (migrasi) |
+| `invoices` | `idx_invoices_student (student_id)`, `idx_invoices_status (status)`, `idx_invoices_course (course_id)` | INDEX (migrasi) |
+| `payments` | `idx_payments_invoice (invoice_id, status)`, `idx_payments_status (status)` | INDEX (migrasi) |
+| `counters`, `app_settings` | PK (`name`) | PRIMARY KEY (migrasi) |
 
 Catatan: `staff_attendances` memiliki unique key pada (`user_id`, `attendance_date`, `kind`), sehingga satu pengguna hanya dapat memiliki satu absen masuk dan satu absen pulang per hari. API `staffAttendance.create` juga memeriksa aturan ini sebelum insert, mewajibkan GPS, memakai jam server (`Asia/Jakarta`), dan menolak absen pulang sebelum absen masuk. Penghapusan hanya oleh admin dengan alasan minimal 5 karakter yang dicatat di Audit Trail.
 
@@ -4256,6 +4894,23 @@ Catatan: `staff_attendances` memiliki unique key pada (`user_id`, `attendance_da
 | `fk_marketing_followups_owner` | `marketing_followups.owner_id` | `users.id` | `CASCADE` |
 | `fk_marketing_targets_user` | `marketing_targets.user_id` | `users.id` | `CASCADE` |
 | `fk_user_devices_user` | `user_devices.user_id` | `users.id` | `CASCADE` |
+| `fk_course_reg_course` | `course_registrations.course_id` | `courses.id` | `CASCADE` |
+| `fk_course_reg_class` | `course_registrations.class_id` | `classes.id` | `SET NULL` |
+| `fk_course_reg_student` | `course_registrations.student_id` | `users.id` | `SET NULL` |
+| `fk_course_reg_enrollment` | `course_registrations.enrollment_id` | `enrollments.id` | `SET NULL` |
+| `fk_marketing_tasks_owner` | `marketing_tasks.owner_id` | `users.id` | `CASCADE` |
+| `fk_marketing_tasks_campaign` | `marketing_tasks.campaign_id` | `marketing_campaigns.id` | `SET NULL` |
+| `fk_marketing_tasks_lead` | `marketing_tasks.lead_id` | `marketing_leads.id` | `SET NULL` |
+| `fk_marketing_clients_owner` | `marketing_clients.owner_id` | `users.id` | `CASCADE` |
+| `fk_marketing_clients_campaign` | `marketing_clients.campaign_id` | `marketing_campaigns.id` | `SET NULL` |
+| `fk_account_tokens_user` | `account_tokens.user_id` | `users.id` | `CASCADE` (migrasi) |
+| `fk_account_tokens_registration` | `account_tokens.registration_id` | `course_registrations.id` | `SET NULL` (migrasi) |
+| `fk_student_profiles_user` | `student_profiles.user_id` | `users.id` | `CASCADE` (migrasi) |
+| `fk_pw_reset_user` | `password_reset_requests.user_id` | `users.id` | `CASCADE` (migrasi) |
+| `fk_invoices_student` | `invoices.student_id` | `users.id` | `RESTRICT` (migrasi) |
+| `fk_invoices_registration` | `invoices.registration_id` | `course_registrations.id` | `SET NULL` (migrasi) |
+| `fk_invoices_enrollment` | `invoices.enrollment_id` | `enrollments.id` | `SET NULL` (migrasi) |
+| `fk_payments_invoice` | `payments.invoice_id` | `invoices.id` | `RESTRICT` (migrasi) |
 
 Catatan: `audit_logs` dan `notifications` sengaja tidak memiliki foreign key fisik ke `users`. Keduanya menyimpan snapshot nama/role/email agar riwayat tetap terbaca meski akun asal dihapus, dan penghapusan pengguna tidak terblokir oleh riwayat. `classes.course_id` dan `classes.curriculum_version_id` memakai `RESTRICT` agar penghapusan kursus/versi yang sudah dipakai kelas ditolak di level database, bukan hanya di level aplikasi.
 
@@ -4307,17 +4962,21 @@ Snapshot API memakai nama koleksi yang sama dengan model `localStorage`, sehingg
 | `marketing_leads` | `marketingLeads` (tidak di snapshot) | Dibaca lewat `marketing.dashboard`; `owner_id`/`campaign_id`/`next_followup_date`/`converted_at`/`enrollment_value`/`created_at`/`updated_at` → camelCase/ISO; `ownerName`/`campaignName` dari JOIN |
 | `marketing_followups` | `marketingFollowups` (tidak di snapshot) | Dibaca lewat `marketing.dashboard`; `lead_id`/`owner_id`/`followup_date`/`next_date`/`created_at`/`updated_at` → camelCase/ISO; `leadName` dari JOIN |
 | `marketing_targets` | `marketingTargets` (tidak di snapshot) | Dibaca lewat `marketing.dashboard`; `user_id`/`leads_target`/`followups_target`/`enrollments_target`/`revenue_target` → camelCase; tanggal → ISO |
+| `marketing_tasks` | `marketingTasks` (tidak di snapshot) | Dibaca lewat `marketing.dashboard`; `owner_id`/`campaign_id`/`lead_id`/`due_date`/`completed_at` → camelCase/ISO; `ownerName`/`campaignName`/`leadName` dari JOIN. Mode lokal memakai key `elips_marketingTasks` |
+| `marketing_clients` | `marketingClients` (tidak di snapshot) | Dibaca lewat `marketing.dashboard`; `owner_id`/`campaign_id` → camelCase; `ownerName`/`campaignName` dari JOIN. Mode lokal memakai key `elips_marketingClients` |
+| `course_registrations` | `courseRegistrations` (tidak di snapshot) | Dibaca Admin lewat `course.registration.list` dan `activation.info`; `course_id`/`class_id`/`student_id`/`enrollment_id`/`amount_due`/`phone_norm`/`birth_date`/`converted_at`/`activation_sent_at` → camelCase/ISO. Mode lokal (fallback) memakai key `elips_courseRegistrations`; data pribadi tidak dikirim ke peserta lain |
+| `account_tokens`, `student_profiles`, `password_reset_requests`, `invoices`, `payments`, `counters`, `app_settings` | — (tidak ada koleksi client, tidak di snapshot) | Server-only (dibuat `api/migrations.php`); dibaca lewat `activation.info`, `password.mine`, `payment.mine`, `payment.invoices`, `payment.invoice`, `password.requests`, dan aksi Admin terkait. Token/hash, bukti pembayaran, dan data biodata tidak pernah masuk `localStorage` |
 | `user_devices` | — (tidak ada koleksi client) | Server-only; token/hash tidak pernah masuk snapshot, cookie, atau `localStorage` |
 | `notifications` | `notifications` | `recipient_id`/`recipient_email` → camelCase; `created_at` → ISO |
 | Sesi PHP | `session` (cache di `api.js`) | `{ userId }` dari `$_SESSION`, bukan tabel |
 
-Snapshot hanya memuat modul/materi dari versi kurikulum aktif (non-`retired`) tiap kursus. Struktur versi lain diambil lewat aksi `curriculum.detail`. Sejak Phase 4, snapshot juga memuat `classMaterialSettings`, `classMaterials`, `classLessonProgress`, dan `classMaterialProgress`; `classMaterials` sengaja hanya berisi metadata tanpa `content`/`file_path`. Koleksi `staffAttendances` sengaja tidak dimasukkan ke snapshot bootstrap karena memuat foto pribadi dan metadata perangkat; data hanya dikembalikan oleh aksi `staffAttendance.list` milik pengguna yang login. Koleksi `staffShifts` juga tidak masuk snapshot; jadwal dibaca khusus Admin lewat aksi `staffShift.list` agar data shift tidak terekspos ke role lain. Koleksi `letters` juga tidak masuk snapshot; surat dibaca khusus Admin lewat aksi `letter.list`. Koleksi `marketingCampaigns`, `marketingLeads`, `marketingFollowups`, dan `marketingTargets` juga tidak masuk snapshot karena memuat data pribadi Marketing; hanya karyawan pemilik (atau Admin) yang menerimanya lewat aksi `marketing.campaign.list`/`marketing.dashboard` dengan cakupan kepemilikan yang ditegakkan server. Pada UI, `attendance_date`, `taken_at`, dan koordinat diisi otomatis saat simpan (tanggal/jam `Asia/Jakarta` dan GPS perangkat), sehingga pengguna tidak dapat mengubahnya; dashboard Admin dan halaman karyawan memakai modul bersama `attendance.js`, dan satu pengguna hanya dapat mencatat satu `in` dan satu `out` per hari. Tabel `user_devices` tidak pernah masuk snapshot: token mentah hanya ada di cookie `elips_remember`, sedangkan server menyimpan hash-nya dan mengelola rotasi/pencabutan sepenuhnya di backend.
+Snapshot hanya memuat modul/materi dari versi kurikulum aktif (non-`retired`) tiap kursus. Struktur versi lain diambil lewat aksi `curriculum.detail`. Sejak Phase 4, snapshot juga memuat `classMaterialSettings`, `classMaterials`, `classLessonProgress`, dan `classMaterialProgress`; `classMaterials` sengaja hanya berisi metadata tanpa `content`/`file_path`. Koleksi `staffAttendances` sengaja tidak dimasukkan ke snapshot bootstrap karena memuat foto pribadi dan metadata perangkat; data hanya dikembalikan oleh aksi `staffAttendance.list` milik pengguna yang login. Koleksi `staffShifts` juga tidak masuk snapshot; jadwal dibaca khusus Admin lewat aksi `staffShift.list` agar data shift tidak terekspos ke role lain. Koleksi `letters` juga tidak masuk snapshot; surat dibaca khusus Admin lewat aksi `letter.list`. Koleksi `marketingCampaigns`, `marketingLeads`, `marketingFollowups`, `marketingTargets`, `marketingTasks`, dan `marketingClients` juga tidak masuk snapshot karena memuat data pribadi Marketing; hanya karyawan pemilik (atau Admin) yang menerimanya lewat aksi `marketing.campaign.list`/`marketing.dashboard` dengan cakupan kepemilikan yang ditegakkan server. Demikian pula `courseRegistrations` tidak masuk snapshot publik karena memuat biodata calon siswa; Admin membacanya lewat `course.registration.list`, calon siswa hanya menerima datanya sendiri lewat `activation.info`, dan mode lokal memakai key `elips_courseRegistrations` sebagai fallback. Pada UI, `attendance_date`, `taken_at`, dan koordinat diisi otomatis saat simpan (tanggal/jam `Asia/Jakarta` dan GPS perangkat), sehingga pengguna tidak dapat mengubahnya; dashboard Admin dan halaman karyawan memakai modul bersama `attendance.js`, dan satu pengguna hanya dapat mencatat satu `in` dan satu `out` per hari. Tabel `user_devices` tidak pernah masuk snapshot: token mentah hanya ada di cookie `elips_remember`, sedangkan server menyimpan hash-nya dan mengelola rotasi/pencabutan sepenuhnya di backend.
 
 ### 16.6 Catatan Operasional
 
-- **Instalasi:** `php api/install.php --fresh` menghapus database lama, membuat ulang seluruh 44 tabel, dan mengisi data demo: 9 predikat, 7 pengguna, 4 kategori, 3 cabang, 4 kursus, 4 versi kurikulum, 25 modul, 75 materi, 1 kelas migrasi, 1 histori tentor, 3 enrollment, 4 sesi pertemuan, 9 baris presensi, 2 tugas, 3 rubrik, 1 submission, 2 riwayat review, 2 ujian, 6 peserta ujian, 6 hasil ujian, 1 skema penilaian, 3 komponen, dan 2 nilai komponen manual. Koleksi `grade_corrections` sengaja kosong pada seed. Tabel `staff_attendances` dibuat (tabel ke-37) tetapi tidak diisi data demo karena absensi bersifat pribadi dan dibuat dari dashboard Admin atau halaman karyawan. Tabel `staff_shifts` dibuat (tabel ke-38) dan sengaja kosong karena jadwal shift diisi Admin melalui halaman jadwal shift. Tabel `letters` dibuat (tabel ke-39) dan tetap kosong setelah `install.php`; 14 surat dummy (7 masuk + 7 keluar) diisi terpisah secara idempoten lewat `php api/seed-letters.php`, yang mencocokkan `direction` + `letter_number` + `letter_date`. Empat tabel Marketing dibuat (tabel ke-40-43) dan tetap kosong setelah `install.php`; data dummy diisi terpisah secara idempoten lewat `php api/seed-marketing-leads.php` setelah `api/seed-marketing.php`, yang membuat 10 campaign, 12 lead (seluruhnya tertaut campaign), 12 follow-up, dan 6 target periode berjalan dengan mencocokkan `owner_id` + email lead serta meng-upsert target per `(user_id, period)`. Tabel `user_devices` dibuat (tabel ke-44) dan sengaja kosong sampai ada login dengan "Ingat saya". Password demo `elips123` di-hash saat seeding.
+- **Instalasi:** `php api/install.php --fresh` menghapus database lama, membuat ulang 47 tabel statis dari `api/schema.sql`, menjalankan `elips_migrate_activation_schema()` sehingga terbentuk tujuh tabel inti tambahan (total 54 tabel inti), lalu mengisi data demo: 9 predikat, 7 pengguna, 4 kategori, 3 cabang, 4 kursus, 4 versi kurikulum, 25 modul, 75 materi, 1 kelas migrasi, 1 histori tentor, 3 enrollment, 4 sesi pertemuan, 9 baris presensi, 2 tugas, 3 rubrik, 1 submission, 2 riwayat review, 2 ujian, 6 peserta ujian, 6 hasil ujian, 1 skema penilaian, 3 komponen, dan 2 nilai komponen manual. Koleksi `grade_corrections` sengaja kosong pada seed. Tabel `staff_attendances` dibuat (tabel ke-37) tetapi tidak diisi data demo karena absensi bersifat pribadi dan dibuat dari dashboard Admin atau halaman karyawan. Tabel `staff_shifts` dibuat (tabel ke-38) dan sengaja kosong karena jadwal shift diisi Admin melalui halaman jadwal shift. Tabel `letters` dibuat (tabel ke-39) dan tetap kosong setelah `install.php`; 14 surat dummy (7 masuk + 7 keluar) diisi terpisah secara idempoten lewat `php api/seed-letters.php`, yang mencocokkan `direction` + `letter_number` + `letter_date`. Enam tabel Marketing dibuat (campaign, lead, follow-up, target, task, client; `marketing_tasks` dan `marketing_clients` adalah tabel ke-46-47) dan tetap kosong setelah `install.php`; data dummy diisi terpisah secara idempoten lewat `php api/seed-marketing-leads.php` setelah `api/seed-marketing.php`, yang membuat 10 campaign, 12 lead (seluruhnya tertaut campaign), 12 follow-up, dan 6 target periode berjalan dengan mencocokkan `owner_id` + email lead serta meng-upsert target per `(user_id, period)`. Tabel `user_devices` dibuat dan sengaja kosong sampai ada login dengan "Ingat saya". `course_registrations` juga tetap kosong setelah `install.php` karena datanya berasal dari formulir publik. Tujuh tabel hasil migrasi (`account_tokens`, `student_profiles`, `password_reset_requests`, `invoices`, `payments`, `counters`, `app_settings`) dibuat kosong; `counters` mendapat baris awal `student_number = 0`, sedangkan `app_settings.payment_bank` diisi saat Admin/keuangan menyimpan rekening. Password demo `elips123` di-hash saat seeding.
 - **Timezone:** koneksi PDO disetel UTC; kolom `DATE` untuk tanggal kalender dan `DATETIME` untuk timestamp.
-- **Transaksi:** operasi multi-tabel dijalankan dalam transaksi eksplisit:
+- **Transaksi:** operasi multi-tabel dijalankan dalam transaksi eksplisit; untuk alur v4.1, operasi yang saling terkait berikut juga tercatat (yang mengubah beberapa tabel berjalan dalam transaksi):
   - pembuatan kelas + penguncian versi kurikulum (`curriculum_versions.status = 'locked'`) + histori tentor awal;
   - pergantian tentor (tutup histori lama, buka histori baru, update `classes.instructor_id`);
   - clone kurikulum (versi baru + salinan modul/materi);
@@ -4329,7 +4988,13 @@ Snapshot hanya memuat modul/materi dari versi kurikulum aktif (non-`retired`) ti
   - hapus materi tambahan (progres terkait ikut terhapus via cascade);
   - simpan skema penilaian (upsert skema + ganti komponen dalam satu transaksi);
   - finalisasi nilai (komputasi + upsert `grades` + snapshot komponen + audit);
-  - koreksi nilai (update `grades` + tulis `grade_corrections` + audit).
+  - koreksi nilai (update `grades` + tulis `grade_corrections` + audit);
+  - pendaftaran publik (`course.register`): validasi kursus `published`/kelas `open`, cek duplikat dan kursi, lalu insert satu baris `course_registrations` berstatus `baru` (fallback lokal memakai `ELIPS.addCourseRegistration()` ke `elips_courseRegistrations`);
+  - kirim link aktivasi (`registration.sendActivation`): kunci baris pendaftaran dan kelas dengan `FOR UPDATE`, buat akun `peserta` berstatus `menunggu` bila belum ada, terbitkan token aktivasi, lalu set `status = 'menunggu'` dan `activation_sent_at`; untuk siswa aktif yang sudah ada, alur `existing` langsung membuat enrollment + invoice tanpa akun baru;
+  - selesaikan aktivasi (`activation.complete`): dalam satu transaksi, periksa token/pendaftaran/akun `menunggu`, tulis sandi + naikkan `session_version`, simpan `student_profiles`, buat `enrollments` + `invoices`, tandai token `used_at`, lalu pendaftaran `terdaftar` dengan `student_id`, `enrollment_id`, dan `converted_at`;
+  - batalkan/kedaluwarsa pendaftaran (`registration.cancel` / `elips_registrations_expire_stale`): set `status = 'batal'`, cabut token yang belum terpakai, dan lepaskan kursi kelas;
+  - pembayaran (`payment.submit`, `payment.record`, `payment.markPaid`, `payment.verify`, `payment.void`): kunci invoice/pembayaran dengan `FOR UPDATE`, tulis `payments`, hitung ulang `invoices.status` dari pembayaran `verified`, dan terbitkan nomor siswa `EC-xxxxxx` dari `counters` tepat satu kali saat lunas; pembayaran `void` tetap disimpan sebagai histori;
+  - reset sandi (`password.forgot`, `password.reset.issue`, `password.reset.complete`): tulis `password_reset_requests` dan token reset SHA-256 berlaku 24 jam, lalu tukar token sekali pakai saat sandi baru disimpan.
 - **Penguncian versi:** `class.create` membaca versi dengan `FOR UPDATE` di dalam transaksi; setelah kelas tersimpan, versi tidak dapat diubah/dihapus. `classes` memakai FK `RESTRICT` sebagai pengaman terakhir.
 - **Penguncian nilai:** nilai berstatus `finalized` tidak dapat diubah lewat simpan biasa; koreksi wajib beralasan dan selalu menulis baris `grade_corrections`. Finalisasi tidak membuat sertifikat otomatis.
 - **Retensi:** backend memangkas `audit_logs` dan `notifications` ke 1000 baris terbaru setelah penulisan.

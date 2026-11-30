@@ -27,28 +27,50 @@ ob_start(); ?>
 layout('page', $page);
 ?>
     <!-- Navbar: menempel di atas; saat di-scroll berubah menjadi bar oren melengkung (lihat landing.js) -->
+    <!-- Dekorasi latar: lapisan tetap di belakang halaman. Bergerak melayang pelan dan
+         bergeser mengikuti scroll (parallax) lewat landing.js (atribut data-parallax). -->
+    <div class="lp-bg" aria-hidden="true">
+        <span class="lp-orb lp-orb-a" data-parallax="0.10"><i></i></span>
+        <span class="lp-orb lp-orb-b" data-parallax="0.18"><i></i></span>
+        <span class="lp-orb lp-orb-c" data-parallax="0.26"><i></i></span>
+        <span class="lp-orb lp-orb-d" data-parallax="0.14"><i></i></span>
+        <span class="lp-ring lp-ring-a" data-parallax="0.30"><i></i></span>
+        <span class="lp-ring lp-ring-b" data-parallax="0.22"><i></i></span>
+        <span class="lp-dots" data-parallax="0.34"><i></i></span>
+    </div>
+
     <main>
         <!-- Hero: tiga foto bergantian dengan crossfade 10 detik.
              Animasi diatur landing.js dan berhenti saat kursor berada di atas foto. -->
         <section class="lp-hero" aria-label="Foto utama">
             <h1 class="sr-only">ELIPS LMS: pelatihan terarah dengan sertifikat yang dapat diverifikasi</h1>
-            <div class="lp-hero-slides" data-hero-slides>
-                <img class="lp-hero-slide is-active"
-                     src="https://images.unsplash.com/photo-1522202176988-66273c2fd55f?auto=format&fit=crop&w=1920&h=800&q=80"
-                     width="1920" height="800" fetchpriority="high"
-                     alt="Peserta pelatihan ELIPS sedang belajar bersama"
-                     onerror="this.onerror=null;this.src='<?= url('assets/img/hero-dummy.svg') ?>'">
-                <img class="lp-hero-slide"
-                     src="https://images.unsplash.com/photo-1521737711867-e3b97375f902?auto=format&fit=crop&w=1920&h=800&q=80"
-                     width="1920" height="800" loading="lazy"
-                     alt="Diskusi tim dalam pelatihan ELIPS"
-                     onerror="this.onerror=null;this.src='<?= url('assets/img/hero-dummy.svg') ?>'">
-                <img class="lp-hero-slide"
-                     src="https://images.unsplash.com/photo-1552664730-d307ca884978?auto=format&fit=crop&w=1920&h=800&q=80"
-                     width="1920" height="800" loading="lazy"
-                     alt="Sesi kolaborasi peserta program ELIPS"
-                     onerror="this.onerror=null;this.src='<?= url('assets/img/hero-dummy.svg') ?>'">
-            </div>
+            <div class="lp-hero-frame">
+                <div class="lp-hero-slides" data-hero-slides>
+                    <img class="lp-hero-slide is-active"
+                         src="https://images.unsplash.com/photo-1522202176988-66273c2fd55f?auto=format&fit=crop&w=1920&h=800&q=80"
+                         width="1920" height="800" fetchpriority="high"
+                         alt="Peserta pelatihan ELIPS sedang belajar bersama"
+                         onerror="this.onerror=null;this.src='<?= url('assets/img/hero-dummy.svg') ?>'">
+                    <img class="lp-hero-slide"
+                         src="https://images.unsplash.com/photo-1521737711867-e3b97375f902?auto=format&fit=crop&w=1920&h=800&q=80"
+                         width="1920" height="800" loading="lazy"
+                         alt="Diskusi tim dalam pelatihan ELIPS"
+                         onerror="this.onerror=null;this.src='<?= url('assets/img/hero-dummy.svg') ?>'">
+                    <img class="lp-hero-slide"
+                         src="https://images.unsplash.com/photo-1552664730-d307ca884978?auto=format&fit=crop&w=1920&h=800&q=80"
+                         width="1920" height="800" loading="lazy"
+                         alt="Sesi kolaborasi peserta program ELIPS"
+                         onerror="this.onerror=null;this.src='<?= url('assets/img/hero-dummy.svg') ?>'">
+                </div>
+                <div class="lp-hero-card">
+                    <span class="lp-hero-tag">Platform pelatihan ELIPS</span>
+                    <p class="lp-hero-title">Pelatihan terarah dengan sertifikat yang dapat diverifikasi.</p>
+                    <div class="lp-hero-cta">
+                        <a class="lp-btn lp-btn-solid lp-btn-lg lp-btn-has-ic" href="#pelatihan"><span>Lihat pelatihan</span><span class="lp-btn-ic" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="M13 6l6 6-6 6"/></svg></span></a>
+                        <a class="lp-btn lp-btn-line lp-btn-lg" href="#sertifikat">Cek sertifikat</a>
+                    </div>
+                </div>
+                </div>
         </section>
 
         <!-- Pelatihan: kartu dirender oleh assets/js/ui.js, filter lokasi oleh assets/js/landing.js -->
@@ -153,7 +175,7 @@ layout('page', $page);
                     </li>
                 </ol>
 
-                <a class="lp-btn lp-btn-solid lp-btn-lg lp-unggulan-cta" href="<?= url('index.php#pelatihan') ?>">Daftar program unggulan</a>
+                <a class="lp-btn lp-btn-solid lp-btn-lg lp-btn-has-ic lp-unggulan-cta" href="<?= url('index.php#pelatihan') ?>"><span>Daftar program unggulan</span><span class="lp-btn-ic" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="M13 6l6 6-6 6"/></svg></span></a>
             </div>
         </section>
 
@@ -199,7 +221,7 @@ layout('page', $page);
                         <label for="nomor-sertifikat" class="lp-label">Nomor sertifikat</label>
                         <div class="lp-cert-row">
                             <input id="nomor-sertifikat" class="lp-input" type="text" name="no" placeholder="Contoh: CERT-2026-ABC123" autocomplete="off" required>
-                            <button class="lp-btn lp-btn-solid lp-btn-lg" type="submit">Cek sertifikat</button>
+                            <button class="lp-btn lp-btn-solid lp-btn-lg lp-btn-has-ic" type="submit"><span>Cek sertifikat</span><span class="lp-btn-ic" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="M13 6l6 6-6 6"/></svg></span></button>
                         </div>
                         <p class="lp-hint">Nomor sertifikat tertera di bagian bawah sertifikat.</p>
                     </form>

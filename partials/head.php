@@ -20,6 +20,7 @@ $title = $page['title'] ?? 'ELIPS LMS';
 <?php foreach (($page['css'] ?? []) as $css): ?>
     <link rel="stylesheet" href="<?= asset('css/' . $css . '.css') ?>">
 <?php endforeach; ?>
+    <link rel="stylesheet" href="<?= asset('css/glass.css') ?>">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
 <?= $page['head_extra'] ?? '' ?>
 
