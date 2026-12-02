@@ -377,7 +377,7 @@ t('daftar tanpa kelas open ditolak', empty($res['ok']) && strpos($res['message']
 
 $version = (int) $pdo->query('SELECT curriculum_version_id FROM classes WHERE course_id = 1 LIMIT 1')->fetchColumn();
 $pdo->prepare("INSERT INTO classes (code, name, course_id, curriculum_version_id, period_start, period_end, quota, status, notes)
-               VALUES ('UJI-REG-01', 'Kelas Uji Pendaftaran', 1, ?, '2026-12-01', '2027-02-28', 2, 'open', '')")->execute([$version]);
+               VALUES ('UJI-REG-01', 'Kelas Uji Pendaftaran', 1, ?, ?, ?, 2, 'open', '')")->execute([$version, date('Y-m-d', strtotime('+30 days')), date('Y-m-d', strtotime('+120 days'))]);
 $classId = (int) $pdo->lastInsertId();
 $pdo->exec("UPDATE courses SET price = 1500000, discount_price = 1200000 WHERE id = 1");
 
@@ -1084,6 +1084,9 @@ foreach (['employee/operasional/kursus.php', 'employee/operasional/akademik.php'
 $ra = $adm->get('/admin/courses.php');
 t('halaman admin/courses.php terbuka untuk admin', $ra['code'] === 200, $ra['code'] . ' ' . $ra['loc'] . ' ' . substr(strip_tags($ra['body']), 0, 150));
 t('halaman admin/courses.php tertutup untuk Operasional', $ops->get('/admin/courses.php')['code'] !== 200);
+t('Kelola Kursus admin memakai tampilan kaca dengan antrean dan filter', strpos($ra['body'], 'dash-glass') !== false && strpos($ra['body'], 'id="crsQueue"') !== false && strpos($ra['body'], 'id="filterCourseCategory"') !== false && strpos($ra['body'], 'id="crsExportBtn"') !== false && strpos($ra['body'], 'id="crsList"') !== false && strpos($ra['body'], 'id="crsDetail"') !== false);
+$rk = $ops->get('/employee/operasional/kursus.php');
+t('Kelola Kursus Operasional tetap memakai tampilan lama', $rk['code'] === 200 && strpos($rk['body'], 'id="crsQueue"') === false && strpos($rk['body'], 'id="coursesTableBody"') !== false);
 
 // Bersihkan
 $pdo->exec("DELETE FROM course_registrations WHERE course_id = $histId");
