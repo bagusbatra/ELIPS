@@ -101,6 +101,7 @@ function renderVersions() {
 }
 
 function renderClasses() {
+    if (window.ElipsTimeline) { window.ElipsTimeline.render(); return; }
     const filter = document.getElementById('classCourseFilter').value;
     const branchFilter = document.getElementById('classBranchFilter').value;
     const tbody = document.getElementById('classTable');

@@ -3,6 +3,8 @@
 // Isi halaman (dipakai bersama oleh admin dan karyawan Operasional).
 // Logika: assets/js/pages/admin/academic.js
 ?>
+<?php $acGlass = (($page['body_class'] ?? '') === 'dash-glass'); ?>
+<?php if (!$acGlass): ?>
         <main class="dashboard-main">
             <div class="dashboard-header">
                 <div style="display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap;">
@@ -62,7 +64,7 @@
                 </div>
             </div>
 
-            <div class="dashboard-section">
+            <div class="dashboard-section" id="acVersions">
                 <div class="dashboard-section-header" style="flex-wrap: wrap; gap: 1rem;">
                     <h2 class="dashboard-section-title">Versi Kurikulum</h2>
                     <select class="form-input" id="versionCourseFilter" style="max-width: 280px;" onchange="renderVersions()">
@@ -123,7 +125,114 @@
                 </div>
             </div>
 
-            <div class="dashboard-section">
+<?php else: ?>
+        <main class="dashboard-main us-main ac-main">
+            <div class="dashboard-header us-header">
+                <div>
+                    <h1 class="dashboard-title">Kurikulum &amp; Kelas</h1>
+                    <p class="dashboard-subtitle">Kelola versi kurikulum per kursus, buat angkatan/kelas, tetapkan satu tentor, dan daftarkan peserta. Versi kurikulum dikunci otomatis saat kelas dibuat.</p>
+                </div>
+                <div class="ac-head-actions">
+                    <button class="btn btn-outline" type="button" onclick="openVersionModal()"><i class="bi bi-layers"></i> Buat Versi Kurikulum</button>
+                    <button class="btn btn-primary" type="button" onclick="openClassModal()"><i class="bi bi-people"></i> Buat Kelas</button>
+                </div>
+            </div>
+
+            <div class="us-stats" aria-label="Ringkasan kurikulum dan kelas">
+                <div class="us-stat"><span class="us-stat-icon" data-tone="tentor"><i class="bi bi-journal-bookmark"></i></span><span class="us-stat-body"><span class="us-stat-label">Kursus</span><span class="us-stat-value" id="statCourses">0</span><span class="us-stat-sub" id="statCoursesSub"></span></span></div>
+                <div class="us-stat"><span class="us-stat-icon" data-tone="karyawan"><i class="bi bi-layers"></i></span><span class="us-stat-body"><span class="us-stat-label">Versi Kurikulum</span><span class="us-stat-value" id="statVersions">0</span><span class="us-stat-sub" id="statVersionsSub"></span></span></div>
+                <div class="us-stat"><span class="us-stat-icon" data-tone="peserta"><i class="bi bi-people"></i></span><span class="us-stat-body"><span class="us-stat-label">Kelas / Angkatan</span><span class="us-stat-value" id="statClasses">0</span><span class="us-stat-sub" id="statClassesSub"></span></span></div>
+                <div class="us-stat"><span class="us-stat-icon" data-tone="admin"><i class="bi bi-person-check"></i></span><span class="us-stat-body"><span class="us-stat-label">Peserta Terdaftar</span><span class="us-stat-value" id="statEnrollments">0</span><span class="us-stat-sub" id="statEnrollmentsSub"></span></span></div>
+            </div>
+
+            <section class="us-queue" id="acQueue" aria-labelledby="acQueueTitle" hidden>
+                <div class="us-queue-head">
+                    <h2 class="us-queue-title" id="acQueueTitle"><i class="bi bi-lightning-charge-fill" aria-hidden="true"></i> Perlu tindakan</h2>
+                    <span class="us-queue-note">Klik untuk menyorot kelasnya di linimasa.</span>
+                </div>
+                <div class="us-queue-list" id="acQueueList"></div>
+            </section>
+
+            <section class="dashboard-section us-card ac-card" aria-labelledby="acTitle">
+                <div class="us-toolbar">
+                    <div class="us-toolbar-top">
+                        <div>
+                            <h2 class="dashboard-section-title" id="acTitle">Linimasa Angkatan</h2>
+                            <p class="us-count" id="acCount" aria-live="polite"></p>
+                        </div>
+                        <div class="us-filters">
+                            <label class="us-field"><span class="us-sr">Kursus</span>
+                                <select class="form-input" id="classCourseFilter" onchange="renderClasses()"><option value="all">Semua Kursus</option></select>
+                            </label>
+                            <label class="us-field"><span class="us-sr">Cabang</span>
+                                <select class="form-input" id="classBranchFilter" onchange="renderClasses()"><option value="all">Semua Cabang</option></select>
+                            </label>
+                            <label class="us-search">
+                                <i class="bi bi-search" aria-hidden="true"></i>
+                                <span class="us-sr">Cari kelas</span>
+                                <input type="search" id="acSearch" class="form-input" placeholder="Cari kelas, kursus, atau tentor" autocomplete="off">
+                            </label>
+                            <a href="<?= url('admin/settings.php') ?>" class="btn btn-ghost"><i class="bi bi-gear"></i> Kelola Cabang</a>
+                        </div>
+                    </div>
+                    <div class="ac-bar-row">
+                        <nav class="ac-chips" id="acChips" aria-label="Status kelas">
+                            <button type="button" class="us-chip is-active" data-st="all">Semua <span class="us-chip-n" data-n="all">0</span></button>
+                            <button type="button" class="us-chip" data-st="open">Pendaftaran <span class="us-chip-n" data-n="open">0</span></button>
+                            <button type="button" class="us-chip" data-st="ongoing">Berlangsung <span class="us-chip-n" data-n="ongoing">0</span></button>
+                            <button type="button" class="us-chip" data-st="late">Perlu ditutup <span class="us-chip-n" data-n="late">0</span></button>
+                            <button type="button" class="us-chip" data-st="done">Selesai <span class="us-chip-n" data-n="done">0</span></button>
+                        </nav>
+                        <div class="ac-range" role="group" aria-label="Rentang waktu">
+                            <button type="button" class="btn btn-ghost ac-nav" id="acPrev" aria-label="Geser ke bulan sebelumnya"><i class="bi bi-chevron-left"></i></button>
+                            <span class="ac-range-label" id="acRange"></span>
+                            <button type="button" class="btn btn-ghost ac-nav" id="acNext" aria-label="Geser ke bulan berikutnya"><i class="bi bi-chevron-right"></i></button>
+                            <button type="button" class="btn btn-ghost" id="acToday">Hari ini</button>
+                        </div>
+                    </div>
+                    <div class="crs-attn" id="acAttn" hidden>
+                        <span id="acAttnText"></span>
+                        <button type="button" class="btn btn-ghost" id="acAttnClear"><i class="bi bi-x-lg"></i> Hapus filter</button>
+                    </div>
+                </div>
+                <div class="ac-tl-wrap"><div class="ac-tl" id="acTimeline"></div></div>
+                <div class="ac-legend" aria-hidden="true">
+                    <span><i class="ac-sw is-open"></i>Pendaftaran</span>
+                    <span><i class="ac-sw is-ongoing"></i>Berlangsung</span>
+                    <span><i class="ac-sw is-late"></i>Lewat jadwal, belum ditutup</span>
+                    <span><i class="ac-sw is-done"></i>Selesai / arsip</span>
+                    <span><i class="ac-dot"></i>Titik kecil = sesi pertemuan</span>
+                </div>
+                <div class="ac-selected" id="acSelected" aria-live="polite"></div>
+            </section>
+
+            <div class="dashboard-section" id="acVersions">
+                <div class="dashboard-section-header" style="flex-wrap: wrap; gap: 1rem;">
+                    <h2 class="dashboard-section-title">Versi Kurikulum</h2>
+                    <select class="form-input" id="versionCourseFilter" style="max-width: 280px;" onchange="renderVersions()">
+                        <option value="all">Semua Kursus</option>
+                    </select>
+                </div>
+                <div class="dashboard-section-body" style="padding: 0; overflow-x: auto;">
+                    <table class="dashboard-table">
+                        <thead>
+                            <tr>
+                                <th>Kursus</th>
+                                <th>Versi</th>
+                                <th>Nama</th>
+                                <th>Modul/Materi</th>
+                                <th>Kelas</th>
+                                <th>Status</th>
+                                <th>Aksi</th>
+                            </tr>
+                        </thead>
+                        <tbody id="versionTable"></tbody>
+                    </table>
+                </div>
+            </div>
+
+<?php endif; ?>
+            <div class="dashboard-section" id="acSessions">
                 <div class="dashboard-section-header" style="flex-wrap: wrap; gap: 1rem;">
                     <h2 class="dashboard-section-title">Jadwal &amp; Sesi Pertemuan</h2>
                     <div style="display: flex; gap: 0.75rem; flex-wrap: wrap; align-items: center;">
@@ -167,7 +276,7 @@
     </div>
 
     <!-- Modal Versi Kurikulum -->
-    <div id="versionModal" style="display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 1000; align-items: center; justify-content: center; padding: 1rem;">
+    <div id="versionModal" class="ac-modal" style="display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 1000; align-items: center; justify-content: center; padding: 1rem;">
         <div style="background: white; border-radius: var(--radius-lg); max-width: 560px; width: 100%; max-height: 90vh; overflow-y: auto;">
             <div style="padding: 1.5rem; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between;">
                 <h3 style="font-size: 1.25rem; font-weight: 600;" id="versionModalTitle">Buat Versi Kurikulum</h3>
@@ -210,7 +319,7 @@
     </div>
 
     <!-- Modal Kelas -->
-    <div id="classModal" style="display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 1000; align-items: center; justify-content: center; padding: 1rem;">
+    <div id="classModal" class="ac-modal" style="display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 1000; align-items: center; justify-content: center; padding: 1rem;">
         <div style="background: white; border-radius: var(--radius-lg); max-width: 640px; width: 100%; max-height: 90vh; overflow-y: auto;">
             <div style="padding: 1.5rem; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between;">
                 <h3 style="font-size: 1.25rem; font-weight: 600;" id="classModalTitle">Buat Kelas</h3>
@@ -301,7 +410,7 @@
     </div>
 
     <!-- Modal Pengaturan Akses Materi -->
-    <div id="materialSettingsModal" style="display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 1000; align-items: center; justify-content: center; padding: 1rem;">
+    <div id="materialSettingsModal" class="ac-modal" style="display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 1000; align-items: center; justify-content: center; padding: 1rem;">
         <div style="background: white; border-radius: var(--radius-lg); max-width: 560px; width: 100%; max-height: 90vh; overflow-y: auto;">
             <div style="padding: 1.5rem; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between;">
                 <h3 style="font-size: 1.25rem; font-weight: 600;">Akses Materi Kelas</h3>
@@ -345,7 +454,7 @@
     </div>
 
     <!-- Modal Tentor -->
-    <div id="instructorModal" style="display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 1000; align-items: center; justify-content: center; padding: 1rem;">
+    <div id="instructorModal" class="ac-modal" style="display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 1000; align-items: center; justify-content: center; padding: 1rem;">
         <div style="background: white; border-radius: var(--radius-lg); max-width: 480px; width: 100%;">
             <div style="padding: 1.5rem; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between;">
                 <h3 style="font-size: 1.25rem; font-weight: 600;">Tetapkan Tentor</h3>
@@ -373,7 +482,7 @@
     </div>
 
     <!-- Modal Roster Kelas -->
-    <div id="rosterModal" style="display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 1000; align-items: center; justify-content: center; padding: 1rem;">
+    <div id="rosterModal" class="ac-modal" style="display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 1000; align-items: center; justify-content: center; padding: 1rem;">
         <div style="background: white; border-radius: var(--radius-lg); max-width: 720px; width: 100%; max-height: 90vh; overflow-y: auto;">
             <div style="padding: 1.5rem; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between;">
                 <div>
@@ -411,7 +520,7 @@
     </div>
 
     <!-- Modal Detail Kurikulum -->
-    <div id="detailModal" style="display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 1000; align-items: center; justify-content: center; padding: 1rem;">
+    <div id="detailModal" class="ac-modal" style="display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 1000; align-items: center; justify-content: center; padding: 1rem;">
         <div style="background: white; border-radius: var(--radius-lg); max-width: 720px; width: 100%; max-height: 90vh; overflow-y: auto;">
             <div style="padding: 1.5rem; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between;">
                 <h3 style="font-size: 1.25rem; font-weight: 600;" id="detailTitle">Detail Kurikulum</h3>
@@ -424,7 +533,7 @@
     </div>
 
     <!-- Modal Sesi Pertemuan -->
-    <div id="sessionModal" style="display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 1000; align-items: center; justify-content: center; padding: 1rem;">
+    <div id="sessionModal" class="ac-modal" style="display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 1000; align-items: center; justify-content: center; padding: 1rem;">
         <div style="background: white; border-radius: var(--radius-lg); max-width: 720px; width: 100%; max-height: 90vh; overflow-y: auto;">
             <div style="padding: 1.5rem; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between;">
                 <h3 style="font-size: 1.25rem; font-weight: 600;" id="sessionModalTitle">Buat Sesi Pertemuan</h3>
@@ -509,7 +618,7 @@
     </div>
 
     <!-- Modal Jadwal Berkala -->
-    <div id="bulkSessionModal" style="display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 1000; align-items: center; justify-content: center; padding: 1rem;">
+    <div id="bulkSessionModal" class="ac-modal" style="display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 1000; align-items: center; justify-content: center; padding: 1rem;">
         <div style="background: white; border-radius: var(--radius-lg); max-width: 640px; width: 100%; max-height: 90vh; overflow-y: auto;">
             <div style="padding: 1.5rem; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between;">
                 <h3 style="font-size: 1.25rem; font-weight: 600;">Buat Jadwal Berkala</h3>
@@ -589,7 +698,7 @@
     </div>
 
     <!-- Modal Presensi -->
-    <div id="attendanceModal" style="display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 1000; align-items: center; justify-content: center; padding: 1rem;">
+    <div id="attendanceModal" class="ac-modal" style="display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 1000; align-items: center; justify-content: center; padding: 1rem;">
         <div style="background: white; border-radius: var(--radius-lg); max-width: 860px; width: 100%; max-height: 90vh; overflow-y: auto;">
             <div style="padding: 1.5rem; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between;">
                 <div>
@@ -628,7 +737,7 @@
     </div>
 
     <!-- Modal Rekap Kehadiran -->
-    <div id="recapModal" style="display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 1000; align-items: center; justify-content: center; padding: 1rem;">
+    <div id="recapModal" class="ac-modal" style="display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 1000; align-items: center; justify-content: center; padding: 1rem;">
         <div style="background: white; border-radius: var(--radius-lg); max-width: 900px; width: 100%; max-height: 90vh; overflow-y: auto;">
             <div style="padding: 1.5rem; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between;">
                 <div>

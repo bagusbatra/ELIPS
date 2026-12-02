@@ -149,6 +149,10 @@ function elips_dispatch(string $action, array $payload): array
             return elips_action_payment_settings_get($payload);
         case 'payment.settings.save':
             return elips_action_payment_settings_save($payload);
+        case 'payment.summary':
+            return elips_action_payment_summary($payload);
+        case 'payment.target.save':
+            return elips_action_payment_target_save($payload);
         case 'curriculum.create':
             return elips_action_curriculum_create($payload);
         case 'curriculum.update':

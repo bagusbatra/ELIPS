@@ -15,8 +15,6 @@ const SESSION_STATUS_LABELS = {
 const SESSION_STATUS_ORDER = ['scheduled', 'confirmed', 'completed', 'rescheduled', 'cancelled', 'no_show'];
 const ALL_STATUS_VALUE = 'all';
 
-let currentMonth = new Date();
-currentMonth = new Date(currentMonth.getFullYear(), currentMonth.getMonth(), 1);
 let selectedDate = dateKey(new Date());
 let currentDetailId = null;
 let sessionFormMode = 'create';
@@ -122,23 +120,6 @@ function toggleStatusFilter(status) {
     renderAllViews();
 }
 
-function renderStatusChips() {
-    const wrap = document.getElementById('statusFilterChips');
-    if (!wrap) return;
-    const selected = selectedStatuses();
-    const values = [ALL_STATUS_VALUE].concat(SESSION_STATUS_ORDER);
-    wrap.innerHTML = values.map(function (status) {
-        const active = status === ALL_STATUS_VALUE
-            ? selected.length === 0
-            : selected.indexOf(status) !== -1;
-        const label = status === ALL_STATUS_VALUE ? 'Semua' : SESSION_STATUS_LABELS[status];
-        return '<button type="button" class="status-chip' + (active ? ' active' : '') + '"' +
-            ' aria-pressed="' + (active ? 'true' : 'false') + '"' +
-            ' onclick="toggleStatusFilter(\'' + status + '\')">' +
-            ELIPS.escapeHtml(label) + '</button>';
-    }).join('');
-}
-
 function optionExists(selectId, value) {
     const select = document.getElementById(selectId);
     if (!select) return false;
@@ -195,19 +176,6 @@ function sessionsInContext() {
         return sessionMatchesInstructor(session) &&
             sessionMatchesLocation(session) &&
             sessionMatchesStatus(session);
-    });
-}
-
-function sessionsForMonth() {
-    const year = currentMonth.getFullYear();
-    const month = currentMonth.getMonth();
-    return sessionsInContext().filter(function (session) {
-        const date = parseDateKey(session.sessionDate);
-        return date && date.getFullYear() === year && date.getMonth() === month;
-    }).sort(function (a, b) {
-        const dateCompare = String(a.sessionDate || '').localeCompare(String(b.sessionDate || ''));
-        if (dateCompare !== 0) return dateCompare;
-        return String(a.startTime || '').localeCompare(String(b.startTime || ''));
     });
 }
 
@@ -320,187 +288,417 @@ function renderBranchInfo() {
     }
 }
 
+// ---------- Grid pekan per jam ----------
+
+const SHORT_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+const SHORT_DAYS = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
+const HOUR_PX = 52;
+const TONE = {
+    scheduled: 'sch', confirmed: 'con', completed: 'done', cancelled: 'can', no_show: 'can', rescheduled: 're'
+};
+let weekStart = startOfWeek(new Date());
+let selectedSessionId = null;
+let formPreset = null;
+
+function startOfWeek(date) {
+    const d = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+    d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
+    return d;
+}
+
+function addDays(date, count) {
+    return new Date(date.getFullYear(), date.getMonth(), date.getDate() + count);
+}
+
+function toHours(value, fallback) {
+    const match = /^(\d{1,2}):(\d{2})/.exec(String(value || ''));
+    return match ? Number(match[1]) + Number(match[2]) / 60 : fallback;
+}
+
+function shortDate(key) {
+    const date = parseDateKey(key);
+    return date ? date.getDate() + ' ' + SHORT_MONTHS[date.getMonth()] : '-';
+}
+
+function toneOf(session) {
+    return TONE[session.status] || 'sch';
+}
+
+function isActiveSession(session) {
+    return session.status === 'scheduled' || session.status === 'confirmed';
+}
+
+function isOverdue(session) {
+    return isActiveSession(session) && String(session.sessionDate || '') < dateKey(new Date());
+}
+
+function sessionsForWeek() {
+    const from = dateKey(weekStart);
+    const to = dateKey(addDays(weekStart, 6));
+    return sessionsInContext().filter(function (session) {
+        return session.sessionDate >= from && session.sessionDate <= to;
+    });
+}
+
+function sortSessions(list) {
+    return list.slice().sort(function (a, b) {
+        const byDate = String(a.sessionDate || '').localeCompare(String(b.sessionDate || ''));
+        if (byDate !== 0) return byDate;
+        return String(a.startTime || '').localeCompare(String(b.startTime || ''));
+    });
+}
+
 function renderStats() {
-    const monthSessions = sessionsForMonth();
-    document.getElementById('statMonthSessions').textContent = monthSessions.length;
-    document.getElementById('statCompleted').textContent = monthSessions.filter(function (s) { return s.status === 'completed'; }).length;
-    document.getElementById('statUpcoming').textContent = monthSessions.filter(function (s) {
-        return s.status === 'scheduled' || s.status === 'confirmed';
-    }).length;
+    const week = sessionsForWeek();
+    document.getElementById('statWeekSessions').textContent = week.length;
+    document.getElementById('statCompleted').textContent = week.filter(function (s) { return s.status === 'completed'; }).length;
+    document.getElementById('statUpcoming').textContent = week.filter(isActiveSession).length;
     document.getElementById('statClasses').textContent = contextClasses().filter(function (item) {
         return item.status === 'ready' || item.status === 'ongoing' || item.status === 'open';
     }).length;
 }
 
-function renderCalendar() {
-    const year = currentMonth.getFullYear();
-    const month = currentMonth.getMonth();
-    document.getElementById('monthLabel').textContent = MONTH_NAMES[month] + ' ' + year;
-
-    const firstDay = new Date(year, month, 1);
-    const offset = (firstDay.getDay() + 6) % 7;
-    const gridStart = new Date(year, month, 1 - offset);
-    const sessions = sessionsInContext();
-    const byDate = {};
-    sessions.forEach(function (session) {
-        const key = session.sessionDate;
-        if (!key) return;
-        if (!byDate[key]) byDate[key] = [];
-        byDate[key].push(session);
-    });
-    Object.keys(byDate).forEach(function (key) {
-        byDate[key].sort(function (a, b) {
-            return String(a.startTime || '').localeCompare(String(b.startTime || ''));
-        });
-    });
-
-    const todayKey = dateKey(new Date());
-    const cells = [];
-    for (let index = 0; index < 42; index++) {
-        const date = new Date(gridStart.getFullYear(), gridStart.getMonth(), gridStart.getDate() + index);
-        const key = dateKey(date);
-        const daySessions = (byDate[key] || []).slice();
-        const chips = daySessions.slice(0, 3).map(function (session) {
-            return '<button type="button" class="calendar-chip chip-' + sessionStatusColor(session.status) + '" onclick="event.stopPropagation(); openSessionModal(' + session.id + ')" title="' + ELIPS.escapeHtml(session.className + ' — ' + (SESSION_STATUS_LABELS[session.status] || session.status)) + '">' +
-                '<span class="calendar-chip-time">' + ELIPS.escapeHtml(String(session.startTime || '').slice(0, 5)) + '</span>' +
-                '<span class="calendar-chip-label">' + ELIPS.escapeHtml(session.classCode || session.className || '') + '</span>' +
-                '</button>';
-        }).join('');
-        const more = daySessions.length > 3 ? '<div class="calendar-more">+' + (daySessions.length - 3) + ' sesi lain</div>' : '';
-        const classes = ['calendar-day'];
-        if (date.getMonth() !== month) classes.push('outside');
-        if (key === todayKey) classes.push('today');
-        if (key === selectedDate) classes.push('selected');
-        cells.push(
-            '<div class="' + classes.join(' ') + '" onclick="selectDay(\'' + key + '\')">' +
-            '<div class="calendar-day-header"><span class="calendar-day-number">' + date.getDate() + '</span>' +
-            '<span class="calendar-day-tools">' +
-            (daySessions.length ? '<span class="calendar-day-count">' + daySessions.length + '</span>' : '') +
-            '<button type="button" class="calendar-add" title="Tambah sesi pada tanggal ini" onclick="event.stopPropagation(); openSessionForm(null, \'' + key + '\')"><i class="bi bi-plus"></i></button>' +
-            '</span></div>' + chips + more + '</div>'
-        );
+function layoutDay(sessions) {
+    // Sesi yang jamnya bertumpuk dibagi ke beberapa lajur agar semuanya terbaca.
+    const items = sessions.map(function (session) {
+        const start = toHours(session.startTime, 9);
+        const end = Math.max(toHours(session.endTime, start + 1), start + 0.5);
+        return { session: session, start: start, end: end, lane: 0, lanes: 1 };
+    }).sort(function (a, b) { return a.start - b.start || a.end - b.end; });
+    let cluster = [];
+    let clusterEnd = -1;
+    function close() {
+        const lanes = cluster.reduce(function (max, it) { return Math.max(max, it.lane + 1); }, 1);
+        cluster.forEach(function (it) { it.lanes = lanes; });
+        cluster = [];
     }
-    document.getElementById('calendarGrid').innerHTML = cells.join('');
+    items.forEach(function (it) {
+        if (cluster.length && it.start >= clusterEnd) close();
+        const used = cluster.filter(function (other) { return other.end > it.start; }).map(function (other) { return other.lane; });
+        while (used.indexOf(it.lane) !== -1) it.lane++;
+        cluster.push(it);
+        clusterEnd = Math.max(clusterEnd < 0 ? 0 : clusterEnd, it.end);
+    });
+    if (cluster.length) close();
+    return items;
 }
 
-function selectDay(key) {
-    selectedDate = key;
-    const date = parseDateKey(key);
-    if (date && date.getMonth() !== currentMonth.getMonth()) {
-        currentMonth = new Date(date.getFullYear(), date.getMonth(), 1);
+function eventHtml(item, startHour) {
+    const session = item.session;
+    const classItem = ELIPS.getClassById(session.classId);
+    const label = session.classCode || (classItem ? classItem.name : session.className) || '';
+    const flag = isOverdue(session) ? 'Lewat tanggal' : (isActiveSession(session) && !session.instructorId ? 'Tanpa tentor' : '');
+    const tutor = session.instructorName ? String(session.instructorName).split(' ')[0] : '';
+    const place = [session.room, session.location].filter(Boolean)[0] || '';
+    const top = (item.start - startHour) * HOUR_PX + 1;
+    const height = Math.max((item.end - item.start) * HOUR_PX - 3, 30);
+    const width = 100 / item.lanes;
+    const classes = ['wk-ev', 'is-' + toneOf(session)];
+    if (Number(session.id) === Number(selectedSessionId)) classes.push('is-sel');
+    if (flag) classes.push('is-flag');
+    const title = (session.title || ('Pertemuan ' + session.sessionNumber)) + ' · ' + (classItem ? classItem.name : '') + ' · ' +
+        formatTime(session.startTime, session.endTime) + ' · ' + (SESSION_STATUS_LABELS[session.status] || session.status);
+    return '<button type="button" class="' + classes.join(' ') + '" data-id="' + session.id + '"' +
+        ' style="top:' + top + 'px;height:' + height + 'px;left:calc(' + (item.lane * width) + '% + 2px);width:calc(' + width + '% - 4px)"' +
+        ' title="' + ELIPS.escapeHtml(title) + '">' +
+        '<span class="wk-ev-t">' + ELIPS.escapeHtml(label) + ' · P' + (Number(session.sessionNumber) || '-') + '</span>' +
+        '<span class="wk-ev-s">' + ELIPS.escapeHtml([tutor, place].filter(Boolean).join(' · ')) + '</span>' +
+        (flag ? '<span class="wk-ev-f">' + flag + '</span>' : '') + '</button>';
+}
+
+function renderWeek() {
+    const end = addDays(weekStart, 6);
+    document.getElementById('wkRange').textContent = weekStart.getDate() + ' ' + SHORT_MONTHS[weekStart.getMonth()] +
+        (weekStart.getFullYear() !== end.getFullYear() ? ' ' + weekStart.getFullYear() : '') + ' – ' +
+        end.getDate() + ' ' + SHORT_MONTHS[end.getMonth()] + ' ' + end.getFullYear();
+    document.getElementById('wkJump').value = dateKey(weekStart);
+
+    const week = sessionsForWeek();
+    let startHour = 8;
+    let endHour = 18;
+    week.forEach(function (session) {
+        const s = toHours(session.startTime, 9);
+        const e = toHours(session.endTime, s + 1);
+        startHour = Math.min(startHour, Math.floor(s));
+        endHour = Math.max(endHour, Math.ceil(e));
+    });
+    const hours = endHour - startHour;
+    const todayKey = dateKey(new Date());
+    const now = new Date();
+    const nowHour = now.getHours() + now.getMinutes() / 60;
+
+    let head = '<div class="wk-gutter"></div>';
+    let cols = '';
+    for (let i = 0; i < 7; i++) {
+        const day = addDays(weekStart, i);
+        const key = dateKey(day);
+        const daySessions = week.filter(function (s) { return s.sessionDate === key; });
+        const today = key === todayKey;
+        head += '<div class="wk-day' + (today ? ' is-today' : '') + '"><span>' + SHORT_DAYS[day.getDay()] + '</span><b>' + day.getDate() + '</b>' +
+            '<small>' + (daySessions.length ? daySessions.length + ' sesi' : '&nbsp;') + '</small></div>';
+        cols += '<div class="wk-col' + (today ? ' is-today' : '') + '" data-date="' + key + '" style="height:' + (hours * HOUR_PX) + 'px">' +
+            layoutDay(daySessions).map(function (item) { return eventHtml(item, startHour); }).join('') +
+            (today && nowHour >= startHour && nowHour <= endHour ? '<i class="wk-now" style="top:' + ((nowHour - startHour) * HOUR_PX) + 'px"></i>' : '') +
+            '</div>';
+    }
+    let labels = '';
+    for (let h = 1; h < hours; h++) {
+        labels += '<span style="top:' + (h * HOUR_PX - 7) + 'px">' + String(startHour + h).padStart(2, '0') + '.00</span>';
+    }
+    document.getElementById('wkGrid').innerHTML =
+        '<div class="wk-head">' + head + '</div>' +
+        '<div class="wk-body"><div class="wk-hours" style="height:' + (hours * HOUR_PX) + 'px">' + labels + '</div>' +
+        '<div class="wk-cols" data-start="' + startHour + '">' + cols + '</div></div>' +
+        (week.length === 0 ? '<div class="wk-empty">Tidak ada sesi pada pekan ini dengan filter yang dipilih.</div>' : '');
+}
+
+// Klik pada grid: blok sesi memilih sesi, area kosong membuka form tambah sesi.
+function onGridClick(event) {
+    const block = event.target.closest('.wk-ev');
+    if (block) {
+        selectSession(Number(block.getAttribute('data-id')), false);
+        return;
+    }
+    const col = event.target.closest('.wk-col');
+    if (!col) return;
+    const wrap = col.closest('.wk-cols');
+    const startHour = Number(wrap.getAttribute('data-start')) || 8;
+    const offset = event.clientY - col.getBoundingClientRect().top;
+    const hour = Math.max(0, Math.min(22, startHour + Math.floor(offset / HOUR_PX)));
+    formPreset = {
+        start: String(hour).padStart(2, '0') + ':00',
+        end: String(Math.min(hour + 2, 23)).padStart(2, '0') + ':00'
+    };
+    openSessionForm(null, col.getAttribute('data-date'));
+}
+
+function selectSession(id, jump) {
+    const session = ELIPS.getClassSessionById(id);
+    if (!session) return;
+    selectedSessionId = Number(session.id);
+    selectedDate = session.sessionDate || selectedDate;
+    if (jump) {
+        const date = parseDateKey(session.sessionDate);
+        if (date) weekStart = startOfWeek(date);
     }
     renderAllViews();
+    const card = document.getElementById('wkJalurCard');
+    if (card) card.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
 }
 
-function sessionsOnSelectedDate() {
-    return sessionsInContext().filter(function (session) {
-        return session.sessionDate === selectedDate;
-    }).sort(function (a, b) {
-        return String(a.startTime || '').localeCompare(String(b.startTime || ''));
-    });
-}
-
-function renderDayPanel() {
-    const sessions = sessionsOnSelectedDate();
-    document.getElementById('selectedDateLabel').textContent = '— ' + formatDate(selectedDate);
-    const panel = document.getElementById('dayPanel');
-    if (sessions.length === 0) {
-        panel.innerHTML = '<div class="schedule-empty"><i class="bi bi-calendar-x"></i>' +
-            '<p>Tidak ada sesi pada tanggal ini.</p>' +
-            '<button type="button" class="btn btn-primary" onclick="openSessionForm(null, \'' + selectedDate + '\')">' +
-            '<i class="bi bi-plus-lg"></i> Tambah Sesi</button></div>';
-        return;
-    }
-    panel.innerHTML = sessions.map(function (session) {
-        const classItem = ELIPS.getClassById(session.classId);
-        return '<div class="agenda-card" onclick="openSessionModal(' + session.id + ')">' +
-            '<div class="agenda-time">' + ELIPS.escapeHtml(formatTime(session.startTime, session.endTime)) + '</div>' +
-            '<div class="agenda-main">' +
-            '<div class="agenda-title">' + ELIPS.escapeHtml(session.title || ('Pertemuan ' + session.sessionNumber)) + '</div>' +
-            '<div class="agenda-meta">' + ELIPS.escapeHtml((classItem ? classItem.name : session.className || '') + (session.branchName ? ' • ' + session.branchName : '')) + '</div>' +
-            '<div class="agenda-meta">' + ELIPS.escapeHtml(session.moduleTitle || 'Modul belum ditentukan') + ' • ' + ELIPS.escapeHtml(session.instructorName || 'Tentor belum ditetapkan') + '</div>' +
-            '</div>' +
-            '<div class="agenda-status">' + sessionStatusBadge(session.status) + '</div>' +
-            '</div>';
-    }).join('');
-}
-
-function renderMonthSummary() {
-    const sessions = sessionsForMonth();
-    document.getElementById('monthSummaryLabel').textContent = '— ' + MONTH_NAMES[currentMonth.getMonth()] + ' ' + currentMonth.getFullYear();
-    const counts = {
-        scheduled: 0, confirmed: 0, completed: 0, rescheduled: 0, cancelled: 0, no_show: 0
-    };
-    let plannedJp = 0;
-    let actualJp = 0;
-    sessions.forEach(function (session) {
-        if (counts[session.status] !== undefined) counts[session.status]++;
-        if (['cancelled', 'no_show', 'rescheduled'].indexOf(session.status) === -1) {
-            plannedJp += Number(session.plannedJp) || 0;
-            actualJp += Number(session.actualJp) || 0;
-        }
-    });
-    const rows = Object.keys(counts).map(function (status) {
-        return '<div class="summary-row"><span>' + ELIPS.escapeHtml(SESSION_STATUS_LABELS[status]) + '</span><strong>' + counts[status] + '</strong></div>';
-    }).join('');
-    document.getElementById('monthSummary').innerHTML =
-        '<div class="summary-list">' + rows + '</div>' +
-        '<div class="summary-total"><span>Total JP rencana</span><strong>' + plannedJp + '</strong></div>' +
-        '<div class="summary-total"><span>Total JP aktual</span><strong>' + actualJp + '</strong></div>';
-}
-
-function renderScheduleTable() {
-    const tbody = document.getElementById('scheduleTable');
-    const sessions = sessionsForMonth();
-
-    if (sessions.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="10" style="text-align: center; color: var(--text-secondary);">Belum ada sesi pada bulan ini.</td></tr>';
-        return;
-    }
-
-    tbody.innerHTML = sessions.map(function (session) {
-        const present = (Number(session.presentCount) || 0) + (Number(session.lateCount) || 0);
-        const attended = present + ' / ' + (Number(session.attendanceCount) || 0);
-        return '<tr>' +
-            '<td><div class="table-course-title" style="font-size: 0.875rem;">' + ELIPS.escapeHtml(formatDate(session.sessionDate)) + '</div><div class="table-course-meta">Pertemuan ' + (Number(session.sessionNumber) || '-') + '</div></td>' +
-            '<td>' + ELIPS.escapeHtml(formatTime(session.startTime, session.endTime)) + '</td>' +
-            '<td><div class="table-course-title" style="font-size: 0.875rem;">' + ELIPS.escapeHtml(session.className || '-') + '</div><div class="table-course-meta">' + ELIPS.escapeHtml(session.classCode || '') + '</div></td>' +
-            '<td>' + ELIPS.escapeHtml(session.branchName || 'Tanpa cabang') + '</td>' +
-            '<td>' + ELIPS.escapeHtml(session.moduleTitle || '-') + '</td>' +
-            '<td>' + ELIPS.escapeHtml(session.instructorName || '-') + '</td>' +
-            '<td>' + (Number(session.plannedJp) || 0) + ' / ' + (Number(session.actualJp) || 0) + '</td>' +
-            '<td>' + attended + '</td>' +
-            '<td>' + sessionStatusBadge(session.status) + '</td>' +
-            '<td style="white-space: nowrap;">' +
-            '<button class="btn btn-ghost" style="padding: 0.375rem 0.5rem; font-size: 0.8125rem;" title="Lihat detail" onclick="openSessionModal(' + session.id + ')"><i class="bi bi-eye"></i></button>' +
-            '<button class="btn btn-ghost" style="padding: 0.375rem 0.5rem; font-size: 0.8125rem;" title="Edit sesi" onclick="openSessionForm(' + session.id + ')"><i class="bi bi-pencil"></i></button>' +
-            '</td>' +
-            '</tr>';
-    }).join('');
-}
-
-function renderAllViews() {
-    renderBranchInfo();
-    renderStatusChips();
-    renderStats();
-    renderCalendar();
-    renderDayPanel();
-    renderMonthSummary();
-    renderScheduleTable();
-    syncUrlState();
-}
-
-function shiftMonth(delta) {
-    currentMonth = new Date(currentMonth.getFullYear(), currentMonth.getMonth() + delta, 1);
-    selectedDate = dateKey(currentMonth);
+function shiftWeek(delta) {
+    weekStart = addDays(weekStart, delta * 7);
     renderAllViews();
 }
 
 function goToday() {
-    const today = new Date();
-    currentMonth = new Date(today.getFullYear(), today.getMonth(), 1);
-    selectedDate = dateKey(today);
+    weekStart = startOfWeek(new Date());
+    selectedDate = dateKey(new Date());
     renderAllViews();
+}
+
+function jumpToDate(value) {
+    const date = parseDateKey(value);
+    if (!date) return;
+    weekStart = startOfWeek(date);
+    selectedDate = value;
+    renderAllViews();
+}
+
+// ---------- Perlu dicek ----------
+
+function renderQueue() {
+    const today = dateKey(new Date());
+    const pool = contextSessions().filter(function (session) {
+        return sessionMatchesInstructor(session) && sessionMatchesLocation(session);
+    });
+    const items = [];
+    sortSessions(pool).forEach(function (session) {
+        const classItem = ELIPS.getClassById(session.classId);
+        const name = (session.classCode || (classItem ? classItem.name : '')) + ' P' + (Number(session.sessionNumber) || '-');
+        if (isOverdue(session)) {
+            items.push({ id: session.id, tone: 'alert', text: shortDate(session.sessionDate) + ' · ' + name + ' lewat tanggal, belum ditutup' });
+        } else if (session.sessionDate === today && session.status === 'scheduled') {
+            items.push({ id: session.id, tone: 'warn', text: 'Hari ini · ' + name + ' belum dikonfirmasi' });
+        } else if (isActiveSession(session) && session.sessionDate >= today && !session.instructorId) {
+            items.push({ id: session.id, tone: 'alert', text: shortDate(session.sessionDate) + ' · ' + name + ' belum punya tentor' });
+        }
+    });
+    const box = document.getElementById('wkQueue');
+    if (!items.length) {
+        box.innerHTML = '<span class="wk-ok"><i class="bi bi-check2-circle" aria-hidden="true"></i> Tidak ada yang perlu ditindaklanjuti.</span>';
+        return;
+    }
+    box.innerHTML = items.slice(0, 6).map(function (it) {
+        return '<button type="button" class="wk-q is-' + it.tone + '" data-id="' + it.id + '">' + ELIPS.escapeHtml(it.text) + '</button>';
+    }).join('') + (items.length > 6 ? '<span class="wk-more">+' + (items.length - 6) + ' lainnya</span>' : '');
+}
+
+function renderStatusChips() {
+    const wrap = document.getElementById('statusFilterChips');
+    if (!wrap) return;
+    const selected = selectedStatuses();
+    const week = sessionsInContextIgnoringStatus().filter(function (s) {
+        return s.sessionDate >= dateKey(weekStart) && s.sessionDate <= dateKey(addDays(weekStart, 6));
+    });
+    const values = [ALL_STATUS_VALUE].concat(SESSION_STATUS_ORDER);
+    wrap.innerHTML = values.map(function (status) {
+        const active = status === ALL_STATUS_VALUE ? selected.length === 0 : selected.indexOf(status) !== -1;
+        const label = status === ALL_STATUS_VALUE ? 'Semua status' : SESSION_STATUS_LABELS[status];
+        const count = status === ALL_STATUS_VALUE ? week.length : week.filter(function (s) { return s.status === status; }).length;
+        return '<button type="button" class="wk-st' + (active ? ' is-on' : '') + '" aria-pressed="' + (active ? 'true' : 'false') + '" onclick="toggleStatusFilter(\'' + status + '\')">' +
+            '<i class="wk-sw is-' + (status === ALL_STATUS_VALUE ? 'all' : TONE[status]) + '" aria-hidden="true"></i><span>' + ELIPS.escapeHtml(label) + '</span><em>' + count + '</em></button>';
+    }).join('');
+}
+
+function sessionsInContextIgnoringStatus() {
+    return contextSessions().filter(function (session) {
+        return sessionMatchesInstructor(session) && sessionMatchesLocation(session);
+    });
+}
+
+// ---------- Jalur pertemuan kelas ----------
+
+function classSessionsOrdered(classId) {
+    return ELIPS.getClassSessions().filter(function (session) {
+        return Number(session.classId) === Number(classId);
+    }).sort(function (a, b) {
+        const byNumber = (Number(a.sessionNumber) || 0) - (Number(b.sessionNumber) || 0);
+        if (byNumber !== 0) return byNumber;
+        const byDate = String(a.sessionDate || '').localeCompare(String(b.sessionDate || ''));
+        if (byDate !== 0) return byDate;
+        return String(a.startTime || '').localeCompare(String(b.startTime || ''));
+    });
+}
+
+function renderJalur() {
+    const jalur = document.getElementById('wkJalur');
+    const detail = document.getElementById('wkDetail');
+    const selected = selectedSessionId ? ELIPS.getClassSessionById(selectedSessionId) : null;
+    if (!selected) {
+        jalur.innerHTML = '<div class="crs-empty-note">Klik sebuah sesi di grid pekan untuk melihat jalur pertemuan kelasnya di sini.</div>';
+        detail.innerHTML = '';
+        return;
+    }
+    const classItem = ELIPS.getClassById(selected.classId);
+    const all = classSessionsOrdered(selected.classId);
+    const valid = all.filter(function (s) { return s.status !== 'cancelled' && s.status !== 'rescheduled'; });
+    const done = valid.filter(function (s) { return s.status === 'completed'; }).length;
+    const plannedJp = valid.reduce(function (sum, s) { return sum + (Number(s.plannedJp) || 0); }, 0);
+    const actualJp = valid.reduce(function (sum, s) { return sum + (Number(s.actualJp) || 0); }, 0);
+    const percent = valid.length ? Math.round(done / valid.length * 100) : 0;
+    const today = dateKey(new Date());
+    const tutor = classItem && classItem.instructorName ? classItem.instructorName : (selected.instructorName || '');
+    const chips = all.map(function (s) {
+        const cls = ['wk-chip', 'is-' + toneOf(s)];
+        if (Number(s.id) === Number(selected.id)) cls.push('is-sel');
+        if (isOverdue(s)) cls.push('is-flag');
+        if (s.sessionDate === today) cls.push('is-today');
+        return '<button type="button" class="' + cls.join(' ') + '" data-id="' + s.id + '" title="' + ELIPS.escapeHtml((s.title || '') + ' · ' + (SESSION_STATUS_LABELS[s.status] || s.status)) + '">' +
+            '<b>' + (Number(s.sessionNumber) || '-') + '</b><span>' + ELIPS.escapeHtml(shortDate(s.sessionDate)) + '</span></button>';
+    }).join('');
+    const last = valid.length ? valid[valid.length - 1].sessionDate : selected.sessionDate;
+    const lastDate = parseDateKey(last);
+    const nextKey = lastDate ? dateKey(addDays(lastDate, 7)) : '';
+
+    jalur.innerHTML =
+        '<div class="wk-j-info"><b class="wk-j-name">' + ELIPS.escapeHtml(classItem ? classItem.name : (selected.className || '')) + '</b>' +
+        '<span class="crs-meta">' + ELIPS.escapeHtml((selected.courseTitle || '') + (selected.classCode ? ' · ' + selected.classCode : '') + (selected.branchName ? ' · ' + selected.branchName : '')) + '</span>' +
+        '<span class="wk-j-tutor">' + (tutor ? ELIPS.escapeHtml(tutor) : '<i class="wk-miss">Belum ada tentor</i>') + '</span>' +
+        '<span class="wk-j-prog"><span class="wk-bar2"><i style="width:' + percent + '%"></i></span><b>' + done + ' / ' + valid.length + ' selesai</b></span>' +
+        '<span class="crs-meta">JP aktual ' + actualJp + ' dari rencana ' + plannedJp + '</span></div>' +
+        '<div class="wk-j-chips">' + chips +
+        '<button type="button" class="wk-chip is-add" data-add="' + (classItem ? classItem.id : selected.classId) + '" data-date="' + nextKey + '" title="Tambah pertemuan"><b>+</b><span>Tambah</span></button></div>';
+
+    const att = [
+        ['Hadir', selected.presentCount], ['Terlambat', selected.lateCount], ['Izin', selected.permissionCount],
+        ['Sakit', selected.sickCount], ['Alpa', selected.absentCount]
+    ].map(function (row) { return row[0] + ' ' + (Number(row[1]) || 0); }).join(' · ');
+    const acts = [];
+    acts.push('<button type="button" class="btn btn-ghost" data-act="detail"><i class="bi bi-eye"></i> Detail lengkap</button>');
+    acts.push('<button type="button" class="btn btn-ghost" data-act="edit"><i class="bi bi-pencil"></i> Edit</button>');
+    if (selected.status !== 'completed') acts.push('<button type="button" class="btn btn-ghost" data-act="resched"><i class="bi bi-arrow-repeat"></i> Jadwalkan ulang</button>');
+    if (selected.status !== 'completed' && selected.status !== 'cancelled') acts.push('<button type="button" class="btn btn-ghost" data-act="cancel"><i class="bi bi-x-circle"></i> Batalkan</button>');
+    if (selected.status !== 'completed') acts.push('<button type="button" class="btn btn-primary" data-act="done"><i class="bi bi-check2-circle"></i> Tandai selesai</button>');
+    if (selected.status !== 'completed' && (Number(selected.attendanceCount) || 0) === 0) acts.push('<button type="button" class="btn btn-ghost us-act-danger" data-act="delete"><i class="bi bi-trash"></i> Hapus</button>');
+    detail.innerHTML =
+        '<div class="wk-d-head"><div class="wk-d-titles"><h3 class="crs-d-title">' + ELIPS.escapeHtml(selected.title || ('Pertemuan ' + selected.sessionNumber)) + '</h3>' +
+        '<p class="crs-d-sub">' + ELIPS.escapeHtml(formatDate(selected.sessionDate) + ' · ' + formatTime(selected.startTime, selected.endTime) + ' · ' +
+            ((selected.room || selected.location) ? [selected.location, selected.room].filter(Boolean).join(' • ') : 'Lokasi belum diisi')) + '</p></div>' +
+        sessionStatusBadge(selected.status) + '</div>' +
+        (isOverdue(selected) ? '<div class="ac-flag">Tanggal sesi sudah lewat tetapi statusnya belum Selesai atau Dibatalkan.</div>' : '') +
+        '<div class="crs-kvs">' +
+        '<div class="crs-kv"><span class="crs-kv-label">Modul</span><span class="crs-kv-value">' + ELIPS.escapeHtml(selected.moduleTitle || '-') + '</span></div>' +
+        '<div class="crs-kv"><span class="crs-kv-label">Tentor sesi</span><span class="crs-kv-value">' + (selected.instructorName ? ELIPS.escapeHtml(selected.instructorName) : '<span class="crs-meta">Belum ditetapkan</span>') + '</span></div>' +
+        '<div class="crs-kv"><span class="crs-kv-label">JP rencana / aktual</span><span class="crs-kv-value">' + (Number(selected.plannedJp) || 0) + ' / ' + (Number(selected.actualJp) || 0) + '</span></div>' +
+        '<div class="crs-kv"><span class="crs-kv-label">Presensi</span><span class="crs-kv-value">' + (Number(selected.attendanceCount) || 0) + ' peserta<s>' + ELIPS.escapeHtml(att) + '</s></span></div></div>' +
+        '<div class="ac-sel-actions">' + acts.join('') + '</div>';
+}
+
+function onJalurClick(event) {
+    const add = event.target.closest('[data-add]');
+    if (add) {
+        formPreset = { classId: Number(add.getAttribute('data-add')) };
+        openSessionForm(null, add.getAttribute('data-date') || null);
+        return;
+    }
+    const chip = event.target.closest('.wk-chip[data-id]');
+    if (chip) selectSession(Number(chip.getAttribute('data-id')), true);
+}
+
+function onDetailClick(event) {
+    const btn = event.target.closest('[data-act]');
+    if (!btn || !selectedSessionId) return;
+    const id = selectedSessionId;
+    switch (btn.getAttribute('data-act')) {
+        case 'detail': openSessionModal(id); break;
+        case 'edit': openSessionForm(id); break;
+        case 'resched': openRescheduleForm(id); break;
+        case 'cancel': changeSelectedStatus(id, 'cancelled'); break;
+        case 'done': changeSelectedStatus(id, 'completed'); break;
+        case 'delete': deleteSelected(id); break;
+    }
+}
+
+function changeSelectedStatus(id, status) {
+    let result;
+    if (status === 'cancelled') {
+        if (!confirm('Batalkan sesi ini? Sesi batal tidak dihitung dalam JP aktual dan rekap wajib.')) return;
+        const reason = window.prompt('Alasan pembatalan (opsional):') || '';
+        result = ELIPS.setSessionStatus(id, 'cancelled', { reason: reason });
+    } else {
+        if (!confirm('Tandai sesi ini selesai? JP aktual diisi otomatis bila masih kosong.')) return;
+        result = ELIPS.setSessionStatus(id, 'completed');
+    }
+    if (!result.ok) {
+        alert(result.message);
+        return;
+    }
+    ELIPS.toast(result.message);
+    renderAllViews();
+}
+
+function deleteSelected(id) {
+    if (!confirm('Hapus sesi ini? Sesi yang sudah berlangsung atau memiliki presensi tidak dapat dihapus.')) return;
+    const result = ELIPS.deleteSession(id);
+    if (!result.ok) {
+        alert(result.message);
+        return;
+    }
+    ELIPS.toast(result.message);
+    selectedSessionId = null;
+    renderAllViews();
+}
+
+function renderAllViews() {
+    renderBranchInfo();
+    if (selectedSessionId && !ELIPS.getClassSessionById(selectedSessionId)) selectedSessionId = null;
+    renderStatusChips();
+    renderStats();
+    renderWeek();
+    renderQueue();
+    renderJalur();
+    syncUrlState();
 }
 
 function openSessionModal(id) {
@@ -601,7 +799,7 @@ function showSessionForm(item, presetDate) {
     const isEdit = sessionFormMode === 'edit';
     const isReschedule = sessionFormMode === 'reschedule';
     const source = isEdit || isReschedule ? item : null;
-    let classId = source ? Number(source.classId) : (getClassId() || '');
+    let classId = source ? Number(source.classId) : ((formPreset && formPreset.classId) || getClassId() || '');
     if (!classId) {
         const classes = branchClasses();
         if (classes.length === 1) classId = Number(classes[0].id);
@@ -620,8 +818,8 @@ function showSessionForm(item, presetDate) {
         : (presetDate || selectedDate || dateKey(new Date()));
     document.getElementById('sessionFormTitleInput').value = isEdit ? (source.title || '') : '';
     fillFormModuleSelect(classId, isEdit ? source.moduleId : null);
-    document.getElementById('sessionFormStart').value = source ? (source.startTime || '09:00') : '09:00';
-    document.getElementById('sessionFormEnd').value = source ? (source.endTime || '11:00') : '11:00';
+    document.getElementById('sessionFormStart').value = source ? (source.startTime || '09:00') : ((formPreset && formPreset.start) || '09:00');
+    document.getElementById('sessionFormEnd').value = source ? (source.endTime || '11:00') : ((formPreset && formPreset.end) || '11:00');
     document.getElementById('sessionFormLocation').value = source
         ? (source.location || '')
         : (classItem ? (classItem.location || '') : '');
@@ -657,6 +855,7 @@ function showSessionForm(item, presetDate) {
         ? 'Simpan Perubahan'
         : (isReschedule ? 'Jadwalkan Ulang' : 'Buat Sesi');
     document.getElementById('sessionFormModal').style.display = 'flex';
+    formPreset = null;
 }
 
 function closeSessionForm() {
@@ -762,7 +961,7 @@ function saveSessionForm() {
     if (!sessionMatchesStatus({ status: data.status })) setStatusFilter([]);
     renderAllViews();
     const savedId = result.data && result.data.id ? Number(result.data.id) : sessionFormId;
-    if (savedId) openSessionModal(savedId);
+    if (savedId) selectSession(savedId, true);
 }
 
 function ensureSessionVisible(classId) {
@@ -835,7 +1034,9 @@ function readUrlState() {
         location: params.get('location') || 'all',
         statuses: (params.get('status') || '').split(',').filter(Boolean),
         month: params.get('month'),
-        date: params.get('date')
+        date: params.get('date'),
+        week: params.get('week'),
+        sel: params.get('sel')
     };
 }
 
@@ -850,16 +1051,19 @@ function applyUrlState() {
     setStatusFilter(state.statuses);
     if (state.month && /^\d{4}-\d{2}$/.test(state.month)) {
         const parts = state.month.split('-');
-        const year = Number(parts[0]);
-        const month = Number(parts[1]) - 1;
-        if (month >= 0 && month <= 11) currentMonth = new Date(year, month, 1);
+        const monthDate = new Date(Number(parts[0]), Number(parts[1]) - 1, 1);
+        if (!isNaN(monthDate.getTime())) weekStart = startOfWeek(monthDate);
     }
-    if (state.date && /^\d{4}-\d{2}-\d{2}$/.test(state.date)) {
-        const date = parseDateKey(state.date);
+    const wanted = state.week || state.date;
+    if (wanted && /^\d{4}-\d{2}-\d{2}$/.test(wanted)) {
+        const date = parseDateKey(wanted);
         if (date) {
-            selectedDate = state.date;
-            currentMonth = new Date(date.getFullYear(), date.getMonth(), 1);
+            selectedDate = wanted;
+            weekStart = startOfWeek(date);
         }
+    }
+    if (state.sel && /^\d+$/.test(state.sel) && ELIPS.getClassSessionById(Number(state.sel))) {
+        selectedSessionId = Number(state.sel);
     }
 }
 
@@ -879,8 +1083,8 @@ function syncUrlState() {
     }
     const statuses = selectedStatuses();
     if (statuses.length) params.set('status', statuses.join(','));
-    params.set('month', currentMonth.getFullYear() + '-' + pad(currentMonth.getMonth() + 1));
-    if (selectedDate) params.set('date', selectedDate);
+    params.set('week', dateKey(weekStart));
+    if (selectedSessionId) params.set('sel', String(selectedSessionId));
     const query = params.toString();
     try {
         window.history.replaceState(null, '', window.location.pathname + (query ? '?' + query : '') + window.location.hash);
@@ -893,5 +1097,12 @@ document.addEventListener('DOMContentLoaded', function () {
     if (!ELIPS.requireRole('admin')) return;
     fillBranchFilter();
     applyUrlState();
+    document.getElementById('wkGrid').addEventListener('click', onGridClick);
+    document.getElementById('wkJalur').addEventListener('click', onJalurClick);
+    document.getElementById('wkDetail').addEventListener('click', onDetailClick);
+    document.getElementById('wkQueue').addEventListener('click', function (event) {
+        const q = event.target.closest('.wk-q');
+        if (q) selectSession(Number(q.getAttribute('data-id')), true);
+    });
     renderAllViews();
 });

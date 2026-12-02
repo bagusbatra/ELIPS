@@ -4,176 +4,104 @@ require_once __DIR__ . '/../includes/bootstrap.php';
 $page = [
     'page_script' => 'admin/schedule',
     'roles' => ['admin'],
-    'title' => 'Kalender &amp; Jadwal - ELIPS LMS',
+    'title' => 'Kalender & Jadwal - ELIPS LMS',
     'area' => 'admin',
+    'body_class' => 'dash-glass',
+    'css' => ['dashboard-glass'],
     'scripts' => ['@crud', 'crud-academic', 'ui'],
     'sidebar' => 'admin',
+    'navbar' => 'none',
+    'head_extra' => '<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@700;800&display=swap" rel="stylesheet">',
 ];
 layout('app', $page);
 ?>
-        <main class="dashboard-main">
-            <div class="dashboard-header">
+        <main class="dashboard-main us-main wk-main">
+            <div class="dashboard-header us-header">
                 <div>
                     <h1 class="dashboard-title">Kalender &amp; Jadwal</h1>
-                    <p class="dashboard-subtitle">Pantau jadwal kelas dan sesi pertemuan berdasarkan cabang.</p>
+                    <p class="dashboard-subtitle">Sesi pertemuan per kelas: Terjadwal, Terkonfirmasi, lalu Selesai. Klik sesi di grid untuk melihat jalur pertemuan seluruh kelasnya.</p>
                 </div>
-                <div style="display: flex; gap: 0.75rem; flex-wrap: wrap;">
-                    <button class="btn btn-primary" onclick="openSessionForm()">
-                        <i class="bi bi-plus-lg"></i>
-                        Tambah Sesi
-                    </button>
-                    <a href="<?= url('admin/academic.php') ?>" class="btn btn-ghost">
-                        <i class="bi bi-diagram-3"></i>
-                        Kurikulum &amp; Kelas
-                    </a>
-                    <a href="<?= url('admin/settings.php') ?>" class="btn btn-ghost">
-                        <i class="bi bi-gear"></i>
-                        Kelola Cabang
-                    </a>
+                <div class="ac-head-actions">
+                    <a href="<?= url('admin/academic.php') ?>" class="btn btn-outline"><i class="bi bi-diagram-3"></i> Kurikulum &amp; Kelas</a>
+                    <button class="btn btn-primary" type="button" onclick="openSessionForm()"><i class="bi bi-plus-lg"></i> Tambah Sesi</button>
                 </div>
             </div>
 
-            <div class="dashboard-section">
-                <div class="dashboard-section-header" style="flex-wrap: wrap; gap: 1rem;">
-                    <h2 class="dashboard-section-title">Konteks Cabang</h2>
-                </div>
-                <div class="dashboard-section-body schedule-context">
-                    <div class="form-group" style="min-width: 200px;">
-                        <label class="form-label">Cabang</label>
-                        <select id="branchFilter" class="form-input" onchange="changeBranch()"></select>
-                    </div>
-                    <div class="form-group" style="min-width: 220px;">
-                        <label class="form-label">Kelas</label>
-                        <select id="classFilter" class="form-input" onchange="changeClass()"></select>
-                    </div>
-                    <div class="form-group" style="min-width: 200px;">
-                        <label class="form-label">Tentor</label>
-                        <select id="instructorFilter" class="form-input" onchange="renderAllViews()"></select>
-                    </div>
-                    <div class="form-group" style="min-width: 180px;">
-                        <label class="form-label">Lokasi</label>
-                        <select id="locationFilter" class="form-input" onchange="renderAllViews()"></select>
-                    </div>
-                    <button type="button" class="btn btn-ghost" onclick="resetScheduleFilters()" title="Reset semua filter">
-                        <i class="bi bi-arrow-counterclockwise"></i>
-                        Reset
-                    </button>
-                    <div class="schedule-context-info" id="branchInfo"></div>
-                </div>
+            <div class="us-stats" aria-label="Ringkasan pekan ini">
+                <div class="us-stat"><span class="us-stat-icon" data-tone="tentor"><i class="bi bi-calendar-week"></i></span><span class="us-stat-body"><span class="us-stat-label">Sesi Pekan Ini</span><span class="us-stat-value" id="statWeekSessions">0</span></span></div>
+                <div class="us-stat"><span class="us-stat-icon" data-tone="peserta"><i class="bi bi-check2-circle"></i></span><span class="us-stat-body"><span class="us-stat-label">Selesai</span><span class="us-stat-value" id="statCompleted">0</span></span></div>
+                <div class="us-stat"><span class="us-stat-icon" data-tone="admin"><i class="bi bi-clock"></i></span><span class="us-stat-body"><span class="us-stat-label">Terjadwal / Terkonfirmasi</span><span class="us-stat-value" id="statUpcoming">0</span></span></div>
+                <div class="us-stat"><span class="us-stat-icon" data-tone="karyawan"><i class="bi bi-people"></i></span><span class="us-stat-body"><span class="us-stat-label">Kelas Aktif</span><span class="us-stat-value" id="statClasses">0</span></span></div>
             </div>
 
-            <div class="dashboard-stats">
-                <div class="stat-card">
-                    <div class="stat-card-icon blue"><i class="bi bi-calendar3"></i></div>
-                    <div class="stat-card-info">
-                        <div class="stat-card-value" id="statMonthSessions">0</div>
-                        <div class="stat-card-label">Sesi Bulan Ini</div>
+            <section class="dashboard-section us-card wk-card" aria-labelledby="wkTitle">
+                <div class="us-toolbar">
+                    <div class="us-toolbar-top">
+                        <div>
+                            <h2 class="dashboard-section-title" id="wkTitle">Grid Pekan</h2>
+                            <p class="us-count" id="branchInfo"></p>
+                        </div>
+                        <div class="us-filters">
+                            <label class="us-field"><span class="us-sr">Cabang</span><select id="branchFilter" class="form-input" onchange="changeBranch()"></select></label>
+                            <label class="us-field"><span class="us-sr">Kelas</span><select id="classFilter" class="form-input" onchange="changeClass()"></select></label>
+                            <label class="us-field"><span class="us-sr">Tentor</span><select id="instructorFilter" class="form-input" onchange="renderAllViews()"></select></label>
+                            <label class="us-field"><span class="us-sr">Lokasi</span><select id="locationFilter" class="form-input" onchange="renderAllViews()"></select></label>
+                            <button type="button" class="btn btn-ghost" onclick="resetScheduleFilters()" title="Reset semua filter"><i class="bi bi-arrow-counterclockwise"></i> Reset</button>
+                        </div>
+                    </div>
+                    <div class="wk-bar">
+                        <div class="wk-range">
+                            <button type="button" class="btn btn-ghost ac-nav" onclick="shiftWeek(-1)" aria-label="Pekan sebelumnya"><i class="bi bi-chevron-left"></i></button>
+                            <b id="wkRange" aria-live="polite">-</b>
+                            <button type="button" class="btn btn-ghost ac-nav" onclick="shiftWeek(1)" aria-label="Pekan berikutnya"><i class="bi bi-chevron-right"></i></button>
+                            <button type="button" class="btn btn-ghost" onclick="goToday()">Pekan ini</button>
+                        </div>
+                        <label class="us-field wk-jump"><span class="us-sr">Lompat ke tanggal</span><input type="date" id="wkJump" class="form-input" onchange="jumpToDate(this.value)"></label>
                     </div>
                 </div>
-                <div class="stat-card">
-                    <div class="stat-card-icon green"><i class="bi bi-check2-circle"></i></div>
-                    <div class="stat-card-info">
-                        <div class="stat-card-value" id="statCompleted">0</div>
-                        <div class="stat-card-label">Sesi Selesai</div>
-                    </div>
+                <div class="wk-chips-row">
+                    <span class="wk-label">Status</span>
+                    <div class="wk-statuses" id="statusFilterChips"></div>
+                    <select class="form-input" id="statusFilter" multiple style="display: none;" aria-hidden="true">
+                        <option value="all">Semua Status</option>
+                        <option value="scheduled">Terjadwal</option>
+                        <option value="confirmed">Terkonfirmasi</option>
+                        <option value="completed">Selesai</option>
+                        <option value="rescheduled">Dijadwalkan Ulang</option>
+                        <option value="cancelled">Dibatalkan</option>
+                        <option value="no_show">Tidak Hadir</option>
+                    </select>
                 </div>
-                <div class="stat-card">
-                    <div class="stat-card-icon orange"><i class="bi bi-clock"></i></div>
-                    <div class="stat-card-info">
-                        <div class="stat-card-value" id="statUpcoming">0</div>
-                        <div class="stat-card-label">Sesi Terjadwal</div>
-                    </div>
+                <div class="wk-chips-row" id="wkQueueRow">
+                    <span class="wk-label">Perlu dicek</span>
+                    <div class="wk-queue" id="wkQueue"></div>
                 </div>
-                <div class="stat-card">
-                    <div class="stat-card-icon purple"><i class="bi bi-people"></i></div>
-                    <div class="stat-card-info">
-                        <div class="stat-card-value" id="statClasses">0</div>
-                        <div class="stat-card-label">Kelas Aktif</div>
+                <div class="wk-gridwrap">
+                    <div class="wk-scroll">
+                        <div class="wk-inner" id="wkGrid"></div>
                     </div>
+                    <p class="wk-hint">Klik blok sesi untuk membuka jalur pertemuannya di bawah. Klik area kosong untuk menambah sesi pada hari dan jam itu.</p>
                 </div>
-            </div>
+            </section>
 
-            <div class="dashboard-section">
-                <div class="dashboard-section-header" style="flex-wrap: wrap; gap: 1rem;">
-                    <h2 class="dashboard-section-title">Kalender Bulanan</h2>
-                    <div class="calendar-toolbar">
-                        <button class="btn btn-ghost" title="Bulan sebelumnya" onclick="shiftMonth(-1)"><i class="bi bi-chevron-left"></i></button>
-                        <span class="calendar-month-label" id="monthLabel">-</span>
-                        <button class="btn btn-ghost" title="Bulan berikutnya" onclick="shiftMonth(1)"><i class="bi bi-chevron-right"></i></button>
-                        <button class="btn btn-outline" onclick="goToday()">Hari Ini</button>
+            <section class="dashboard-section us-card wk-card" id="wkJalurCard" aria-labelledby="wkJalurTitle">
+                <div class="us-toolbar">
+                    <div class="us-toolbar-top">
+                        <div>
+                            <h2 class="dashboard-section-title" id="wkJalurTitle">Jalur Pertemuan Kelas</h2>
+                            <p class="us-count">Seluruh pertemuan kelas dari sesi yang dipilih, berurutan.</p>
+                        </div>
+                        <a href="<?= url('admin/academic.php') ?>" class="btn btn-ghost"><i class="bi bi-diagram-3"></i> Kelola di Kurikulum &amp; Kelas</a>
                     </div>
                 </div>
-                <div class="dashboard-section-body">
-                    <div class="calendar-weekdays">
-                        <div>Sen</div><div>Sel</div><div>Rab</div><div>Kam</div><div>Jum</div><div>Sab</div><div>Min</div>
-                    </div>
-                    <div class="calendar-grid" id="calendarGrid"></div>
-                    <div class="calendar-legend">
-                        <span><span class="calendar-dot dot-scheduled"></span> Terjadwal</span>
-                        <span><span class="calendar-dot dot-confirmed"></span> Terkonfirmasi</span>
-                        <span><span class="calendar-dot dot-completed"></span> Selesai</span>
-                        <span><span class="calendar-dot dot-cancelled"></span> Batal / Tidak Hadir</span>
-                    </div>
-                </div>
-            </div>
-
-            <div class="schedule-detail-grid">
-                <div class="dashboard-section">
-                    <div class="dashboard-section-header">
-                        <h2 class="dashboard-section-title">Agenda <span id="selectedDateLabel" class="schedule-muted"></span></h2>
-                    </div>
-                    <div class="dashboard-section-body" id="dayPanel"></div>
-                </div>
-                <div class="dashboard-section">
-                    <div class="dashboard-section-header">
-                        <h2 class="dashboard-section-title">Ringkasan <span id="monthSummaryLabel" class="schedule-muted"></span></h2>
-                    </div>
-                    <div class="dashboard-section-body" id="monthSummary"></div>
-                </div>
-            </div>
-
-            <div class="dashboard-section">
-                <div class="dashboard-section-header" style="flex-wrap: wrap; gap: 1rem;">
-                    <h2 class="dashboard-section-title">Daftar Sesi</h2>
-                    <div class="schedule-status-filter-wrap">
-                        <span class="schedule-filter-label"><i class="bi bi-funnel"></i> Status</span>
-                        <select class="form-input" id="statusFilter" multiple style="display: none;" aria-hidden="true">
-                            <option value="all">Semua Status</option>
-                            <option value="scheduled">Terjadwal</option>
-                            <option value="confirmed">Terkonfirmasi</option>
-                            <option value="completed">Selesai</option>
-                            <option value="rescheduled">Dijadwalkan Ulang</option>
-                            <option value="cancelled">Dibatalkan</option>
-                            <option value="no_show">Tidak Hadir</option>
-                        </select>
-                        <div class="schedule-status-filter" id="statusFilterChips"></div>
-                    </div>
-                </div>
-                <div class="dashboard-section-body" style="padding: 0; overflow-x: auto;">
-                    <table class="dashboard-table">
-                        <thead>
-                            <tr>
-                                <th>Tanggal</th>
-                                <th>Waktu</th>
-                                <th>Kelas</th>
-                                <th>Cabang</th>
-                                <th>Modul</th>
-                                <th>Tentor</th>
-                                <th>JP</th>
-                                <th>Presensi</th>
-                                <th>Status</th>
-                                <th>Aksi</th>
-                            </tr>
-                        </thead>
-                        <tbody id="scheduleTable"></tbody>
-                    </table>
-                </div>
-            </div>
+                <div class="wk-jalur" id="wkJalur"></div>
+                <div class="wk-detail" id="wkDetail"></div>
+            </section>
         </main>
     </div>
 
     <!-- Modal Detail Sesi -->
-    <div id="sessionModal" style="display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 1000; align-items: center; justify-content: center; padding: 1rem;">
+    <div id="sessionModal" class="ac-modal" style="display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 1000; align-items: center; justify-content: center; padding: 1rem;">
         <div style="background: white; border-radius: var(--radius-lg); max-width: 620px; width: 100%; max-height: 90vh; overflow-y: auto;">
             <div style="padding: 1.5rem; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between;">
                 <h3 style="font-size: 1.25rem; font-weight: 600;" id="sessionModalTitle">Detail Sesi</h3>
@@ -193,7 +121,7 @@ layout('app', $page);
     </div>
 
     <!-- Modal Form Sesi -->
-    <div id="sessionFormModal" style="display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 1001; align-items: center; justify-content: center; padding: 1rem;">
+    <div id="sessionFormModal" class="ac-modal" style="display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 1001; align-items: center; justify-content: center; padding: 1rem;">
         <div style="background: white; border-radius: var(--radius-lg); max-width: 760px; width: 100%; max-height: 90vh; overflow-y: auto;">
             <div style="padding: 1.5rem; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between;">
                 <h3 style="font-size: 1.25rem; font-weight: 600;" id="sessionFormTitle">Buat Sesi Pertemuan</h3>

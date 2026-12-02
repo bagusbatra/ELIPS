@@ -828,6 +828,42 @@ $dup = $adm->api('payment.markPaid', ['invoiceId' => $invA]);
 t('Lunas Pembayaran dua kali ditolak (tidak membuat nomor baru)', empty($dup['ok']));
 $res = $stu->api('payment.mine', []);
 t('siswa melihat nomor siswa & status lunas', in_array($numA, array_column($res['data']['invoices'] ?? [], 'studentNumber'), true));
+
+// Ringkasan per cabang & target bulanan
+$res = $adm->api('payment.summary', []);
+$sum = $res['data'] ?? [];
+t('ringkasan pembayaran per cabang tersedia untuk admin', !empty($res['ok']) && isset($sum['branches'], $sum['totals']) && !isset($res['snapshot']), json_encode($res));
+$dueDb = (float) $pdo->query('SELECT COALESCE(SUM(amount_due), 0) FROM invoices')->fetchColumn();
+$paidDb = (float) $pdo->query("SELECT COALESCE(SUM(amount), 0) FROM payments WHERE status = 'verified'")->fetchColumn();
+t('total tagihan dan terbayar di ringkasan sama dengan database', abs(($sum['totals']['due'] ?? -1) - $dueDb) < 0.01 && abs(($sum['totals']['paid'] ?? -1) - $paidDb) < 0.01, json_encode($sum['totals'] ?? []));
+t('sisa tidak negatif dan tidak melebihi total tagihan', ($sum['totals']['remaining'] ?? -1) >= 0 && ($sum['totals']['remaining'] ?? 0) <= ($sum['totals']['due'] ?? 0));
+t('target default Rp 20.000.000 per cabang per bulan', (float) ($sum['target'] ?? 0) === 20000000.0);
+$m1 = date('Y-m-01');
+$monDb = (float) $pdo->query("SELECT COALESCE(SUM(amount), 0) FROM payments WHERE status = 'verified' AND paid_date >= '$m1' AND paid_date < '" . date('Y-m-d', strtotime($m1 . ' +1 month')) . "'")->fetchColumn();
+t('uang masuk bulan ini = pembayaran terverifikasi bulan berjalan', abs(($sum['totals']['monthPaid'] ?? -1) - $monDb) < 0.01, json_encode($sum['totals'] ?? []) . " vs $monDb");
+$res = $adm->api('payment.summary', ['month' => '2000-01']);
+t('ringkasan bulan lain tanpa pembayaran = 0', !empty($res['ok']) && (float) ($res['data']['totals']['monthPaid'] ?? -1) === 0.0 && ($res['data']['month'] ?? '') === '2000-01');
+$sumT = $adm->api('payment.summary', [])['data'] ?? [];
+t('ringkasan memuat tren 6 bulan per cabang dan jumlah siswa', count($sumT['months'] ?? []) === 6 && count($sumT['totals']['trend'] ?? []) === 6 && isset($sumT['totals']['students']) && (empty($sumT['branches']) || (count($sumT['branches'][0]['trend'] ?? []) === 6 && isset($sumT['branches'][0]['students']))), json_encode(array_keys($sumT)));
+t('tren bulan terakhir sama dengan uang masuk bulan ini', abs(($sumT['totals']['trend'][5] ?? -1) - ($sumT['totals']['monthPaid'] ?? -2)) < 0.01);
+t('keuangan boleh melihat ringkasan', !empty($keuC->api('payment.summary', [])['ok']));
+t('ringkasan ditolak peserta', empty($stu->api('payment.summary', [])['ok']));
+t('target bulanan hanya bisa diubah admin', empty($keuC->api('payment.target.save', ['monthly' => 1000000])['ok']));
+t('target bulanan 0 ditolak', empty($adm->api('payment.target.save', ['monthly' => 0])['ok']));
+$res = $adm->api('payment.target.save', ['monthly' => '25.000.000']);
+t('admin mengubah target bulanan', !empty($res['ok']) && (float) ($res['data']['monthly'] ?? 0) === 25000000.0, $res['message'] ?? '');
+t('ringkasan memakai target baru', (float) ($adm->api('payment.summary', [])['data']['target'] ?? 0) === 25000000.0);
+$adm->api('payment.target.save', ['monthly' => 20000000]);
+$withInv = null;
+foreach ($sum['branches'] ?? [] as $b) { if (($b['invoices'] ?? 0) > 0 && (int) $b['id'] > 0) { $withInv = $b; break; } }
+if ($withInv) {
+    $res = $adm->api('payment.invoices', ['status' => 'all', 'branchId' => (string) $withInv['id']]);
+    t('daftar tagihan bisa difilter per cabang', !empty($res['ok']) && count($res['data']) === (int) $withInv['invoices'] && (int) ($res['data'][0]['branchId'] ?? 0) === (int) $withInv['id'], json_encode(array_slice($res['data'] ?? [], 0, 1)));
+}
+$res = $adm->api('payment.invoices', ['status' => 'all', 'branchId' => '999999']);
+t('filter cabang yang tidak ada mengembalikan daftar kosong', !empty($res['ok']) && count($res['data']) === 0);
+$res = $adm->api('payment.invoices', ['status' => 'pending']);
+t('antrean verifikasi memuat waktu mulai menunggu dan nominal', !empty($res['ok']) && (count($res['data']) === 0 || (($res['data'][0]['pendingSince'] ?? null) !== null && $res['data'][0]['pendingAmount'] > 0)));
 t('program lunas tidak lagi mengunci sertifikat', !in_array(1, $res['data']['certificateLockedCourseIds'] ?? [], true));
 $res = $adm->api('certificate.approve', ['id' => $certId]);
 t('sertifikat dapat diterbitkan setelah lunas', !empty($res['ok']), $res['message'] ?? '');
@@ -1088,6 +1124,17 @@ t('Kelola Kursus admin memakai tampilan kaca dengan antrean dan filter', strpos(
 $rk = $ops->get('/employee/operasional/kursus.php');
 t('Kelola Kursus Operasional tetap memakai tampilan lama', $rk['code'] === 200 && strpos($rk['body'], 'id="crsQueue"') === false && strpos($rk['body'], 'id="coursesTableBody"') !== false);
 
+$ac = $adm->get('/admin/academic.php');
+t('Kurikulum & Kelas admin memakai linimasa angkatan', $ac['code'] === 200 && strpos($ac['body'], 'dash-glass') !== false && strpos($ac['body'], 'id="acTimeline"') !== false && strpos($ac['body'], 'id="acQueue"') !== false && strpos($ac['body'], 'id="acSelected"') !== false && strpos($ac['body'], 'academic-timeline.js') !== false);
+$ak = $ops->get('/employee/operasional/akademik.php');
+t('Kurikulum & Kelas Operasional tetap memakai tabel lama', $ak['code'] === 200 && strpos($ak['body'], 'id="acTimeline"') === false && strpos($ak['body'], 'id="classTable"') !== false);
+$sc = $adm->get('/admin/schedule.php');
+t('Kalender & Jadwal admin memakai grid pekan dan jalur pertemuan', $sc['code'] === 200 && strpos($sc['body'], 'dash-glass') !== false && strpos($sc['body'], 'id="wkGrid"') !== false && strpos($sc['body'], 'id="wkJalur"') !== false && strpos($sc['body'], 'id="wkDetail"') !== false && strpos($sc['body'], 'id="sessionFormModal"') !== false);
+t('Kalender & Jadwal tertutup untuk Operasional', $ops->get('/admin/schedule.php')['code'] !== 200);
+$pg = $adm->get('/admin/payments.php');
+t('Pembayaran admin memakai tampilan baru dengan pie, cabang, target dan antrean', $pg['code'] === 200 && strpos($pg['body'], 'dash-glass') !== false && strpos($pg['body'], 'id="payPie"') !== false && strpos($pg['body'], 'id="payBranches"') !== false && strpos($pg['body'], 'id="payTarget"') !== false && strpos($pg['body'], 'id="payList"') !== false && strpos($pg['body'], 'id="payCompare"') !== false && strpos($pg['body'], 'id="payTrend"') !== false && strpos($pg['body'], 'id="finTargetModal"') !== false);
+$pk = $keuC->get('/employee/keuangan/payments.php');
+t('Pembayaran Keuangan tetap memakai tabel lama', $pk['code'] === 200 && strpos($pk['body'], 'id="finTable"') !== false && strpos($pk['body'], 'id="payPie"') === false && strpos($pk['body'], 'dash-glass') === false);
 // Bersihkan
 $pdo->exec("DELETE FROM course_registrations WHERE course_id = $histId");
 $pdo->exec("DELETE FROM classes WHERE course_id = $cid");

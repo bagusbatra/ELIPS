@@ -161,10 +161,15 @@ function elips_invoice_recalc(int $invoiceId): array
 function elips_invoice_select_sql(): string
 {
     return "SELECT i.*, u.name AS student_name, u.email AS student_email, u.phone AS student_phone, u.phone_norm AS student_phone_norm,
+                   c.branch_id AS branch_id, b.name AS branch_name,
                    COALESCE((SELECT SUM(p.amount) FROM payments p WHERE p.invoice_id = i.id AND p.status = 'verified'), 0) AS paid_total,
-                   (SELECT COUNT(*) FROM payments p WHERE p.invoice_id = i.id AND p.status = 'pending') AS pending_count
+                   (SELECT COUNT(*) FROM payments p WHERE p.invoice_id = i.id AND p.status = 'pending') AS pending_count,
+                   (SELECT MIN(p.created_at) FROM payments p WHERE p.invoice_id = i.id AND p.status = 'pending') AS pending_since,
+                   COALESCE((SELECT SUM(p.amount) FROM payments p WHERE p.invoice_id = i.id AND p.status = 'pending'), 0) AS pending_amount
             FROM invoices i
-            JOIN users u ON u.id = i.student_id";
+            JOIN users u ON u.id = i.student_id
+            LEFT JOIN classes c ON c.id = i.class_id
+            LEFT JOIN branches b ON b.id = c.branch_id";
 }
 
 function elips_invoice_public(array $r): array
@@ -185,6 +190,10 @@ function elips_invoice_public(array $r): array
         'remaining' => max(0.0, round($due - $paid, 2)),
         'status' => (string) $r['status'],
         'pendingCount' => (int) $r['pending_count'],
+        'pendingSince' => elips_iso($r['pending_since'] ?? null),
+        'pendingAmount' => (float) ($r['pending_amount'] ?? 0),
+        'branchId' => isset($r['branch_id']) && $r['branch_id'] !== null ? (int) $r['branch_id'] : null,
+        'branchName' => (string) ($r['branch_name'] ?? ''),
         'studentNumber' => (string) ($r['student_number'] ?? ''),
         'paidAt' => elips_iso($r['paid_at'] ?? null),
         'createdAt' => elips_iso($r['created_at']),
@@ -457,17 +466,183 @@ function elips_action_payment_invoices(array $p): array
     } elseif ($status === 'pending') {
         $where[] = "EXISTS (SELECT 1 FROM payments p WHERE p.invoice_id = i.id AND p.status = 'pending')";
     }
+    $branch = (string) ($p['branchId'] ?? '');
+    if ($branch === 'none') {
+        $where[] = 'c.branch_id IS NULL';
+    } elseif ($branch !== '' && ctype_digit($branch)) {
+        $where[] = 'c.branch_id = ?';
+        $params[] = (int) $branch;
+    }
     $q = trim((string) ($p['q'] ?? ''));
     if ($q !== '') {
         $like = '%' . str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $q) . '%';
         $where[] = '(u.name LIKE ? OR u.email LIKE ? OR u.phone LIKE ? OR i.student_number LIKE ? OR i.course_title LIKE ?)';
         array_push($params, $like, $like, $like, $like, $like);
     }
+    // Antrean verifikasi: yang paling lama menunggu dikerjakan lebih dulu.
+    $order = $status === 'pending'
+        ? 'pending_since ASC, i.id ASC'
+        : '(pending_count > 0) DESC, i.created_at DESC, i.id DESC';
     $sql = elips_invoice_select_sql() . ($where ? ' WHERE ' . implode(' AND ', $where) : '')
-        . ' ORDER BY (pending_count > 0) DESC, i.created_at DESC, i.id DESC LIMIT 500';
+        . ' ORDER BY ' . $order . ' LIMIT 500';
     $stmt = elips_db()->prepare($sql);
     $stmt->execute($params);
     return elips_ok('', array_map('elips_invoice_public', $stmt->fetchAll()));
+}
+
+// ---------- Target & ringkasan per cabang ----------
+
+const ELIPS_DEFAULT_MONTHLY_TARGET = 20000000;
+
+/** Target uang masuk per cabang per bulan (Rp). */
+function elips_payment_target(): float
+{
+    $stmt = elips_db()->prepare("SELECT value FROM app_settings WHERE name = 'payment_target' LIMIT 1");
+    $stmt->execute();
+    $raw = $stmt->fetchColumn();
+    $decoded = is_string($raw) ? json_decode($raw, true) : null;
+    $monthly = is_array($decoded) ? (float) ($decoded['monthly'] ?? 0) : 0.0;
+    return $monthly > 0 ? $monthly : (float) ELIPS_DEFAULT_MONTHLY_TARGET;
+}
+
+function elips_action_payment_target_save(array $p): array
+{
+    $actor = elips_require_admin();
+    elips_migrate_activation_schema();
+    $monthly = elips_payment_parse_amount($p['monthly'] ?? 0);
+    if ($monthly <= 0) {
+        return elips_fail('Target bulanan harus lebih dari 0.');
+    }
+    if ($monthly > 10000000000) {
+        return elips_fail('Target bulanan terlalu besar.');
+    }
+    elips_db()->prepare(
+        "INSERT INTO app_settings (name, value, updated_at) VALUES ('payment_target', ?, UTC_TIMESTAMP())
+         ON DUPLICATE KEY UPDATE value = VALUES(value), updated_at = UTC_TIMESTAMP()"
+    )->execute([json_encode(['monthly' => $monthly])]);
+    elips_audit('update', 'payment_settings', null, 'Target pembayaran', 'Mengubah target uang masuk per cabang menjadi Rp ' . number_format($monthly, 0, ',', '.') . ' per bulan.', $actor);
+    return elips_ok('Target bulanan disimpan.', ['monthly' => $monthly]);
+}
+
+/**
+ * Ringkasan per cabang: total tagihan, terbayar, sisa (semua tagihan) dan uang masuk
+ * pada bulan yang dipilih (pembayaran terverifikasi menurut tanggal bayar) terhadap target.
+ * Tagihan tanpa kelas/cabang dikelompokkan sebagai "Tanpa cabang" (id 0).
+ */
+function elips_action_payment_summary(array $p): array
+{
+    elips_require_finance_access();
+    elips_migrate_activation_schema();
+    $month = (string) ($p['month'] ?? '');
+    if (!preg_match('/^\d{4}-(0[1-9]|1[0-2])$/', $month)) {
+        $month = date('Y-m');
+    }
+    $first = $month . '-01';
+    $next = date('Y-m-d', strtotime($first . ' +1 month'));
+    $db = elips_db();
+
+    $rows = $db->query(
+        "SELECT COALESCE(c.branch_id, 0) AS bid, COUNT(*) AS invoices,
+                COUNT(DISTINCT i.student_id) AS students,
+                SUM(i.status = 'paid') AS paid_invoices,
+                SUM(i.status <> 'paid') AS open_invoices,
+                SUM(i.amount_due) AS due,
+                SUM(COALESCE(pt.paid, 0)) AS paid,
+                SUM(GREATEST(i.amount_due - COALESCE(pt.paid, 0), 0)) AS remaining,
+                SUM(COALESCE(pd.cnt, 0)) AS pending_proofs
+         FROM invoices i
+         LEFT JOIN classes c ON c.id = i.class_id
+         LEFT JOIN (SELECT invoice_id, SUM(amount) AS paid FROM payments WHERE status = 'verified' GROUP BY invoice_id) pt ON pt.invoice_id = i.id
+         LEFT JOIN (SELECT invoice_id, COUNT(*) AS cnt FROM payments WHERE status = 'pending' GROUP BY invoice_id) pd ON pd.invoice_id = i.id
+         GROUP BY COALESCE(c.branch_id, 0)"
+    )->fetchAll();
+    $byBranch = [];
+    foreach ($rows as $r) {
+        $byBranch[(int) $r['bid']] = $r;
+    }
+
+    $stmt = $db->prepare(
+        "SELECT COALESCE(c.branch_id, 0) AS bid, SUM(p.amount) AS total
+         FROM payments p
+         JOIN invoices i ON i.id = p.invoice_id
+         LEFT JOIN classes c ON c.id = i.class_id
+         WHERE p.status = 'verified' AND p.paid_date >= ? AND p.paid_date < ?
+         GROUP BY COALESCE(c.branch_id, 0)"
+    );
+    $stmt->execute([$first, $next]);
+    $monthPaid = [];
+    // Tren uang masuk 6 bulan terakhir (berakhir di bulan terpilih), per cabang.
+    $months = [];
+    for ($k = 5; $k >= 0; $k--) {
+        $months[] = date('Y-m', strtotime($first . " -$k month"));
+    }
+    $trendRows = $db->prepare(
+        "SELECT COALESCE(c.branch_id, 0) AS bid, DATE_FORMAT(p.paid_date, '%Y-%m') AS ym, SUM(p.amount) AS total
+         FROM payments p
+         JOIN invoices i ON i.id = p.invoice_id
+         LEFT JOIN classes c ON c.id = i.class_id
+         WHERE p.status = 'verified' AND p.paid_date >= ? AND p.paid_date < ?
+         GROUP BY COALESCE(c.branch_id, 0), ym"
+    );
+    $trendRows->execute([$months[0] . '-01', $next]);
+    $trendMap = [];
+    foreach ($trendRows->fetchAll() as $r) {
+        $trendMap[(int) $r['bid']][(string) $r['ym']] = (float) $r['total'];
+    }
+    foreach ($stmt->fetchAll() as $r) {
+        $monthPaid[(int) $r['bid']] = (float) $r['total'];
+    }
+
+    $target = elips_payment_target();
+    $branches = [];
+    $seen = [];
+    $make = static function (int $id, string $name, string $city) use ($byBranch, $monthPaid, $target, $months, $trendMap): array {
+        $r = $byBranch[$id] ?? null;
+        return [
+            'students' => $r ? (int) $r['students'] : 0,
+            'paidInvoices' => $r ? (int) $r['paid_invoices'] : 0,
+            'trend' => array_map(static fn ($m) => round($trendMap[$id][$m] ?? 0.0, 2), $months),
+            'id' => $id,
+            'name' => $name,
+            'city' => $city,
+            'invoices' => $r ? (int) $r['invoices'] : 0,
+            'openInvoices' => $r ? (int) $r['open_invoices'] : 0,
+            'pendingProofs' => $r ? (int) $r['pending_proofs'] : 0,
+            'due' => $r ? round((float) $r['due'], 2) : 0.0,
+            'paid' => $r ? round((float) $r['paid'], 2) : 0.0,
+            'remaining' => $r ? round((float) $r['remaining'], 2) : 0.0,
+            'monthPaid' => round($monthPaid[$id] ?? 0.0, 2),
+            'target' => $id === 0 ? 0.0 : $target,
+        ];
+    };
+    foreach ($db->query("SELECT id, name, city, status FROM branches ORDER BY name")->fetchAll() as $b) {
+        $id = (int) $b['id'];
+        if ($b['status'] !== 'active' && !isset($byBranch[$id]) && !isset($monthPaid[$id])) {
+            continue;
+        }
+        $branches[] = $make($id, (string) $b['name'], (string) $b['city']);
+        $seen[$id] = true;
+    }
+    if (isset($byBranch[0]) || isset($monthPaid[0])) {
+        $branches[] = $make(0, 'Tanpa cabang', '');
+    }
+
+    $totals = ['invoices' => 0, 'students' => 0, 'paidInvoices' => 0, 'openInvoices' => 0, 'pendingProofs' => 0, 'due' => 0.0, 'paid' => 0.0, 'remaining' => 0.0, 'monthPaid' => 0.0, 'target' => 0.0];
+    $totals['trend'] = array_fill(0, count($months), 0.0);
+    foreach ($branches as $b) {
+        foreach ($totals as $k => $_) {
+            if ($k === 'trend') {
+                foreach ($b['trend'] as $idx => $v) {
+                    $totals['trend'][$idx] = round($totals['trend'][$idx] + $v, 2);
+                }
+                continue;
+            }
+            $totals[$k] += $b[$k];
+        }
+    }
+    // Siswa unik lintas cabang (satu siswa bisa punya tagihan di beberapa cabang).
+    $totals['students'] = (int) $db->query('SELECT COUNT(DISTINCT student_id) FROM invoices')->fetchColumn();
+    return elips_ok('', ['month' => $month, 'months' => $months, 'target' => $target, 'branches' => $branches, 'totals' => $totals]);
 }
 
 function elips_action_payment_invoice(array $p): array

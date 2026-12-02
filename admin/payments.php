@@ -6,9 +6,12 @@ $page = [
     'roles' => ['admin'],
     'title' => 'Pembayaran Siswa - ELIPS LMS',
     'area' => 'admin',
-    'css' => ['admin-registrations', 'finance'],
+    'css' => ['admin-registrations', 'finance', 'dashboard-glass'],
     'scripts' => ['@crud', 'ui'],
     'sidebar' => 'admin',
+    'navbar' => 'none',
+    'body_class' => 'dash-glass',
+    'head_extra' => '<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@700;800&display=swap" rel="stylesheet">',
 ];
 layout('app', $page);
 include __DIR__ . '/../partials/finance/payments.php';
