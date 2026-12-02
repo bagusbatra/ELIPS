@@ -1907,6 +1907,196 @@ $errSec = array_values(array_filter($res['data']['sections'] ?? [], fn($s) => $s
 t('satu domain gagal tidak menjatuhkan seluruh laporan', !empty($res['ok']) && count($res['data']['sections']) === 6 && count($errSec) === 1 && $errSec[0]['key'] === 'marketing' && $errSec[0]['error'] !== '');
 $pdo->exec('RENAME TABLE mf_tmp_uji TO marketing_followups');
 
+// ---- Jadwal Shift per cabang (shift.board, shift.copy, staffShift dengan cabang) ----
+$shD = '2031-03-03'; // Senin; rentang uji jauh di masa depan agar tidak bentrok dengan data lain
+$shD2 = '2031-03-04';
+$pdo->exec("DELETE FROM staff_shifts WHERE shift_date BETWEEN '2031-02-01' AND '2031-04-30'");
+$res = $cpAdmin->api('shift.board', ['from' => '2031-03-03', 'to' => '2031-03-09']);
+$bd = $res['data'] ?? [];
+t('papan shift tersedia untuk admin tanpa snapshot', !empty($res['ok']) && !isset($res['snapshot']) && count($bd['dates'] ?? []) === 7, $res['message'] ?? '');
+t('papan memuat aturan minimal Pagi dan Sore', ($bd['rule']['pagi'] ?? 0) === 1 && ($bd['rule']['sore'] ?? 0) === 1);
+$shActive = (int) $pdo->query("SELECT COUNT(*) FROM branches WHERE status = 'active'")->fetchColumn();
+t('papan hanya memuat cabang aktif', count($bd['branches'] ?? []) === $shActive && $shActive >= 2, count($bd['branches'] ?? []) . " vs $shActive");
+$shStaffN = (int) $pdo->query("SELECT COUNT(*) FROM users WHERE role IN ('admin','karyawan') AND status = 'aktif'")->fetchColumn();
+t('daftar staf papan = admin dan karyawan aktif', count($bd['staff'] ?? []) === $shStaffN && $shStaffN >= 6, count($bd['staff'] ?? []) . " vs $shStaffN");
+t('rentang kosong: semua sel berstatus kosong', ($bd['totals']['empty'] ?? -1) === $shActive * 7 && ($bd['totals']['complete'] ?? -1) === 0);
+t('papan ditolak untuk peserta dan keuangan', empty($rpStu->api('shift.board', [])['ok']) && empty($rpKeu->api('shift.board', [])['ok']));
+t('papan ditolak tanpa login', empty((new Client($base))->api('shift.board', [])['ok']));
+t('papan menolak rentang terbalik', empty($cpAdmin->api('shift.board', ['from' => '2031-03-09', 'to' => '2031-03-03'])['ok']));
+t('papan menolak rentang lebih dari 62 hari', empty($cpAdmin->api('shift.board', ['from' => '2031-01-01', 'to' => '2031-03-31'])['ok']));
+$shDef = $cpAdmin->api('shift.board', []);
+t('papan tanpa rentang memakai pekan berjalan (Senin-Minggu)', !empty($shDef['ok']) && count($shDef['data']['dates'] ?? []) === 7 && (new DateTimeImmutable($shDef['data']['from']))->format('N') === '1');
+
+$shB = array_column($bd['branches'], 'id');
+$shS = array_column($bd['staff'], 'id');
+[$b1, $b2] = [$shB[0], $shB[1]];
+[$s1, $s2, $s3, $s4] = [$shS[0], $shS[1], $shS[2], $shS[3]];
+$r1 = $cpAdmin->api('staffShift.save', ['userId' => $s1, 'shiftDate' => $shD, 'shiftType' => 'pagi', 'branchId' => $b1]);
+t('shift disimpan dengan cabang', !empty($r1['ok']) && ($r1['data']['branchId'] ?? 0) === $b1 && $r1['data']['branchName'] !== '', json_encode($r1['data'] ?? null));
+$sum = $cpAdmin->api('shift.board', ['from' => $shD, 'to' => '2031-03-09'])['data']['summary'][(string) $b1] ?? [];
+t('hanya Pagi: sel berstatus kurang satu', ($sum['partial'] ?? 0) === 1 && ($sum['empty'] ?? 0) === 6 && ($sum['complete'] ?? 0) === 0, json_encode($sum));
+$cpAdmin->api('staffShift.save', ['userId' => $s3, 'shiftDate' => $shD, 'shiftType' => 'custom', 'startTime' => '10:00', 'endTime' => '18:00', 'branchId' => $b1]);
+$sum = $cpAdmin->api('shift.board', ['from' => $shD, 'to' => '2031-03-09'])['data']['summary'][(string) $b1] ?? [];
+t('shift Custom tidak memenuhi syarat Pagi atau Sore', ($sum['partial'] ?? 0) === 1 && ($sum['complete'] ?? 0) === 0, json_encode($sum));
+$r2 = $cpAdmin->api('staffShift.save', ['userId' => $s2, 'shiftDate' => $shD, 'shiftType' => 'sore', 'branchId' => $b1]);
+$sum = $cpAdmin->api('shift.board', ['from' => $shD, 'to' => '2031-03-09'])['data']['summary'][(string) $b1] ?? [];
+t('Pagi dan Sore ada: sel lengkap', !empty($r2['ok']) && ($sum['complete'] ?? 0) === 1 && ($sum['partial'] ?? 0) === 0, json_encode($sum));
+$sumOther = $cpAdmin->api('shift.board', ['from' => $shD, 'to' => '2031-03-09'])['data']['summary'][(string) $b2] ?? [];
+t('cabang lain tidak terpengaruh', ($sumOther['empty'] ?? 0) === 7);
+
+// staf bebas ditempatkan di cabang mana pun, tetapi satu shift per tanggal
+$rc = $cpAdmin->api('staffShift.save', ['userId' => $s1, 'shiftDate' => $shD, 'shiftType' => 'sore', 'branchId' => $b2]);
+t('staf yang sudah punya shift tanggal itu tidak bisa dobel di cabang lain', empty($rc['ok']) && strpos($rc['message'] ?? '', 'Sudah ada shift') !== false, $rc['message'] ?? '');
+$rm = $cpAdmin->api('staffShift.save', ['id' => $r1['data']['id'], 'userId' => $s1, 'shiftDate' => $shD, 'shiftType' => 'pagi', 'branchId' => $b2]);
+t('staf dapat dipindahkan ke cabang lain (ubah baris yang sama)', !empty($rm['ok']) && ($rm['data']['branchId'] ?? 0) === $b2 && $rm['data']['id'] === $r1['data']['id']);
+$rk = $cpAdmin->api('staffShift.save', ['id' => $r1['data']['id'], 'userId' => $s1, 'shiftDate' => $shD, 'shiftType' => 'sore']);
+t('ubah tanpa branchId mempertahankan cabang lama', !empty($rk['ok']) && ($rk['data']['branchId'] ?? 0) === $b2 && $rk['data']['shiftType'] === 'sore');
+$cpAdmin->api('staffShift.save', ['id' => $r1['data']['id'], 'userId' => $s1, 'shiftDate' => $shD, 'shiftType' => 'pagi', 'branchId' => $b1]);
+
+t('cabang tidak dikenal ditolak', empty($cpAdmin->api('staffShift.save', ['userId' => $s4, 'shiftDate' => $shD, 'shiftType' => 'pagi', 'branchId' => 99999999])['ok']));
+$pdo->exec("UPDATE branches SET status = 'inactive' WHERE id = $b2");
+$ri = $cpAdmin->api('staffShift.save', ['userId' => $s4, 'shiftDate' => $shD, 'shiftType' => 'pagi', 'branchId' => $b2]);
+t('cabang nonaktif ditolak', empty($ri['ok']) && strpos($ri['message'] ?? '', 'nonaktif') !== false, $ri['message'] ?? '');
+$inact = array_column($cpAdmin->api('shift.board', ['from' => $shD, 'to' => $shD])['data']['branches'] ?? [], 'id');
+t('cabang nonaktif tidak muncul di papan', !in_array($b2, $inact, true));
+$pdo->exec("UPDATE branches SET status = 'active' WHERE id = $b2");
+
+// shift lama tanpa cabang tetap terbaca dan bisa ditempatkan
+$rl = $cpAdmin->api('staffShift.save', ['userId' => $s4, 'shiftDate' => $shD, 'shiftType' => 'pagi']);
+t('shift tanpa branchId tersimpan tanpa cabang (kompatibel dengan klien lama)', !empty($rl['ok']) && array_key_exists('branchId', $rl['data']) && $rl['data']['branchId'] === null);
+$bl = $cpAdmin->api('shift.board', ['from' => $shD, 'to' => $shD])['data'] ?? [];
+$legacy = array_values(array_filter($bl['shifts'] ?? [], fn($x) => $x['userId'] === $s4));
+t('shift tanpa cabang muncul pada baris "Tanpa cabang"', ($legacy[0]['branchId'] ?? -1) === 0 && isset($bl['summary']['0']));
+$rp2 = $cpAdmin->api('staffShift.save', ['id' => $rl['data']['id'], 'userId' => $s4, 'shiftDate' => $shD, 'shiftType' => 'pagi', 'branchId' => $b1]);
+t('shift lama dapat ditempatkan ke cabang', !empty($rp2['ok']) && ($rp2['data']['branchId'] ?? 0) === $b1);
+$rz = $cpAdmin->api('staffShift.save', ['id' => $rl['data']['id'], 'userId' => $s4, 'shiftDate' => $shD, 'shiftType' => 'pagi', 'branchId' => 0]);
+t('branchId 0 melepas cabang', !empty($rz['ok']) && array_key_exists('branchId', $rz['data']) && $rz['data']['branchId'] === null);
+$cpAdmin->api('staffShift.delete', ['id' => $rl['data']['id']]);
+
+// daftar shift memuat cabang dan bisa difilter
+$ls = $cpAdmin->api('staffShift.list', ['from' => $shD, 'to' => '2031-03-09', 'branchId' => $b1]);
+t('staffShift.list memuat nama cabang dan filter cabang', !empty($ls['ok']) && count($ls['data']['rows']) === 3 && $ls['data']['rows'][0]['branchName'] !== '' && count(array_filter($ls['data']['rows'], fn($x) => $x['branchId'] !== $b1)) === 0, count($ls['data']['rows'] ?? []) . ' baris');
+
+// salin shift
+$rcp = $cpAdmin->api('shift.copy', ['from' => $shD, 'to' => $shD2, 'days' => 1, 'branchId' => $b1]);
+t('salin satu hari: 3 shift disalin, tanpa snapshot', !empty($rcp['ok']) && ($rcp['data']['copied'] ?? 0) === 3 && ($rcp['data']['skipped'] ?? -1) === 0 && !isset($rcp['snapshot']), json_encode($rcp['data'] ?? $rcp));
+$cnt = (int) $pdo->query("SELECT COUNT(*) FROM staff_shifts WHERE shift_date = '$shD2' AND branch_id = $b1")->fetchColumn();
+$cust = $pdo->query("SELECT start_time, end_time FROM staff_shifts WHERE shift_date = '$shD2' AND shift_type = 'custom'")->fetch();
+t('salinan di database: cabang dan jam custom ikut', $cnt === 3 && substr((string) ($cust['start_time'] ?? ''), 0, 5) === '10:00' && substr((string) ($cust['end_time'] ?? ''), 0, 5) === '18:00');
+$rcp2 = $cpAdmin->api('shift.copy', ['from' => $shD, 'to' => $shD2, 'days' => 1, 'branchId' => $b1]);
+t('salin ulang: semuanya dilewati karena sudah terisi', !empty($rcp2['ok']) && ($rcp2['data']['copied'] ?? -1) === 0 && ($rcp2['data']['skipped'] ?? 0) === 3);
+$rcp3 = $cpAdmin->api('shift.copy', ['from' => $shD, 'to' => '2031-03-10', 'days' => 7]);
+t('salin pekan (semua cabang): hari 1 dan 2 tersalin', !empty($rcp3['ok']) && ($rcp3['data']['copied'] ?? 0) === 6, json_encode($rcp3['data'] ?? $rcp));
+$dayOk = (int) $pdo->query("SELECT COUNT(*) FROM staff_shifts WHERE shift_date = '2031-03-11'")->fetchColumn();
+t('salin pekan menjaga selisih hari (Selasa ke Selasa)', $dayOk === 3, "$dayOk");
+t('salin menolak tanggal sama', empty($cpAdmin->api('shift.copy', ['from' => $shD, 'to' => $shD, 'days' => 1])['ok']));
+t('salin menolak jumlah hari tidak valid', empty($cpAdmin->api('shift.copy', ['from' => $shD, 'to' => $shD2, 'days' => 40])['ok']) && empty($cpAdmin->api('shift.copy', ['from' => $shD, 'to' => $shD2, 'days' => 0])['ok']));
+t('salin menolak tanggal tidak valid dan cabang tidak dikenal', empty($cpAdmin->api('shift.copy', ['from' => 'x', 'to' => $shD2, 'days' => 1])['ok']) && empty($cpAdmin->api('shift.copy', ['from' => $shD, 'to' => '2031-03-20', 'days' => 1, 'branchId' => 99999999])['ok']));
+t('salin ditolak untuk peserta', empty($rpStu->api('shift.copy', ['from' => $shD, 'to' => '2031-03-30', 'days' => 1])['ok']));
+$aud = (int) $pdo->query("SELECT COUNT(*) FROM audit_logs WHERE entity = 'staff_shift' AND entity_label LIKE 'Salin shift%'")->fetchColumn();
+t('salin shift tercatat di log aktivitas', $aud >= 2, "$aud");
+$audB = (int) $pdo->query("SELECT COUNT(*) FROM audit_logs WHERE entity = 'staff_shift' AND detail LIKE '% di %' AND action = 'create'")->fetchColumn();
+t('log menyebut cabang saat shift ditambahkan', $audB >= 1);
+
+// migrasi malas: kolom branch_id dibuat ulang bila belum ada
+foreach (["ALTER TABLE staff_shifts DROP FOREIGN KEY fk_staff_shifts_branch", "ALTER TABLE staff_shifts DROP KEY idx_staff_shifts_branch", "ALTER TABLE staff_shifts DROP COLUMN branch_id"] as $q) {
+    try { $pdo->exec($q); } catch (Throwable $e) { /* sudah tidak ada */ }
+}
+$res = $cpAdmin->api('shift.board', ['from' => $shD, 'to' => $shD]);
+$hasCol = (int) $pdo->query("SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'staff_shifts' AND COLUMN_NAME = 'branch_id'")->fetchColumn();
+t('kolom branch_id dibuat otomatis bila belum ada', !empty($res['ok']) && $hasCol === 1);
+$res = $cpAdmin->api('staffShift.list', ['from' => $shD, 'to' => $shD]);
+t('staffShift.list tetap jalan setelah migrasi', !empty($res['ok']));
+
+// cabang dari Pengaturan (CRUD branch.*) dipakai langsung oleh papan
+$rb = $cpAdmin->api('branch.create', ['name' => 'Cabang Uji Shift', 'city' => 'Malang', 'manager' => 'Uji', 'status' => 'active']);
+$nbId = (int) ($rb['data']['id'] ?? 0);
+$bn = $cpAdmin->api('shift.board', ['from' => $shD, 'to' => '2031-03-09'])['data'] ?? [];
+$nbRow = array_values(array_filter($bn['branches'] ?? [], fn($x) => $x['id'] === $nbId));
+t('cabang baru dari Pengaturan langsung muncul di papan', $nbId > 0 && count($nbRow) === 1 && $nbRow[0]['city'] === 'Malang' && $nbRow[0]['status'] === 'active', json_encode($rb));
+$cpAdmin->api('branch.update', ['id' => $nbId, 'data' => ['name' => 'Cabang Uji Diganti']]);
+$bn = $cpAdmin->api('shift.board', ['from' => $shD, 'to' => '2031-03-09'])['data'] ?? [];
+t('ubah nama cabang di Pengaturan tercermin di papan', in_array('Cabang Uji Diganti', array_column($bn['branches'] ?? [], 'name'), true));
+$rs = $cpAdmin->api('staffShift.save', ['userId' => $s1, 'shiftDate' => '2031-03-20', 'shiftType' => 'pagi', 'branchId' => $nbId]);
+$rd = $cpAdmin->api('branch.delete', ['id' => $nbId]);
+t('cabang yang masih punya shift tidak dapat dihapus', !empty($rs['ok']) && empty($rd['ok']) && strpos($rd['message'] ?? '', 'jadwal shift') !== false, $rd['message'] ?? '');
+$cpAdmin->api('branch.status', ['id' => $nbId, 'status' => 'inactive']);
+$bn = $cpAdmin->api('shift.board', ['from' => '2031-03-17', 'to' => '2031-03-23'])['data'] ?? [];
+$offRow = array_values(array_filter($bn['branches'] ?? [], fn($x) => $x['id'] === $nbId));
+t('cabang nonaktif yang masih punya shift tetap tampil (ditandai nonaktif)', count($offRow) === 1 && $offRow[0]['status'] === 'inactive');
+t('cabang nonaktif tidak dihitung pada total kelengkapan', ($bn['totals']['cells'] ?? -1) === ($shActive * 7) && isset($bn['summary'][(string) $nbId]));
+$bn2 = $cpAdmin->api('shift.board', ['from' => '2031-03-24', 'to' => '2031-03-30'])['data'] ?? [];
+t('cabang nonaktif tanpa shift pada rentang itu disembunyikan', !in_array($nbId, array_column($bn2['branches'] ?? [], 'id'), true));
+$cpAdmin->api('staffShift.delete', ['id' => $rs['data']['id']]);
+$rd = $cpAdmin->api('branch.delete', ['id' => $nbId]);
+t('cabang dapat dihapus setelah shift dihapus', !empty($rd['ok']), $rd['message'] ?? '');
+
+// halaman dan skrip
+$shPage = $cpAdmin->get('/admin/shifts.php');
+t('halaman jadwal shift memuat papan dan modal', ($shPage['code'] ?? 0) === 200 && strpos($shPage['body'], 'id="shBoard"') !== false && strpos($shPage['body'], 'id="shModal"') !== false && strpos($shPage['body'], 'dash-glass') !== false);
+t('halaman jadwal shift ditolak untuk peserta', ($rpStu->get('/admin/shifts.php')['code'] ?? 0) !== 200);
+$shJs = $cpAdmin->get('/assets/js/pages/admin/shifts.js')['body'];
+t('shifts.js memakai shift.board, shift.copy, dan staffShift', strpos($shJs, 'shift.board') !== false && strpos($shJs, 'shift.copy') !== false && strpos($shJs, 'staffShift.save') !== false);
+$pdo->exec("DELETE FROM staff_shifts WHERE shift_date BETWEEN '2031-02-01' AND '2031-04-30'");
+
+// ---- Rekap Absensi admin (attendance.board) ----
+$rkFrom = '2020-03-01';
+$rkTo = '2020-03-31';
+$cpAdmin->api('attendance.board', ['from' => $rkFrom, 'to' => $rkTo]); // memastikan tabel cuti ada
+$pdo->exec("DELETE FROM staff_shifts WHERE shift_date BETWEEN '$rkFrom' AND '$rkTo'");
+$pdo->exec("DELETE FROM staff_attendances WHERE attendance_date BETWEEN '$rkFrom' AND '$rkTo'");
+$pdo->exec("DELETE FROM staff_leave_requests WHERE start_date BETWEEN '$rkFrom' AND '$rkTo'");
+$rkB = array_column($cpAdmin->api('shift.board', ['from' => '2031-03-03', 'to' => '2031-03-09'])['data']['branches'] ?? [], 'id');
+$rkS = array_column($cpAdmin->api('shift.board', ['from' => '2031-03-03', 'to' => '2031-03-09'])['data']['staff'] ?? [], 'id');
+[$rb1, $rb2] = [(int) $rkB[0], (int) $rkB[1]];
+[$ra, $rb, $rc, $rd] = [(int) $rkS[0], (int) $rkS[1], (int) $rkS[2], (int) $rkS[3]];
+$ins = $pdo->prepare("INSERT INTO staff_shifts (user_id, shift_date, shift_type, start_time, end_time, branch_id) VALUES (?, ?, 'pagi', '08:00:00', '16:00:00', ?)");
+foreach ([[$ra, '2020-03-02', $rb1], [$rb, '2020-03-02', $rb1], [$rc, '2020-03-02', $rb2], [$rd, '2020-03-02', $rb1], [$rd, '2020-03-03', $rb1]] as $sh) {
+    $ins->execute($sh);
+}
+$att = $pdo->prepare("INSERT INTO staff_attendances (user_id, kind, attendance_date, taken_at, notes, status, late_minutes) VALUES (?, ?, ?, ?, '', ?, ?)");
+// waktu disimpan UTC; Asia/Jakarta = UTC+7
+$att->execute([$ra, 'in', '2020-03-02', '2020-03-02 01:05:00', 'on_time', 0]);   // 08:05
+$att->execute([$ra, 'out', '2020-03-02', '2020-03-02 09:00:00', 'on_time', 0]);  // 16:00
+$att->execute([$rb, 'in', '2020-03-02', '2020-03-02 01:40:00', 'late', 30]);     // 08:40, tanpa absen pulang
+$att->execute([$rd, 'in', '2020-03-03', '2020-03-03 01:00:00', 'on_time', 0]);   // 08:00
+$att->execute([$rd, 'out', '2020-03-03', '2020-03-03 08:00:00', 'early_leave', 60]); // 15:00
+$pdo->prepare("INSERT INTO staff_leave_requests (user_id, leave_type, start_date, end_date, days, reason, status) VALUES (?, 'sakit', '2020-03-02', '2020-03-02', 1, 'uji', 'approved')")->execute([$rc]);
+$pdo->prepare("INSERT INTO staff_leave_requests (user_id, leave_type, start_date, end_date, days, reason, status) VALUES (?, 'sakit', '2020-03-03', '2020-03-03', 1, 'uji', 'pending')")->execute([$rd]);
+
+$rk = $cpAdmin->api('attendance.board', ['from' => $rkFrom, 'to' => $rkTo]);
+$rkd = $rk['data'] ?? [];
+$rkRow = [];
+foreach ($rkd['staff'] ?? [] as $r) { $rkRow[(int) $r['id']] = $r; }
+t('rekap absensi tersedia untuk admin tanpa snapshot', !empty($rk['ok']) && !isset($rk['snapshot']) && count($rkd['dates'] ?? []) === 31, $rk['message'] ?? '');
+t('rekap menyertakan toleransi dan jam default', ($rkd['rule']['lateGrace'] ?? 0) === 10 && ($rkd['rule']['defaultStart'] ?? '') === '08:00');
+t('hadir tepat waktu dihitung hadir dan jam kerja 8 jam', ($rkRow[$ra]['present'] ?? 0) === 1 && ($rkRow[$ra]['late'] ?? 1) === 0 && ($rkRow[$ra]['workMinutes'] ?? 0) === 475 && ($rkRow[$ra]['pct'] ?? 0) === 100, json_encode($rkRow[$ra] ?? null));
+t('jam masuk dikonversi ke waktu lokal (08:05)', ($rkRow[$ra]['days']['2020-03-02']['in'] ?? '') === '08:05' && ($rkRow[$ra]['days']['2020-03-02']['inMin'] ?? 0) === 485);
+t('terlambat dan lupa absen pulang dihitung', ($rkRow[$rb]['late'] ?? 0) === 1 && ($rkRow[$rb]['lateMinutes'] ?? 0) === 30 && ($rkRow[$rb]['missingOut'] ?? 0) === 1 && ($rkRow[$rb]['days']['2020-03-02']['s'] ?? '') === 'late', json_encode($rkRow[$rb] ?? null));
+t('cuti disetujui menjadi Izin, bukan alpa', ($rkRow[$rc]['leave'] ?? 0) === 1 && ($rkRow[$rc]['absent'] ?? 1) === 0 && ($rkRow[$rc]['days']['2020-03-02']['s'] ?? '') === 'leave' && array_key_exists('pct', $rkRow[$rc] ?? []) && $rkRow[$rc]['pct'] === null, json_encode($rkRow[$rc] ?? null));
+t('hari bershift tanpa absen = alpa; pulang cepat tercatat', ($rkRow[$rd]['absent'] ?? 0) === 1 && ($rkRow[$rd]['early'] ?? 0) === 1 && ($rkRow[$rd]['present'] ?? 0) === 1 && ($rkRow[$rd]['pct'] ?? 0) === 50, json_encode($rkRow[$rd] ?? null));
+t('cuti yang belum disetujui tidak menghapus alpa', ($rkRow[$rd]['days']['2020-03-02']['s'] ?? '') === 'absent' && ($rkRow[$rd]['leave'] ?? 1) === 0);
+t('total rekap = jumlah per karyawan', ($rkd['totals']['present'] ?? -1) === 3 && ($rkd['totals']['late'] ?? -1) === 1 && ($rkd['totals']['absent'] ?? -1) === 1 && ($rkd['totals']['leave'] ?? -1) === 1 && ($rkd['totals']['missingOut'] ?? -1) === 1, json_encode($rkd['totals'] ?? null));
+t('hari tercatat membawa cabang dari shift', ($rkRow[$ra]['days']['2020-03-02']['b'] ?? 0) === $rb1 && ($rkRow[$rc]['days']['2020-03-02']['b'] ?? 0) === $rb2 && ($rkRow[$ra]['mainBranchId'] ?? 0) === $rb1);
+
+$rkF = $cpAdmin->api('attendance.board', ['from' => $rkFrom, 'to' => $rkTo, 'branchId' => $rb2])['data'] ?? [];
+t('filter cabang hanya memuat staf yang bertugas di cabang itu', count($rkF['staff'] ?? []) === 1 && (int) ($rkF['staff'][0]['id'] ?? 0) === $rc && ($rkF['totals']['leave'] ?? 0) === 1);
+$rkF1 = $cpAdmin->api('attendance.board', ['from' => $rkFrom, 'to' => $rkTo, 'branchId' => $rb1])['data'] ?? [];
+t('filter cabang lain tidak menghitung hari cabang berbeda', ($rkF1['totals']['leave'] ?? -1) === 0 && ($rkF1['totals']['present'] ?? 0) === 3 && ($rkF1['totals']['absent'] ?? 0) === 1);
+$rkU = $cpAdmin->api('attendance.board', ['from' => $rkFrom, 'to' => $rkTo, 'userId' => $ra])['data'] ?? [];
+t('filter karyawan menampilkan satu orang', count($rkU['staff'] ?? []) === 1);
+t('rekap menolak role tidak valid', empty($cpAdmin->api('attendance.board', ['role' => 'peserta'])['ok']));
+t('rekap menolak rentang terbalik dan lebih dari 62 hari', empty($cpAdmin->api('attendance.board', ['from' => '2020-03-09', 'to' => '2020-03-01'])['ok']) && empty($cpAdmin->api('attendance.board', ['from' => '2020-01-01', 'to' => '2020-03-31'])['ok']));
+t('rekap ditolak untuk peserta dan tanpa login', empty($rpStu->api('attendance.board', [])['ok']) && empty((new Client($base))->api('attendance.board', [])['ok']));
+$rkPg = $cpAdmin->get('/admin/attendance-recap.php');
+$rkHtml = (string) ($rkPg['body'] ?? '');
+t('halaman rekap absensi memuat bagian utama', ($rkPg['code'] ?? 0) === 200 && strpos($rkHtml, 'id="arStats"') !== false && strpos($rkHtml, 'id="arTable"') !== false && strpos($rkHtml, 'id="arCal"') !== false && strpos($rkHtml, 'id="arDetail"') !== false && strpos($rkHtml, 'dash-glass') !== false);
+$rkJs = (string) file_get_contents(__DIR__ . '/../assets/js/pages/admin/attendance-recap.js');
+t('attendance-recap.js memakai attendance.board dan ekspor CSV', strpos($rkJs, 'attendance.board') !== false && strpos($rkJs, 'ElipsCsv.download') !== false);
+$pdo->exec("DELETE FROM staff_shifts WHERE shift_date BETWEEN '$rkFrom' AND '$rkTo'");
+$pdo->exec("DELETE FROM staff_attendances WHERE attendance_date BETWEEN '$rkFrom' AND '$rkTo'");
+$pdo->exec("DELETE FROM staff_leave_requests WHERE start_date BETWEEN '$rkFrom' AND '$rkTo'");
+
 proc_terminate($srv);
 if (!$hadLock) { @unlink($lock); }
 echo "\n----------------------------------------\n";

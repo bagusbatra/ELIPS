@@ -229,6 +229,12 @@ function elips_dispatch(string $action, array $payload): array
             return elips_action_staff_shift_save($payload);
         case 'staffShift.delete':
             return elips_action_staff_shift_delete($payload);
+        case 'attendance.board':
+            return elips_action_attendance_board($payload);
+        case 'shift.board':
+            return elips_action_shift_board($payload);
+        case 'shift.copy':
+            return elips_action_shift_copy($payload);
         case 'letter.list':
             return elips_action_letter_list($payload);
         case 'letter.save':
@@ -703,6 +709,14 @@ function elips_action_branch_delete(array $p): array
     $classCount = (int) $stmt->fetchColumn();
     if ($classCount > 0) {
         return elips_fail('Cabang tidak dapat dihapus karena masih dipakai oleh ' . $classCount . ' kelas.');
+    }
+
+    elips_ensure_shift_branch_schema();
+    $stmt = elips_db()->prepare('SELECT COUNT(*) FROM staff_shifts WHERE branch_id = ?');
+    $stmt->execute([$id]);
+    $shiftCount = (int) $stmt->fetchColumn();
+    if ($shiftCount > 0) {
+        return elips_fail('Cabang tidak dapat dihapus karena masih dipakai oleh ' . $shiftCount . ' jadwal shift. Nonaktifkan cabang bila tidak dipakai lagi.');
     }
 
     $stmt = elips_db()->prepare('DELETE FROM branches WHERE id = ?');
@@ -6792,10 +6806,12 @@ function elips_staff_shift_time($value): ?string
 
 function elips_staff_shift_row(int $id): ?array
 {
+    elips_ensure_shift_branch_schema();
     $stmt = elips_db()->prepare(
-        'SELECT ss.*, u.name AS user_name, u.email AS user_email, u.role AS user_role
+        'SELECT ss.*, u.name AS user_name, u.email AS user_email, u.role AS user_role, b.name AS branch_name
          FROM staff_shifts ss
          LEFT JOIN users u ON u.id = ss.user_id
+         LEFT JOIN branches b ON b.id = ss.branch_id
          WHERE ss.id = ? LIMIT 1'
     );
     $stmt->execute([$id]);
@@ -6806,6 +6822,7 @@ function elips_staff_shift_row(int $id): ?array
 function elips_action_staff_shift_list(array $p): array
 {
     elips_require_admin();
+    elips_ensure_shift_branch_schema();
 
     // Default menampilkan seluruh bulan berjalan agar shift yang sudah
     // direncanakan untuk tanggal mendatang tetap terlihat.
@@ -6840,11 +6857,17 @@ function elips_action_staff_shift_list(array $p): array
         $where[] = 'ss.shift_type = ?';
         $args[] = $type;
     }
+    $filterBranch = (int) ($p['branchId'] ?? 0);
+    if ($filterBranch > 0) {
+        $where[] = 'ss.branch_id = ?';
+        $args[] = $filterBranch;
+    }
 
     $stmt = elips_db()->prepare(
-        'SELECT ss.*, u.name AS user_name, u.email AS user_email, u.role AS user_role
+        'SELECT ss.*, u.name AS user_name, u.email AS user_email, u.role AS user_role, b.name AS branch_name
          FROM staff_shifts ss
          LEFT JOIN users u ON u.id = ss.user_id
+         LEFT JOIN branches b ON b.id = ss.branch_id
          WHERE ' . implode(' AND ', $where) . '
          ORDER BY ss.shift_date ASC, u.name ASC, ss.id ASC'
     );
@@ -6864,6 +6887,7 @@ function elips_action_staff_shift_list(array $p): array
 function elips_action_staff_shift_save(array $p): array
 {
     $actor = elips_require_admin();
+    elips_ensure_shift_branch_schema();
 
     $id = (int) ($p['id'] ?? 0);
     $userId = (int) ($p['userId'] ?? 0);
@@ -6892,6 +6916,11 @@ function elips_action_staff_shift_save(array $p): array
     }
     if (mb_strlen($note) > 255) {
         return elips_fail('Catatan shift maksimal 255 karakter.');
+    }
+    // Cabang: tidak dikirim = baris lama dipertahankan (baris baru tanpa cabang); 0 = tanpa cabang.
+    [$branchGiven, $branchId, $branchErr] = elips_shift_branch_input($p);
+    if ($branchErr !== null) {
+        return elips_fail($branchErr);
     }
 
     if ($shiftType === 'custom') {
@@ -6930,20 +6959,23 @@ function elips_action_staff_shift_save(array $p): array
     $db = elips_db();
     try {
         if ($id > 0) {
+            if (!$branchGiven) {
+                $branchId = $existing['branch_id'] === null ? null : (int) $existing['branch_id'];
+            }
             $stmt = $db->prepare(
                 'UPDATE staff_shifts
-                 SET user_id = ?, shift_date = ?, shift_type = ?, start_time = ?, end_time = ?,
+                 SET user_id = ?, branch_id = ?, shift_date = ?, shift_type = ?, start_time = ?, end_time = ?,
                      note = ?, updated_at = UTC_TIMESTAMP()
                  WHERE id = ?'
             );
-            $stmt->execute([$userId, $shiftDate, $shiftType, $startTime, $endTime, $note, $id]);
+            $stmt->execute([$userId, $branchId, $shiftDate, $shiftType, $startTime, $endTime, $note, $id]);
         } else {
             $stmt = $db->prepare(
                 'INSERT INTO staff_shifts
-                    (user_id, shift_date, shift_type, start_time, end_time, note, created_by, created_at)
-                 VALUES (?, ?, ?, ?, ?, ?, ?, UTC_TIMESTAMP())'
+                    (user_id, branch_id, shift_date, shift_type, start_time, end_time, note, created_by, created_at)
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, UTC_TIMESTAMP())'
             );
-            $stmt->execute([$userId, $shiftDate, $shiftType, $startTime, $endTime, $note, (int) $actor['id']]);
+            $stmt->execute([$userId, $branchId, $shiftDate, $shiftType, $startTime, $endTime, $note, (int) $actor['id']]);
             $id = (int) $db->lastInsertId();
         }
     } catch (PDOException $e) {
@@ -6960,6 +6992,7 @@ function elips_action_staff_shift_save(array $p): array
         . ' untuk ' . $ownerName
         . ' pada ' . $shiftDate
         . ' (' . $startTime . '–' . $endTime . ')'
+        . ($branchId !== null ? ' di ' . elips_shift_branch_name($branchId) : '')
         . ($note !== '' ? '. Catatan: ' . $note : '.');
     elips_audit($existing ? 'update' : 'create', 'staff_shift', $id, $label, $detail, $actor);
 
@@ -8305,4 +8338,6 @@ require_once __DIR__ . '/course_publish.php';
 require_once __DIR__ . '/class_lifecycle.php';
 require_once __DIR__ . '/certificate_issue.php';
 require_once __DIR__ . '/reports.php';
+require_once __DIR__ . '/shifts_board.php';
+require_once __DIR__ . '/attendance_board.php';
 require_once __DIR__ . '/attendance_rules.php';

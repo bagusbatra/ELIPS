@@ -1861,6 +1861,8 @@ function elips_staff_shift_public(array $row): array
         'userName' => $row['user_name'] ?? '',
         'userEmail' => $row['user_email'] ?? '',
         'userRole' => $row['user_role'] ?? '',
+        'branchId' => isset($row['branch_id']) && $row['branch_id'] !== null ? (int) $row['branch_id'] : null,
+        'branchName' => $row['branch_name'] ?? '',
         'shiftDate' => elips_date_only($row['shift_date']),
         'shiftType' => $row['shift_type'],
         'startTime' => substr((string) $row['start_time'], 0, 5),

@@ -87,7 +87,7 @@ try {
         'tutor.document.remove', 'tutor.activationComplete',
         'cert.queue', 'cert.registry', 'cert.issue', 'cert.mine', 'cert.verify',
         'payment.markPaid', 'payment.verify', 'payment.void', 'payment.settings.get', 'payment.settings.save',
-        'payment.summary', 'payment.target.save', 'report.daily', 'report.log',
+        'payment.summary', 'payment.target.save', 'report.daily', 'report.log', 'shift.board', 'shift.copy', 'attendance.board',
         'user.activity', 'account.password', 'request.leave.list', 'request.leave.create', 'request.leave.cancel',
         'request.overtime.list', 'request.overtime.create', 'request.overtime.cancel',
     ];

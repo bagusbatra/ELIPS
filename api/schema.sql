@@ -891,6 +891,7 @@ CREATE TABLE IF NOT EXISTS `staff_attendances` (
 CREATE TABLE IF NOT EXISTS `staff_shifts` (
     `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
     `user_id` INT UNSIGNED NOT NULL,
+    `branch_id` INT UNSIGNED NULL,
     `shift_date` DATE NOT NULL,
     `shift_type` ENUM('pagi', 'sore', 'custom') NOT NULL DEFAULT 'pagi',
     `start_time` TIME NOT NULL,
@@ -903,8 +904,10 @@ CREATE TABLE IF NOT EXISTS `staff_shifts` (
     UNIQUE KEY `uq_staff_shifts_user_date` (`user_id`, `shift_date`),
     KEY `idx_staff_shifts_date` (`shift_date`),
     KEY `idx_staff_shifts_type` (`shift_type`),
+    KEY `idx_staff_shifts_branch` (`branch_id`, `shift_date`),
     CONSTRAINT `fk_staff_shifts_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE,
-    CONSTRAINT `fk_staff_shifts_created_by` FOREIGN KEY (`created_by`) REFERENCES `users` (`id`) ON DELETE SET NULL
+    CONSTRAINT `fk_staff_shifts_created_by` FOREIGN KEY (`created_by`) REFERENCES `users` (`id`) ON DELETE SET NULL,
+    CONSTRAINT `fk_staff_shifts_branch` FOREIGN KEY (`branch_id`) REFERENCES `branches` (`id`) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS `letters` (
