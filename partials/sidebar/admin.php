@@ -22,8 +22,7 @@ $__menu = [
     ]],
     ['id' => 'keuangan', 'label' => 'Keuangan &amp; Sertifikat', 'icon' => 'wallet2', 'items' => [
         ['payments', 'cash-coin', 'Pembayaran', 'unpaidInvoices'],
-        ['certificate-issue', 'patch-check', 'Terbit Sertifikat', null],
-        ['certificates', 'award', 'Kelola Sertifikat', null],
+        ['certificates', 'award', 'Sertifikat', null],
     ]],
     ['id' => 'operasional', 'label' => 'Operasional', 'icon' => 'kanban', 'items' => [
         ['reports', 'file-earmark-bar-graph', 'Laporan', null],

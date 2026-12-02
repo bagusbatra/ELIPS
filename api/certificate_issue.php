@@ -194,6 +194,132 @@ function elips_action_cert_queue(array $p): array
     return elips_ok('', ['classes' => $out]);
 }
 
+/**
+ * Registri semua sertifikat untuk halaman Sertifikat (admin): peserta dari nilai akhir
+ * (siap / tertahan / terbit), draft lama yang menunggu persetujuan, dan sertifikat lama.
+ * `expiring` = sertifikat terbit lebih dari 2 tahun lalu (masa berlaku 3 tahun),
+ * diurutkan dari tanggal kedaluwarsa paling dekat (yang sudah lewat paling atas).
+ */
+function elips_action_cert_registry(array $p): array
+{
+    elips_require_academic_access();
+    elips_ensure_cert_schema();
+    $db = elips_db();
+    $today = new DateTimeImmutable('today', new DateTimeZone('Asia/Jakarta'));
+    $twoYearsAgo = $today->modify('-2 years');
+    $rows = [];
+    $seenEnrollments = [];
+
+    $finalRows = $db->query(
+        "SELECT g.enrollment_id, g.student_id, g.class_id, g.average, g.predicate, g.total_jp, g.status AS gstatus,
+                u.name, u.email, c.name AS class_name, c.code AS class_code, c.course_id, co.title AS course_title,
+                b.name AS branch_name, ce.id AS cert_id, ce.certificate_number, ce.status AS cstatus, ce.public_token,
+                ce.issued_at, ce.valid_until, ce.approved_at
+         FROM final_grades g
+         JOIN (SELECT class_id, MAX(sent_at) AS sent_at FROM final_dispatches GROUP BY class_id) d ON d.class_id = g.class_id
+         JOIN classes c ON c.id = g.class_id
+         JOIN courses co ON co.id = c.course_id
+         JOIN users u ON u.id = g.student_id
+         LEFT JOIN branches b ON b.id = c.branch_id
+         LEFT JOIN certificates ce ON ce.enrollment_id = g.enrollment_id
+         ORDER BY d.sent_at DESC, u.name
+         LIMIT 3000"
+    )->fetchAll();
+    foreach ($finalRows as $r) {
+        $seenEnrollments[(int) $r['enrollment_id']] = true;
+        $issued = $r['cstatus'] === 'publish' && (string) $r['certificate_number'] !== '';
+        $note = '';
+        if ($issued) {
+            $state = 'done';
+        } elseif ($r['gstatus'] !== 'complete' || $r['average'] === null) {
+            $state = 'nilai';
+            $note = 'Nilai peserta belum lengkap';
+        } else {
+            $block = elips_certificate_payment_block((int) $r['student_id'], (int) $r['course_id']);
+            if ($block !== '') {
+                $state = 'bayar';
+                $note = preg_match('/sisa Rp [\d.]+/', $block, $m) ? 'Belum lunas, ' . $m[0] : 'Pembayaran belum lunas';
+            } else {
+                $state = 'ready';
+            }
+        }
+        $rows[] = [
+            'key' => 'e' . (int) $r['enrollment_id'], 'kind' => 'final', 'state' => $state, 'note' => $note,
+            'enrollmentId' => (int) $r['enrollment_id'], 'classId' => (int) $r['class_id'],
+            'className' => (string) $r['class_name'], 'branchName' => (string) ($r['branch_name'] ?? ''),
+            'course' => (string) $r['course_title'], 'name' => (string) $r['name'], 'email' => (string) $r['email'],
+            'average' => $r['average'] === null ? null : (float) $r['average'],
+            'predicate' => (string) $r['predicate'],
+            'predicateLabel' => $r['predicate'] ? elips_cert_predicate_label((string) $r['predicate']) : '',
+            'totalJp' => (float) $r['total_jp'],
+            'certificateId' => $issued ? (int) $r['cert_id'] : null,
+            'number' => $issued ? (string) $r['certificate_number'] : '',
+            'hasFiles' => $issued && !empty($r['public_token']),
+            'token' => $issued ? (string) ($r['public_token'] ?? '') : '',
+            'issuedAt' => $issued ? elips_iso($r['issued_at'] ?: $r['approved_at']) : null,
+            'validUntil' => $issued ? $r['valid_until'] : null,
+        ];
+    }
+
+    $certRows = $db->query(
+        "SELECT ce.*, u.name, u.email, co.title AS course_title
+         FROM certificates ce
+         JOIN users u ON u.id = ce.student_id
+         JOIN courses co ON co.id = ce.course_id
+         ORDER BY ce.id DESC LIMIT 3000"
+    )->fetchAll();
+    foreach ($certRows as $r) {
+        if ($r['enrollment_id'] !== null && isset($seenEnrollments[(int) $r['enrollment_id']])) {
+            continue;
+        }
+        $issued = $r['status'] === 'publish';
+        $rows[] = [
+            'key' => 'c' . (int) $r['id'], 'kind' => 'cert', 'state' => $issued ? 'done' : 'draft', 'note' => '',
+            'enrollmentId' => $r['enrollment_id'] === null ? null : (int) $r['enrollment_id'], 'classId' => $r['class_id'] === null ? null : (int) $r['class_id'],
+            'className' => '', 'branchName' => '', 'course' => (string) $r['course_title'],
+            'name' => (string) $r['name'], 'email' => (string) $r['email'],
+            'average' => $r['score'] === null ? null : (float) $r['score'], 'predicate' => (string) ($r['grade'] ?? ''),
+            'predicateLabel' => '', 'totalJp' => 0.0,
+            'certificateId' => (int) $r['id'], 'number' => $issued ? (string) $r['certificate_number'] : '',
+            'hasFiles' => $issued && !empty($r['public_token']), 'token' => $issued ? (string) ($r['public_token'] ?? '') : '',
+            'issuedAt' => $issued ? elips_iso($r['issued_at'] ?: $r['approved_at']) : elips_iso($r['issued_by_instructor_at'] ?: $r['created_at']),
+            'validUntil' => $issued ? $r['valid_until'] : null,
+        ];
+    }
+
+    $counts = ['all' => count($rows), 'ready' => 0, 'hold' => 0, 'draft' => 0, 'done' => 0];
+    $expiring = [];
+    foreach ($rows as $i => $r) {
+        $rows[$i]['expired'] = false;
+        $rows[$i]['daysLeft'] = null;
+        if ($r['state'] === 'ready') {
+            $counts['ready']++;
+        } elseif ($r['state'] === 'bayar' || $r['state'] === 'nilai') {
+            $counts['hold']++;
+        } elseif ($r['state'] === 'draft') {
+            $counts['draft']++;
+        } else {
+            $counts['done']++;
+        }
+        if ($r['state'] === 'done' && $r['validUntil']) {
+            $until = new DateTimeImmutable($r['validUntil'], new DateTimeZone('Asia/Jakarta'));
+            $days = (int) $today->diff($until)->format('%r%a');
+            $rows[$i]['daysLeft'] = $days;
+            $rows[$i]['expired'] = $days < 0;
+            $issuedAt = $r['issuedAt'] ? new DateTimeImmutable($r['issuedAt']) : null;
+            if ($issuedAt && $issuedAt <= $twoYearsAgo) {
+                $expiring[] = ['key' => $r['key'], 'until' => $r['validUntil']];
+            }
+        }
+    }
+    usort($expiring, static fn ($a, $b) => strcmp($a['until'], $b['until']) ?: strcmp($a['key'], $b['key']));
+    return elips_ok('', [
+        'rows' => $rows, 'counts' => $counts,
+        'expiring' => array_map(static fn ($e) => $e['key'], $expiring),
+        'today' => $today->format('Y-m-d'),
+    ]);
+}
+
 /** Terbitkan sertifikat untuk satu peserta; mengembalikan id sertifikat. */
 function elips_cert_issue_one(int $classId, int $enrollmentId, array $actor): int
 {

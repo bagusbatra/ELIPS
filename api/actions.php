@@ -151,6 +151,10 @@ function elips_dispatch(string $action, array $payload): array
             return elips_action_payment_settings_save($payload);
         case 'payment.summary':
             return elips_action_payment_summary($payload);
+        case 'report.daily':
+            return elips_action_report_daily($payload);
+        case 'report.log':
+            return elips_action_report_log($payload);
         case 'payment.target.save':
             return elips_action_payment_target_save($payload);
         case 'curriculum.create':
@@ -349,6 +353,8 @@ function elips_dispatch(string $action, array $payload): array
             return elips_action_grade_scheme_delete($payload);
         case 'cert.queue':
             return elips_action_cert_queue($payload);
+        case 'cert.registry':
+            return elips_action_cert_registry($payload);
         case 'cert.issue':
             return elips_action_cert_issue($payload);
         case 'cert.mine':
@@ -8298,4 +8304,5 @@ require_once __DIR__ . '/tutor_portal.php';
 require_once __DIR__ . '/course_publish.php';
 require_once __DIR__ . '/class_lifecycle.php';
 require_once __DIR__ . '/certificate_issue.php';
+require_once __DIR__ . '/reports.php';
 require_once __DIR__ . '/attendance_rules.php';

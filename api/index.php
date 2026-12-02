@@ -85,9 +85,9 @@ try {
         'payment.mine', 'payment.submit', 'payment.invoices', 'payment.invoice', 'payment.record',
         'tutor.sendActivation', 'tutor.profile', 'tutor.activationInfo', 'tutor.document.upload',
         'tutor.document.remove', 'tutor.activationComplete',
-        'cert.queue', 'cert.issue', 'cert.mine', 'cert.verify',
+        'cert.queue', 'cert.registry', 'cert.issue', 'cert.mine', 'cert.verify',
         'payment.markPaid', 'payment.verify', 'payment.void', 'payment.settings.get', 'payment.settings.save',
-        'payment.summary', 'payment.target.save',
+        'payment.summary', 'payment.target.save', 'report.daily', 'report.log',
         'user.activity', 'account.password', 'request.leave.list', 'request.leave.create', 'request.leave.cancel',
         'request.overtime.list', 'request.overtime.create', 'request.overtime.cancel',
     ];

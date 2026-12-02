@@ -1502,11 +1502,31 @@ t('unduh ditolak tanpa login', (new Client($base))->get("/api/index.php?action=c
 $vp = (new Client($base))->get('/verify-certificate.php?c=' . $tok);
 t('halaman verifikasi publik terbuka tanpa login', $vp['code'] === 200 && strpos($vp['body'], 'verify-certificate') !== false, (string) $vp['code']);
 t('verifikasi.js memakai aksi cert.verify dan token QR', strpos(file_get_contents(__DIR__ . '/../assets/js/pages/verify-certificate.js'), "cert.verify") !== false);
-foreach (['admin/certificate-issue.php' => $certAdmin] as $pg => $cl) {
-    $r = $cl->get("/$pg");
-    t("halaman $pg memuat css & js penerbitan", $r['code'] === 200 && strpos($r['body'], 'certificate-issue.css') !== false && strpos($r['body'], 'certificate-issue.js') !== false && strpos($r['body'], 'cisList') !== false, (string) $r['code']);
-}
-t('sidebar admin memuat Terbit Sertifikat', strpos($certAdmin->get('/admin/dashboard.php')['body'], 'admin/certificate-issue.php') !== false);
+$sc = $certAdmin->get('/admin/certificates.php');
+t('halaman Sertifikat admin memakai tampilan baru: registri, pratinjau, kedaluwarsa', $sc['code'] === 200 && strpos($sc['body'], 'dash-glass') !== false && strpos($sc['body'], 'id="certTable"') !== false && strpos($sc['body'], 'id="certPreview"') !== false && strpos($sc['body'], 'id="certExpiring"') !== false && strpos($sc['body'], 'certificates.js') !== false, (string) $sc['code']);
+t('halaman lama Terbit Sertifikat admin tidak lagi memuat daftar lama', strpos($certAdmin->get('/admin/certificate-issue.php')['body'], 'cisList') === false);
+$sb = $certAdmin->get('/admin/dashboard.php')['body'];
+t('sidebar admin memuat satu menu Sertifikat', strpos($sb, 'admin/certificates.php') !== false && strpos($sb, 'admin/certificate-issue.php') === false);
+$reg = $certAdmin->api('cert.registry');
+$regRows = $reg['data']['rows'] ?? [];
+$byNum = [];
+foreach ($regRows as $rr) { if ($rr['number'] !== '') { $byNum[$rr['number']] = $rr; } }
+$n0 = $rows[0]['certificate_number']; $n1 = $rows[1]['certificate_number'];
+t('registri memuat sertifikat terbit lengkap dengan berkas unduh', !empty($reg['ok']) && isset($byNum[$n0]) && $byNum[$n0]['state'] === 'done' && $byNum[$n0]['hasFiles'] === true && $byNum[$n0]['certificateId'] === (int) $rows[0]['id'], json_encode($reg['message'] ?? ''));
+$c = $reg['data']['counts'] ?? [];
+t('registri: jumlah per status = jumlah baris', ($c['ready'] ?? -1) + ($c['hold'] ?? -1) + ($c['draft'] ?? -1) + ($c['done'] ?? -1) === count($regRows) && ($c['all'] ?? -1) === count($regRows));
+t('registri ditolak tanpa login', empty((new Client($base))->api('cert.registry')['ok']));
+t('registri ditolak untuk tentor', empty($tp->api('cert.registry')['ok']));
+t('sertifikat baru (kurang dari 2 tahun) tidak masuk daftar kedaluwarsa', !in_array($byNum[$n0]['key'], $reg['data']['expiring'] ?? [], true));
+$pdo->exec("UPDATE certificates SET issued_at = DATE_SUB(UTC_TIMESTAMP(), INTERVAL 30 MONTH), valid_until = DATE_ADD(CURDATE(), INTERVAL 6 MONTH) WHERE id = " . (int) $rows[0]['id']);
+$pdo->exec("UPDATE certificates SET issued_at = DATE_SUB(UTC_TIMESTAMP(), INTERVAL 38 MONTH), valid_until = DATE_SUB(CURDATE(), INTERVAL 2 MONTH) WHERE id = " . (int) $rows[1]['id']);
+$reg2 = $certAdmin->api('cert.registry');
+$exp = $reg2['data']['expiring'] ?? [];
+$byNum2 = [];
+foreach ($reg2['data']['rows'] ?? [] as $rr) { if ($rr['number'] !== '') { $byNum2[$rr['number']] = $rr; } }
+t('daftar kedaluwarsa memuat sertifikat lebih dari 2 tahun', in_array($byNum2[$n0]['key'], $exp, true) && in_array($byNum2[$n1]['key'], $exp, true), json_encode($exp));
+t('daftar kedaluwarsa urut dari tanggal paling dekat (yang sudah lewat dulu)', array_search($byNum2[$n1]['key'], $exp, true) < array_search($byNum2[$n0]['key'], $exp, true));
+t('sertifikat lewat masa berlaku ditandai kedaluwarsa, sisa hari terhitung', $byNum2[$n1]['expired'] === true && $byNum2[$n1]['daysLeft'] < 0 && $byNum2[$n0]['expired'] === false && $byNum2[$n0]['daysLeft'] > 150);
 $pdo->exec("DELETE FROM certificates WHERE class_id = $tpClass");
 
 foreach (['instructor/angkatan.php', 'instructor/kurikulum.php', 'instructor/penilaian.php'] as $pg) {
@@ -1759,6 +1779,133 @@ t('courses.js mengarah ke halaman publikasi', strpos($cpAdmin->get('/assets/js/p
 // Bersihkan
 $pdo->exec("DELETE FROM classes WHERE id IN ($cpClass, $cpClass2)");
 $pdo->exec("DELETE FROM courses WHERE id IN ($cpCourse, $cpCopy)");
+
+// ---- Laporan Operasional (report.daily, report.log) ----
+$rpStu = $cpLogin('peserta');
+$rpKeu = $cpLogin('karyawan-keuangan');
+$rpToday = (new DateTimeImmutable('now', new DateTimeZone('Asia/Jakarta')))->format('Y-m-d');
+$res = $cpAdmin->api('report.daily', []);
+$rp = $res['data'] ?? [];
+t('laporan harian tersedia untuk admin tanpa snapshot', !empty($res['ok']) && !isset($res['snapshot']) && count($rp['sections'] ?? []) === 6, $res['message'] ?? '');
+t('enam domain berurutan dan lengkap', array_column($rp['sections'] ?? [], 'key') === ['peserta', 'kursus', 'karyawan', 'keuangan', 'marketing', 'ops']);
+t('rentang default = hari ini (Asia/Jakarta)', ($rp['range']['mode'] ?? '') === 'day' && ($rp['range']['date'] ?? '') === $rpToday && !empty($rp['range']['includesToday']));
+t('status hari belum ditutup (penutupan di modul operasional)', ($rp['closed'] ?? null) === false);
+t('daftar cabang tersedia untuk filter', count($rp['branches'] ?? []) >= 1 && isset($rp['branches'][0]['id'], $rp['branches'][0]['name']));
+$secBy = [];
+foreach ($rp['sections'] ?? [] as $s) { $secBy[$s['key']] = $s; }
+t('tugas luar dan MOU berupa placeholder', ($secBy['karyawan']['soon'][0]['title'] ?? '') === 'Tugas luar' && ($secBy['marketing']['soon'][0]['title'] ?? '') === 'MOU / kerja sama');
+t('karyawan dan marketing ditandai tidak terikat cabang', ($secBy['karyawan']['branchBound'] ?? true) === false && ($secBy['marketing']['branchBound'] ?? true) === false && ($secBy['keuangan']['branchBound'] ?? false) === true);
+t('laporan ditolak untuk peserta, keuangan, dan tentor', empty($rpStu->api('report.daily', [])['ok']) && empty($rpKeu->api('report.daily', [])['ok']) && empty($cpTentorClient->api('report.daily', [])['ok']));
+t('laporan ditolak tanpa login', empty((new Client($base))->api('report.daily', [])['ok']));
+
+// uang masuk hari ini sama dengan database
+$rpMoney = (float) $pdo->query("SELECT COALESCE(SUM(amount), 0) FROM payments WHERE status = 'verified' AND paid_date = '$rpToday'")->fetchColumn();
+t('uang masuk laporan = pembayaran terverifikasi hari ini', abs(($secBy['keuangan']['num'] ?? -1) - $rpMoney) < 0.01, ($secBy['keuangan']['num'] ?? '?') . " vs $rpMoney");
+$rpPend = (int) $pdo->query("SELECT COUNT(*) FROM payments WHERE status = 'pending'")->fetchColumn();
+$pendLine = 0;
+foreach ($secBy['keuangan']['lines'] ?? [] as $l) { if ($l[0] === 'Menunggu verifikasi') { $pendLine = (int) $l[1]; } }
+t('menunggu verifikasi = pembayaran pending di database', $pendLine === $rpPend, "$pendLine vs $rpPend");
+t('butir perlu perhatian muncul bila ada pembayaran pending', $rpPend === 0 || in_array('keuangan', array_column($rp['attention'] ?? [], 'domain'), true));
+
+// pekan dan bulan
+$res = $cpAdmin->api('report.daily', ['range' => 'week', 'date' => '2026-12-02']);
+$wk = $res['data']['range'] ?? [];
+t('pekan: Senin sampai Minggu', ($wk['from'] ?? '') === '2026-11-30' && ($wk['to'] ?? '') === '2026-12-06' && ($wk['week'] ?? 0) === 49, json_encode($wk));
+$res = $cpAdmin->api('report.daily', ['range' => 'month', 'date' => '2026-02-10']);
+t('bulan: tanggal 1 sampai akhir bulan (Februari)', ($res['data']['range']['from'] ?? '') === '2026-02-01' && ($res['data']['range']['to'] ?? '') === '2026-02-28');
+$res = $cpAdmin->api('report.daily', ['range' => 'bukan', 'date' => 'salah']);
+t('masukan tidak valid kembali ke hari ini (harian)', ($res['data']['range']['mode'] ?? '') === 'day' && ($res['data']['range']['date'] ?? '') === $rpToday);
+$res = $cpAdmin->api('report.daily', ['range' => 'month', 'date' => $rpToday]);
+$mSec = [];
+foreach ($res['data']['sections'] ?? [] as $s) { $mSec[$s['key']] = $s; }
+t('bulan berjalan memuat uang masuk >= hari ini', ($mSec['keuangan']['num'] ?? -1) >= ($secBy['keuangan']['num'] ?? 0) - 0.01);
+$res = $cpAdmin->api('report.daily', ['date' => '2000-01-01']);
+$oldSec = [];
+foreach ($res['data']['sections'] ?? [] as $s) { $oldSec[$s['key']] = $s; }
+t('hari lampau tanpa data: angka nol dan tanpa butir state-based', ($oldSec['keuangan']['num'] ?? -1) == 0 && ($oldSec['peserta']['num'] ?? -1) == 0 && empty(array_filter($res['data']['attention'] ?? [], fn($a) => $a['domain'] === 'peserta')));
+
+// filter cabang
+$res = $cpAdmin->api('report.daily', ['branch' => 999999, 'range' => 'month']);
+$bSec = [];
+foreach ($res['data']['sections'] ?? [] as $s) { $bSec[$s['key']] = $s; }
+t('cabang tak dikenal: keuangan, peserta, kursus nol', !empty($res['ok']) && ($bSec['keuangan']['num'] ?? -1) == 0 && ($bSec['peserta']['num'] ?? -1) == 0 && ($bSec['kursus']['num'] ?? -1) == 0 && $res['data']['branch'] === 999999);
+$brId = (int) ($rp['branches'][0]['id'] ?? 0);
+$sumB = 0.0;
+foreach ($rp['branches'] ?? [] as $b) {
+    $r1 = $cpAdmin->api('report.daily', ['branch' => $b['id'], 'range' => 'month', 'date' => $rpToday]);
+    foreach ($r1['data']['sections'] ?? [] as $s) { if ($s['key'] === 'keuangan') { $sumB += (float) $s['num']; } }
+}
+$noBranch = (float) $pdo->query("SELECT COALESCE(SUM(p.amount), 0) FROM payments p JOIN invoices i ON i.id = p.invoice_id LEFT JOIN classes c ON c.id = i.class_id WHERE p.status = 'verified' AND p.paid_date >= '" . date('Y-m-01') . "' AND p.paid_date <= '" . date('Y-m-t') . "' AND (c.branch_id IS NULL)")->fetchColumn();
+t('jumlah per cabang + tanpa cabang = total semua cabang (bulan ini)', abs($sumB + $noBranch - (float) ($mSec['keuangan']['num'] ?? 0)) < 0.01, "$sumB + $noBranch vs " . ($mSec['keuangan']['num'] ?? '?'));
+t('karyawan tidak tersaring oleh cabang', ($bSec['karyawan']['num'] ?? -1) === ($mSec['karyawan']['num'] ?? -2));
+
+// kehadiran karyawan & follow-up dari tabel sumber
+$rpStaff = (int) $pdo->query("SELECT COUNT(*) FROM users WHERE role IN ('admin','karyawan') AND status = 'aktif'")->fetchColumn();
+t('karyawan hari ini: penyebut = staf aktif', ($secBy['karyawan']['big'] ?? '') === (string) ($secBy['karyawan']['num'] ?? 0) . ' / ' . $rpStaff, $secBy['karyawan']['big'] ?? '');
+$rpFu = (int) $pdo->query("SELECT COUNT(*) FROM marketing_followups WHERE followup_date = '$rpToday'")->fetchColumn();
+t('follow-up marketing = tabel follow-up hari ini', (int) ($secBy['marketing']['num'] ?? -1) === $rpFu);
+
+// log aktivitas
+$cpAdmin->api('payment.target.save', ['monthly' => 21000000]);
+$cpAdmin->api('payment.target.save', ['monthly' => 20000000]);
+$res = $cpAdmin->api('report.log', ['perPage' => 5]);
+$lg = $res['data'] ?? [];
+t('log aktivitas tersedia, berhalaman, dan tanpa snapshot', !empty($res['ok']) && !isset($res['snapshot']) && count($lg['rows'] ?? []) <= 5 && ($lg['total'] ?? 0) >= 2 && ($lg['perPage'] ?? 0) === 5, $res['message'] ?? '');
+t('baris log memuat waktu, pengguna, aksi, domain, cabang', isset($lg['rows'][0]['time'], $lg['rows'][0]['actor'], $lg['rows'][0]['kind'], $lg['rows'][0]['domain'], $lg['rows'][0]['branch']));
+$res = $cpAdmin->api('report.log', ['domain' => 'keuangan']);
+$kr = $res['data']['rows'] ?? [];
+t('filter domain keuangan hanya memuat aktivitas keuangan', count($kr) >= 2 && count(array_filter($kr, fn($r) => $r['domain'] !== 'keuangan')) === 0);
+t('perubahan target pembayaran tercatat sebagai Ubah', in_array('Ubah', array_column($kr, 'kind'), true) && in_array('Target pembayaran', array_column($kr, 'label'), true), json_encode(array_column($kr, 'label')));
+$res = $cpAdmin->api('report.log', ['kind' => 'Hapus']);
+t('filter aksi hanya memuat satu jenis', !empty($res['ok']) && count(array_filter($res['data']['rows'] ?? [], fn($r) => $r['kind'] !== 'Hapus')) === 0);
+$res = $cpAdmin->api('report.log', ['q' => 'Target pembayaran']);
+t('pencarian log menemukan objek', ($res['data']['total'] ?? 0) >= 1 && ($res['data']['total'] ?? 0) <= ($lg['total'] ?? 0));
+$res = $cpAdmin->api('report.log', ['q' => 'zzz-tidak-ada-xyz']);
+t('pencarian tanpa hasil mengembalikan nol baris', ($res['data']['total'] ?? -1) === 0 && ($res['data']['rows'] ?? [1]) === []);
+$res = $cpAdmin->api('report.log', ['q' => "%' OR '1'='1"]);
+t('pencarian log aman dari injeksi', !empty($res['ok']) && ($res['data']['total'] ?? -1) === 0);
+$res = $cpAdmin->api('report.log', ['perPage' => 5, 'page' => 9999]);
+t('halaman melebihi batas dijepit ke halaman terakhir', ($res['data']['page'] ?? 0) === ($res['data']['pages'] ?? -1));
+$res = $cpAdmin->api('report.log', ['date' => '2000-01-01']);
+t('log hari tanpa aktivitas kosong', ($res['data']['total'] ?? -1) === 0);
+$res = $cpAdmin->api('report.log', ['range' => 'month', 'branch' => 999999]);
+t('log dengan cabang tak dikenal tetap memuat aktivitas tanpa kaitan cabang (Pusat)', !empty($res['ok']) && count(array_filter($res['data']['rows'] ?? [], fn($r) => $r['branch'] !== 'Pusat')) === 0);
+t('log ditolak untuk non-admin', empty($rpStu->api('report.log', [])['ok']) && empty($rpKeu->api('report.log', [])['ok']));
+$rpPage = $cpAdmin->get('/admin/reports.php');
+t('halaman laporan admin memuat kerangka dan kontrol', $rpPage['code'] === 200 && strpos($rpPage['body'], 'id="rpContent"') !== false && strpos($rpPage['body'], 'id="rpLogBody"') !== false && strpos($rpPage['body'], 'dash-glass') !== false);
+t('halaman laporan ditolak untuk peserta', ($rpStu->get('/admin/reports.php')['code'] ?? 0) !== 200);
+$rpJs = $cpAdmin->get('/assets/js/pages/admin/reports.js')['body'];
+t('reports.js memanggil report.daily dan report.log', strpos($rpJs, 'report.daily') !== false && strpos($rpJs, 'report.log') !== false);
+
+$rpSrc = (string) file_get_contents($root . '/api/reports.php');
+$rpReserved = ['lead', 'lag', 'rank', 'dense_rank', 'row_number', 'rows', 'row', 'groups', 'window', 'system', 'function', 'empty', 'except', 'over', 'of', 'ntile', 'cume_dist', 'percent_rank', 'first_value', 'last_value', 'nth_value', 'grouping', 'recursive', 'lateral', 'json_table'];
+preg_match_all('/\bAS\s+`?([a-z_]+)`?/i', $rpSrc, $rpAliases);
+t('alias SQL laporan tidak memakai kata cadangan MySQL 8 (mis. lead)', array_intersect(array_map('strtolower', $rpAliases[1]), $rpReserved) === [], implode(',', array_intersect(array_map('strtolower', $rpAliases[1]), $rpReserved)));
+$pdo->exec("INSERT INTO marketing_leads (owner_id, name, status, created_at) VALUES ($empId, 'Lead Uji Laporan', 'prospek', UTC_TIMESTAMP())");
+$rpLeadId = (int) $pdo->lastInsertId();
+$pdo->prepare("INSERT INTO marketing_followups (lead_id, owner_id, channel, followup_date, note, outcome) VALUES (?, ?, 'whatsapp', ?, 'uji laporan', 'tertarik')")->execute([$rpLeadId, $empId, $rpToday]);
+$res = $cpAdmin->api('report.daily', []);
+$mk2 = [];
+foreach ($res['data']['sections'] ?? [] as $s) { $mk2[$s['key']] = $s; }
+t('rincian marketing memuat follow-up hari ini dengan nama lead', ($mk2['marketing']['status'] ?? '') === 'live' && (int) ($mk2['marketing']['num'] ?? 0) >= 1 && in_array('Lead Uji Laporan', array_column($mk2['marketing']['table']['rows'] ?? [], 1), true), json_encode($mk2['marketing']['error'] ?? $mk2['marketing']['table']['rows'] ?? []));
+$pdo->exec("DELETE FROM marketing_followups WHERE lead_id = $rpLeadId");
+$pdo->exec("DELETE FROM marketing_leads WHERE id = $rpLeadId");
+
+// Laporan tahan terhadap database yang belum membuat tabel/kolom malas
+$pdo->exec('SET FOREIGN_KEY_CHECKS = 0');
+$pdo->exec('DROP TABLE IF EXISTS user_last_login, staff_leave_requests, staff_overtime_requests');
+$pdo->exec('SET FOREIGN_KEY_CHECKS = 1');
+$colIssued = (int) $pdo->query("SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'certificates' AND COLUMN_NAME = 'issued_at'")->fetchColumn();
+if ($colIssued) { $pdo->exec('ALTER TABLE certificates DROP COLUMN issued_at'); }
+$res = $cpAdmin->api('report.daily', ['range' => 'month']);
+t('laporan membuat ulang tabel/kolom yang belum ada tanpa error', !empty($res['ok']) && count(array_filter($res['data']['sections'] ?? [], fn($s) => $s['status'] !== 'live')) === 0, $res['message'] ?? json_encode(array_column($res['data']['sections'] ?? [], 'error')));
+$res = $cpAdmin->api('report.log', ['range' => 'month']);
+t('log tetap berjalan setelah skema dibuat ulang', !empty($res['ok']), $res['message'] ?? '');
+$pdo->exec('RENAME TABLE marketing_followups TO mf_tmp_uji');
+$res = $cpAdmin->api('report.daily', []);
+$errSec = array_values(array_filter($res['data']['sections'] ?? [], fn($s) => $s['status'] === 'error'));
+t('satu domain gagal tidak menjatuhkan seluruh laporan', !empty($res['ok']) && count($res['data']['sections']) === 6 && count($errSec) === 1 && $errSec[0]['key'] === 'marketing' && $errSec[0]['error'] !== '');
+$pdo->exec('RENAME TABLE mf_tmp_uji TO marketing_followups');
 
 proc_terminate($srv);
 if (!$hadLock) { @unlink($lock); }
