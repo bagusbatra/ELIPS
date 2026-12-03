@@ -206,7 +206,7 @@ function elips_action_cert_registry(array $p): array
     elips_ensure_cert_schema();
     $db = elips_db();
     $today = new DateTimeImmutable('today', new DateTimeZone('Asia/Jakarta'));
-    $twoYearsAgo = $today->modify('-2 years');
+    $warnDays = elips_cert_settings()['warnDays'];
     $rows = [];
     $seenEnrollments = [];
 
@@ -306,8 +306,7 @@ function elips_action_cert_registry(array $p): array
             $days = (int) $today->diff($until)->format('%r%a');
             $rows[$i]['daysLeft'] = $days;
             $rows[$i]['expired'] = $days < 0;
-            $issuedAt = $r['issuedAt'] ? new DateTimeImmutable($r['issuedAt']) : null;
-            if ($issuedAt && $issuedAt <= $twoYearsAgo) {
+            if ($days <= $warnDays) {
                 $expiring[] = ['key' => $r['key'], 'until' => $r['validUntil']];
             }
         }
@@ -374,17 +373,16 @@ function elips_cert_issue_one(int $classId, int $enrollmentId, array $actor): in
     $letter = $g['predicate'] !== '' ? (string) $g['predicate'] : elips_predicate_letter($average);
 
     $now = new DateTimeImmutable('now', new DateTimeZone('Asia/Jakarta'));
-    $until = $now->modify('+3 years');
+    $cs = elips_cert_settings();
+    $until = $now->modify('+' . $cs['validityYears'] . ' years');
     $seq = elips_cert_next_seq();
-    $number = sprintf(
-        'EC / %06d / %s / %s / %s',
-        $seq, elips_cert_course_code((string) $course['title']),
-        elips_cert_roman((int) $now->format('n')), $now->format('Y')
+    $number = elips_cert_format_number(
+        $seq, elips_cert_course_code((string) $course['title']), (int) $now->format('n'), $now->format('Y'), $cs
     );
     $snapshot = [
         'name' => $student['name'], 'course' => $course['title'],
         'predicateLabel' => elips_cert_predicate_label($letter), 'totalJp' => (float) $g['total_jp'],
-        'validText' => elips_cert_date_id($until), 'groups' => $groups,
+        'validText' => elips_cert_date_id($until), 'validYears' => $cs['validityYears'], 'groups' => $groups,
         'average' => $average, 'averageLetter' => $letter,
     ];
     $token = bin2hex(random_bytes(12));

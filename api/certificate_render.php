@@ -290,9 +290,11 @@ function elips_cert_draw_number($im, string $number, float $baseline): void
     elips_cert_draw_center($im, $number, 2251.0, $baseline, 'regular', 91.0, 3.5, elips_cert_color($im, ELIPS_CERT_NAVY));
 }
 
-function elips_cert_draw_ribbon($im, string $validText): void
+function elips_cert_draw_ribbon($im, string $validText, int $years = 3): void
 {
-    $text = 'Sertifikat ini berlaku untuk 3 (Tiga) Tahun. Berlaku s/d ' . $validText;
+    $words = [1 => 'Satu', 2 => 'Dua', 3 => 'Tiga', 4 => 'Empat', 5 => 'Lima', 6 => 'Enam', 7 => 'Tujuh', 8 => 'Delapan', 9 => 'Sembilan', 10 => 'Sepuluh'];
+    $years = max(1, min(10, $years));
+    $text = 'Sertifikat ini berlaku untuk ' . $years . ' (' . $words[$years] . ') Tahun. Berlaku s/d ' . $validText;
     elips_cert_draw_center($im, $text, 3029.0, 3127.0, 'regular', 66.0, 4.4, imagecolorallocate($im, 255, 255, 255));
 }
 
@@ -321,7 +323,7 @@ function elips_cert_render_front(array $d)
     elips_cert_draw_name($im, $d['name'], 2246.0, 1489.0, 3930.0);
     elips_cert_draw_body($im, $d);
     elips_cert_draw_qr($im, $d['url'], 538, 2219, 528, 'H', true);
-    elips_cert_draw_ribbon($im, $d['validText']);
+    elips_cert_draw_ribbon($im, $d['validText'], (int) ($d['validYears'] ?? 3));
     return $im;
 }
 
@@ -347,7 +349,7 @@ function elips_cert_render_back(array $d)
     }
     elips_cert_draw_qr($im, $d['url'], 2415, 1477, 197, 'M', false);
     elips_cert_draw_transcript($im, $d);
-    elips_cert_draw_ribbon($im, $d['validText']);
+    elips_cert_draw_ribbon($im, $d['validText'], (int) ($d['validYears'] ?? 3));
     return $im;
 }
 

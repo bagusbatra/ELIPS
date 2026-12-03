@@ -11,6 +11,18 @@ declare(strict_types=1);
 
 function elips_dispatch(string $action, array $payload): array
 {
+    if ($action === 'course.register' && !elips_cert_settings()['selfRegistration']) {
+        return elips_fail('Pendaftaran mandiri sedang ditutup. Silakan hubungi admin.');
+    }
+    $result = elips_dispatch_core($action, $payload);
+    if (($result['ok'] ?? false) && in_array($action, ['tp.final.send', 'payment.record', 'payment.markPaid', 'payment.verify'], true)) {
+        elips_cert_auto_sweep();
+    }
+    return $result;
+}
+
+function elips_dispatch_core(string $action, array $payload): array
+{
     switch ($action) {
         case 'auth.login':
             return elips_action_auth_login($payload);
@@ -387,6 +399,12 @@ function elips_dispatch(string $action, array $payload): array
             return elips_action_settings_general_save($payload);
         case 'settings.logo':
             return elips_action_settings_logo($payload);
+        case 'settings.certificate.get':
+            return elips_action_settings_certificate_get($payload);
+        case 'settings.certificate.save':
+            return elips_action_settings_certificate_save($payload);
+        case 'settings.certificate.preview':
+            return elips_action_settings_certificate_preview($payload);
         case 'settings.branches':
             return elips_action_settings_branches($payload);
         default:

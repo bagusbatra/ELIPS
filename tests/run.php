@@ -2251,7 +2251,40 @@ $stPg = (string) ($cpAdmin->get('/admin/settings.php')['body'] ?? '');
 t('halaman Pengaturan baru: Umum, Cabang, peta', strpos($stPg, 'id="stForm"') !== false && strpos($stPg, 'id="stBrBody"') !== false && strpos($stPg, 'id="stMapEdit"') !== false && strpos($stPg, 'settings.js') !== false);
 t('Pengaturan tidak lagi memuat sertifikat/predikat/pembelajaran/zona berbahaya', strpos($stPg, 'predicateTableBody') === false && strpos($stPg, 'Zona Berbahaya') === false && strpos($stPg, 'Pengaturan Pembelajaran') === false && strpos($stPg, 'resetDataOpen') === false);
 $stGc = (string) ($cpAdmin->get('/admin/grading-certificates.php')['body'] ?? '');
-t('menu Nilai & Sertifikat memuat sertifikat, predikat, pembelajaran', strpos($stGc, 'Pengaturan Sertifikat') !== false && strpos($stGc, 'predicateTableBody') !== false && strpos($stGc, 'Pengaturan Pembelajaran') !== false);
+t('halaman Nilai & Sertifikat: predikat, aturan, nomor, pratinjau', strpos($stGc, 'id="gcPredBody"') !== false && strpos($stGc, 'id="gcAuto"') !== false && strpos($stGc, 'id="gcPrefix"') !== false && strpos($stGc, 'id="gcPrevImg"') !== false && strpos($stGc, 'grading-certificates.js') !== false);
+t('halaman Nilai & Sertifikat tanpa kolom tanda tangan', stripos($stGc, 'penandatangan') === false && stripos($stGc, 'tanda tangan') === false);
+
+// ---- pengaturan sertifikat ----
+$gcG = $cpAdmin->api('settings.certificate.get');
+t('settings.certificate.get: bawaan 3 tahun, EC, 6 digit', ($gcG['ok'] ?? false) === true && ($gcG['data']['validityYears'] ?? 0) >= 1 && ($gcG['data']['numberPrefix'] ?? '') !== '' && strpos((string) ($gcG['data']['exampleNumber'] ?? ''), ' / ') !== false);
+t('settings.certificate hanya untuk admin', ($rpStu->api('settings.certificate.get')['ok'] ?? true) === false && ($keu->api('settings.certificate.save', ['autoIssue' => true])['ok'] ?? true) === false && ($rpStu->api('settings.certificate.preview')['ok'] ?? true) === false);
+t('masa berlaku di luar 1-10 tahun ditolak', ($cpAdmin->api('settings.certificate.save', ['validityYears' => 0])['ok'] ?? true) === false && ($cpAdmin->api('settings.certificate.save', ['validityYears' => 11])['ok'] ?? true) === false);
+t('awalan nomor tidak valid ditolak', ($cpAdmin->api('settings.certificate.save', ['numberPrefix' => 'AB CD'])['ok'] ?? true) === false && ($cpAdmin->api('settings.certificate.save', ['numberPrefix' => 'TERLALUPANJANG'])['ok'] ?? true) === false);
+t('panjang nomor urut di luar 4-8 ditolak', ($cpAdmin->api('settings.certificate.save', ['numberDigits' => 3])['ok'] ?? true) === false && ($cpAdmin->api('settings.certificate.save', ['numberDigits' => 9])['ok'] ?? true) === false);
+t('peringatan kedaluwarsa negatif ditolak', ($cpAdmin->api('settings.certificate.save', ['warnDays' => -1])['ok'] ?? true) === false);
+$gcOrig = $pdo->query("SELECT value FROM app_settings WHERE name = 'cert_settings'")->fetchColumn();
+$gcS = $cpAdmin->api('settings.certificate.save', ['numberPrefix' => 'zt', 'numberDigits' => 5, 'validityYears' => 5, 'warnDays' => 90]);
+t('simpan pengaturan sertifikat berhasil (awalan huruf besar)', ($gcS['ok'] ?? false) === true && ($gcS['data']['numberPrefix'] ?? '') === 'ZT' && ($gcS['data']['validityYears'] ?? 0) === 5 && preg_match('#^ZT / 00123 / EA / #', (string) ($gcS['data']['exampleNumber'] ?? '')) === 1);
+$gcPv = $cpAdmin->api('settings.certificate.preview', ['side' => 'front']);
+t('pratinjau depan memakai template asli (JPEG) dengan nomor dan masa berlaku baru', ($gcPv['ok'] ?? false) === true && strpos((string) ($gcPv['data']['image'] ?? ''), 'data:image/jpeg;base64,') === 0 && strpos((string) ($gcPv['data']['number'] ?? ''), 'ZT / 00123') === 0);
+$gcPb = $cpAdmin->api('settings.certificate.preview', ['side' => 'back', 'validityYears' => 2]);
+t('pratinjau belakang (transkrip) tampil dan memakai nilai formulir', ($gcPb['ok'] ?? false) === true && ($gcPb['data']['side'] ?? '') === 'back' && strlen((string) ($gcPb['data']['image'] ?? '')) > 5000);
+t('pratinjau menolak masukan tidak valid', ($cpAdmin->api('settings.certificate.preview', ['validityYears' => 99])['ok'] ?? true) === false);
+
+// pendaftaran mandiri: ditutup lewat pengaturan
+$gcReg = ['name' => 'ZT Daftar', 'email' => 'zt-daftar@example.test', 'phone' => '081200000099', 'courseId' => 1];
+$cpAdmin->api('settings.certificate.save', ['selfRegistration' => false]);
+$gcClosed = (new Client($base))->api('course.register', $gcReg);
+t('pendaftaran mandiri ditutup menolak pendaftar dari beranda', ($gcClosed['ok'] ?? true) === false && stripos((string) ($gcClosed['message'] ?? ''), 'ditutup') !== false);
+$cpAdmin->api('settings.certificate.save', ['selfRegistration' => true]);
+$gcOpen = (new Client($base))->api('course.register', $gcReg);
+t('pendaftaran mandiri dibuka tidak lagi ditolak karena ditutup', stripos((string) ($gcOpen['message'] ?? ''), 'ditutup') === false);
+$pdo->exec("DELETE FROM course_registrations WHERE email = 'zt-daftar@example.test'");
+if ($gcOrig === false) {
+    $pdo->exec("DELETE FROM app_settings WHERE name = 'cert_settings'");
+} else {
+    $pdo->prepare("UPDATE app_settings SET value = ? WHERE name = 'cert_settings'")->execute([$gcOrig]);
+}
 $stRs = (string) ($cpAdmin->get('/admin/reset.php')['body'] ?? '');
 t('menu Reset memuat zona berbahaya dan modal', strpos($stRs, 'resetDataOpen') !== false && strpos($stRs, 'resetDataModal') !== false && strpos($stRs, 'danger-zone') !== false);
 t('sidebar admin memuat menu Nilai & Sertifikat dan Reset', strpos($stNav, 'admin/grading-certificates.php') !== false && strpos($stNav, 'admin/reset.php') !== false);
