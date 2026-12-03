@@ -1,9 +1,10 @@
 <?php
 // Direktori: index.php
 require_once __DIR__ . '/includes/bootstrap.php';
+$identity = elips_identity();
 $page = [
-    'title' => 'ELIPS LMS - Platform Pelatihan dan Kursus Bersertifikat',
-    'description' => 'ELIPS LMS: platform pelatihan dan kursus dengan program unggulan 12 bulan di bidang Teknologi Informasi dan Desain Grafis, progres belajar terpantau, dan sertifikat yang dapat diverifikasi.',
+    'title' => $identity['name'] . ' - Platform Pelatihan dan Kursus Bersertifikat',
+    'description' => $identity['description'],
     'css' => ['index'],
     'body_class' => 'landing landing-top',
     'scripts' => ['@crud', 'ui', 'landing'],
@@ -13,14 +14,14 @@ $page = [
 ob_start(); ?>
     <meta property="og:type" content="website">
     <meta property="og:locale" content="id_ID">
-    <meta property="og:title" content="ELIPS LMS - Platform Pelatihan dan Kursus Bersertifikat">
-    <meta property="og:description" content="Pelatihan terarah, program unggulan 12 bulan, dan sertifikat yang dapat diverifikasi.">
+    <meta property="og:title" content="<?= e($identity['name']) ?> - Platform Pelatihan dan Kursus Bersertifikat">
+    <meta property="og:description" content="<?= e($identity['description']) ?>">
     <script type="application/ld+json">
     {
         "@context": "https://schema.org",
         "@type": "EducationalOrganization",
-        "name": "ELIPS LMS",
-        "description": "Platform Learning Management System untuk pelatihan dan kursus."
+        "name": <?= json_encode($identity['name'], JSON_UNESCAPED_UNICODE) ?>,
+        "description": <?= json_encode($identity['description'], JSON_UNESCAPED_UNICODE) ?>
     }
     </script>
 <?php $page['head_extra'] = ob_get_clean();
@@ -43,7 +44,7 @@ layout('page', $page);
         <!-- Hero: tiga foto bergantian dengan crossfade 10 detik.
              Animasi diatur landing.js dan berhenti saat kursor berada di atas foto. -->
         <section class="lp-hero" aria-label="Foto utama">
-            <h1 class="sr-only">ELIPS LMS: pelatihan terarah dengan sertifikat yang dapat diverifikasi</h1>
+            <h1 class="sr-only"><?= e($identity['name']) ?>: pelatihan terarah dengan sertifikat yang dapat diverifikasi</h1>
             <div class="lp-hero-frame">
                 <div class="lp-hero-slides" data-hero-slides>
                     <img class="lp-hero-slide is-active"
@@ -65,7 +66,7 @@ layout('page', $page);
                 <!-- Isi hero: di tengah foto penuh. Strip fakta di bawah. -->
                 <div class="lp-hero-card">
                     <p class="lp-hero-title">Pelatihan terarah dengan sertifikat yang dapat diverifikasi.</p>
-                    <p class="lp-hero-sub">Program pelatihan dan kursus ELIPS dengan progres belajar terpantau dan program unggulan 12 bulan.</p>
+                    <p class="lp-hero-sub"><?= e($identity['tagline']) ?></p>
                     <div class="lp-hero-cta">
                         <a class="lp-btn lp-btn-solid lp-btn-lg lp-btn-has-ic" href="#pelatihan"><span>Lihat pelatihan</span><span class="lp-btn-ic" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="M13 6l6 6-6 6"/></svg></span></a>
                         <a class="lp-btn lp-btn-line lp-btn-lg" href="#sertifikat">Cek sertifikat</a>

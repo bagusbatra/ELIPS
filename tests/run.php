@@ -2097,6 +2097,176 @@ $pdo->exec("DELETE FROM staff_shifts WHERE shift_date BETWEEN '$rkFrom' AND '$rk
 $pdo->exec("DELETE FROM staff_attendances WHERE attendance_date BETWEEN '$rkFrom' AND '$rkTo'");
 $pdo->exec("DELETE FROM staff_leave_requests WHERE start_date BETWEEN '$rkFrom' AND '$rkTo'");
 
+// ---- Surat Menyurat: statistik bulanan dan register nomor sertifikat ----
+$pdo->exec("DELETE FROM letters WHERE letter_number LIKE 'ZT-%'");
+$ltBase = ['subject' => 'Uji statistik', 'sender' => 'Pengirim Uji', 'recipient' => 'ELIPS LMS', 'category' => 'Umum', 'classification' => 'biasa', 'status' => 'baru'];
+foreach ([['masuk', '2031-03-05', 'ZT-1', 'baru'], ['masuk', '2031-03-20', 'ZT-2', 'selesai'], ['keluar', '2031-03-22', 'ZT-3', 'diproses'], ['keluar', '2031-07-02', 'ZT-4', 'arsip']] as [$ltD, $ltT, $ltN, $ltS]) {
+    $cpAdmin->api('letter.save', array_merge($ltBase, ['direction' => $ltD, 'letterNumber' => $ltN, 'letterDate' => $ltT, 'status' => $ltS]));
+}
+$lst = $cpAdmin->api('letter.stats', ['year' => 2031]);
+$lsd = $lst['data'] ?? [];
+t('statistik surat tersedia untuk admin tanpa snapshot', !empty($lst['ok']) && !isset($lst['snapshot']) && count($lsd['months'] ?? []) === 12, $lst['message'] ?? '');
+t('statistik menghitung masuk dan keluar per bulan', ($lsd['months'][2]['masuk'] ?? -1) === 2 && ($lsd['months'][2]['keluar'] ?? -1) === 1 && ($lsd['months'][6]['keluar'] ?? -1) === 1 && ($lsd['months'][0]['masuk'] ?? -1) === 0, json_encode($lsd['months'] ?? null));
+t('statistik memuat total tahun dan hitungan status', ($lsd['totals']['masuk'] ?? -1) === 2 && ($lsd['totals']['keluar'] ?? -1) === 2 && ($lsd['status']['masuk']['baru'] ?? -1) === 1 && ($lsd['status']['masuk']['selesai'] ?? -1) === 1 && ($lsd['status']['keluar']['arsip'] ?? -1) === 1, json_encode($lsd['status'] ?? null));
+t('daftar tahun statistik memuat 2031', in_array(2031, $lsd['years'] ?? [], true));
+t('statistik menolak tahun tidak valid', empty($cpAdmin->api('letter.stats', ['year' => 1800])['ok']));
+t('statistik dan register ditolak untuk peserta dan tanpa login', empty($rpStu->api('letter.stats', [])['ok']) && empty($rpStu->api('letter.certificates', [])['ok']) && empty((new Client($base))->api('letter.stats', [])['ok']));
+$ltM = $cpAdmin->api('letter.list', ['direction' => 'masuk', 'from' => '2031-03-01', 'to' => '2031-03-31'])['data']['rows'] ?? [];
+t('daftar surat per bulan memakai rentang tanggal', count($ltM) === 2);
+
+$ltStu = (int) $pdo->query("SELECT id FROM users WHERE role = 'peserta' ORDER BY id LIMIT 1")->fetchColumn();
+$ltCourse = (int) $pdo->query('SELECT id FROM courses ORDER BY id LIMIT 1')->fetchColumn();
+$pdo->exec("DELETE FROM certificates WHERE certificate_number LIKE 'ZT-CERT-%'");
+$ltIns = $pdo->prepare("INSERT INTO certificates (student_id, course_id, certificate_number, status, issued_at, valid_until) VALUES (?, ?, ?, ?, '2025-01-10 08:00:00', ?)");
+$ltNow = new DateTimeImmutable('today', new DateTimeZone('Asia/Jakarta'));
+$ltIns->execute([$ltStu, $ltCourse, 'ZT-CERT-OK', 'publish', $ltNow->modify('+400 days')->format('Y-m-d')]);
+$ltIns->execute([$ltStu, $ltCourse, 'ZT-CERT-SOON', 'publish', $ltNow->modify('+20 days')->format('Y-m-d')]);
+$ltIns->execute([$ltStu, $ltCourse, 'ZT-CERT-EXP', 'publish', $ltNow->modify('-5 days')->format('Y-m-d')]);
+$ltIns->execute([$ltStu, $ltCourse, 'ZT-CERT-DRAFT', 'draft', null]);
+$lc = $cpAdmin->api('letter.certificates', ['search' => 'ZT-CERT']);
+$lcd = $lc['data'] ?? [];
+$lcBy = [];
+foreach ($lcd['rows'] ?? [] as $r) { $lcBy[$r['number']] = $r; }
+t('register sertifikat hanya memuat nomor yang terbit', !empty($lc['ok']) && isset($lcBy['ZT-CERT-OK'], $lcBy['ZT-CERT-SOON'], $lcBy['ZT-CERT-EXP']) && !isset($lcBy['ZT-CERT-DRAFT']), json_encode(array_keys($lcBy)));
+t('masa berlaku: berlaku, segera kedaluwarsa, kedaluwarsa', ($lcBy['ZT-CERT-OK']['state'] ?? '') === 'ok' && ($lcBy['ZT-CERT-SOON']['state'] ?? '') === 'soon' && ($lcBy['ZT-CERT-EXP']['state'] ?? '') === 'exp' && ($lcBy['ZT-CERT-EXP']['daysLeft'] ?? 0) === -5, json_encode($lcBy['ZT-CERT-EXP'] ?? null));
+t('hitungan register mengikuti pencarian', ($lcd['counts']['all'] ?? 0) === 3 && ($lcd['counts']['soon'] ?? 0) === 1 && ($lcd['counts']['exp'] ?? 0) === 1);
+$lcE = $cpAdmin->api('letter.certificates', ['search' => 'ZT-CERT', 'state' => 'exp'])['data']['rows'] ?? [];
+t('filter masa berlaku kedaluwarsa', count($lcE) === 1 && $lcE[0]['number'] === 'ZT-CERT-EXP');
+t('register menolak filter tidak valid', empty($cpAdmin->api('letter.certificates', ['state' => 'x'])['ok']));
+$pdo->exec("DELETE FROM certificates WHERE certificate_number LIKE 'ZT-CERT-%'");
+$ltPg = $cpAdmin->get('/admin/letters.php');
+$ltHtml = (string) ($ltPg['body'] ?? '');
+t('halaman surat menyurat memuat tab, grafik, dan modal', ($ltPg['code'] ?? 0) === 200 && strpos($ltHtml, 'id="lmTabs"') !== false && strpos($ltHtml, 'id="lmChart"') !== false && strpos($ltHtml, 'id="lmModal"') !== false && strpos($ltHtml, 'dash-glass') !== false);
+$ltJs = (string) file_get_contents(__DIR__ . '/../assets/js/pages/admin/letters.js');
+t('letters.js memakai letter.stats, letter.certificates, dan ekspor CSV', strpos($ltJs, 'letter.stats') !== false && strpos($ltJs, 'letter.certificates') !== false && strpos($ltJs, 'ElipsCsv.download') !== false);
+$pdo->exec("DELETE FROM letters WHERE letter_number LIKE 'ZT-%'");
+
+// ---- Ikon pemberitahuan mengambang admin: siswa baru, bukti bayar, sertifikat ----
+$alGet = static fn ($c) => json_decode($c->req('GET', '/api/index.php?action=alerts')['body'], true);
+$al0 = $alGet($cpAdmin);
+$al0d = $al0['data'] ?? [];
+t('alerts tersedia untuk admin dengan tiga kelompok', !empty($al0['ok']) && isset($al0d['students']['count'], $al0d['payments']['count'], $al0d['certificates']['count']) && is_array($al0d['students']['items']), json_encode($al0));
+t('alerts total = siswa baru + bukti bayar + sertifikat', ($al0d['total'] ?? -1) === $al0d['students']['count'] + $al0d['payments']['count'] + $al0d['certificates']['count']);
+$alStu = (int) $pdo->query("SELECT id FROM users WHERE role = 'peserta' ORDER BY id LIMIT 1")->fetchColumn();
+$alCourse = (int) $pdo->query('SELECT id FROM courses ORDER BY id LIMIT 1')->fetchColumn();
+$pdo->exec("DELETE FROM course_registrations WHERE name = 'ZT Alert Siswa'");
+$pdo->exec("DELETE FROM payments WHERE note = 'ZT-ALERT'");
+$pdo->exec("DELETE FROM invoices WHERE class_name = 'ZT-ALERT'");
+$pdo->exec("DELETE FROM certificates WHERE certificate_number = 'ZT-ALERT-DRAFT'");
+$pdo->prepare("INSERT INTO course_registrations (course_id, course_title, name, email, status, created_at) VALUES (?, 'Uji', 'ZT Alert Siswa', 'zt-alert@example.com', 'baru', UTC_TIMESTAMP())")->execute([$alCourse]);
+$pdo->prepare("INSERT INTO invoices (student_id, course_id, course_title, class_name, amount_due, status, created_at) VALUES (?, ?, 'Uji', 'ZT-ALERT', 750000, 'unpaid', UTC_TIMESTAMP())")->execute([$alStu, $alCourse]);
+$alInv = (int) $pdo->lastInsertId();
+$pdo->prepare("INSERT INTO payments (invoice_id, amount, method, paid_date, note, status, source, created_at) VALUES (?, 250000, 'transfer', CURRENT_DATE, 'ZT-ALERT', 'pending', 'student', UTC_TIMESTAMP())")->execute([$alInv]);
+$pdo->prepare("INSERT INTO certificates (student_id, course_id, certificate_number, status) VALUES (?, ?, 'ZT-ALERT-DRAFT', 'draft')")->execute([$alStu, $alCourse]);
+$al1 = $alGet($cpAdmin);
+$al1d = $al1['data'] ?? [];
+t('alerts menghitung siswa baru', ($al1d['students']['count'] ?? -1) === $al0d['students']['count'] + 1 && ($al1d['students']['items'][0]['title'] ?? '') === 'ZT Alert Siswa', json_encode($al1d['students'] ?? null));
+t('alerts menghitung bukti bayar pending lengkap dengan nominal', ($al1d['payments']['count'] ?? -1) === $al0d['payments']['count'] + 1 && (float) ($al1d['payments']['items'][0]['amount'] ?? 0) === 250000.0 && ($al1d['payments']['items'][0]['title'] ?? '') !== '', json_encode($al1d['payments'] ?? null));
+t('alerts menghitung draft sertifikat menunggu persetujuan', ($al1d['certificates']['draft'] ?? -1) === ($al0d['certificates']['draft'] ?? 0) + 1 && ($al1d['certificates']['count'] ?? -1) === ($al1d['certificates']['ready'] ?? 0) + ($al1d['certificates']['draft'] ?? 0), json_encode($al1d['certificates'] ?? null));
+t('alerts total ikut naik tiga', ($al1d['total'] ?? -1) === ($al0d['total'] ?? 0) + 3);
+t('alerts batasi daftar item', count($al1d['students']['items'] ?? []) <= 6 && count($al1d['payments']['items'] ?? []) <= 6 && count($al1d['certificates']['items'] ?? []) <= 6);
+$pdo->exec("UPDATE payments SET status = 'verified' WHERE note = 'ZT-ALERT'");
+$pdo->exec("UPDATE course_registrations SET status = 'terdaftar' WHERE name = 'ZT Alert Siswa'");
+$al2d = ($alGet($cpAdmin))['data'] ?? [];
+t('alerts turun setelah bukti bayar diverifikasi dan pendaftar diproses', ($al2d['payments']['count'] ?? -1) === $al0d['payments']['count'] && ($al2d['students']['count'] ?? -1) === $al0d['students']['count']);
+t('alerts kosong untuk peserta, keuangan, dan tanpa login', (($alGet($rpStu))['data'] ?? null) === [] && (($alGet($keu))['data'] ?? null) === [] && (($alGet(new Client($base)))['data'] ?? null) === []);
+$pdo->exec("DELETE FROM course_registrations WHERE name = 'ZT Alert Siswa'");
+$pdo->exec("DELETE FROM payments WHERE note = 'ZT-ALERT'");
+$pdo->exec("DELETE FROM invoices WHERE class_name = 'ZT-ALERT'");
+$pdo->exec("DELETE FROM certificates WHERE certificate_number = 'ZT-ALERT-DRAFT'");
+$alPg = $cpAdmin->get('/admin/letters.php');
+$alHtml = (string) ($alPg['body'] ?? '');
+t('ikon mengambang ada di halaman admin (glass dan klasik)', strpos($alHtml, 'id="alertFab"') !== false && strpos($alHtml, 'alerts-fab.js') !== false && strpos((string) ($cpAdmin->get('/admin/audit.php')['body'] ?? ''), 'id="alertFab"') !== false);
+$alMenu = (string) ($cpAdmin->get('/admin/audit.php')['body'] ?? '');
+t('halaman notifikasi admin dihapus dari menu', strpos($alMenu, 'admin/notifications.php') === false && !is_file(__DIR__ . '/../admin/notifications.php'));
+t('ikon bergerak terus selama ada notifikasi', strpos((string) file_get_contents(__DIR__ . '/../assets/js/alerts-fab.js'), "toggle('has-alerts'") !== false && preg_match('/\.af-root\.has-alerts \.af-btn i\s*\{[^}]*infinite/', (string) file_get_contents(__DIR__ . '/../assets/css/alerts-fab.css')) === 1);
+t('ikon mengambang tidak ada untuk non-admin', strpos((string) ($keu->get('/employee/keuangan/dashboard.php')['body'] ?? ''), 'id="alertFab"') === false);
+
+// ---------- Pengaturan: Umum, logo, cabang + alamat/peta, menu Nilai & Sertifikat dan Reset ----------
+$stOrig = $pdo->query("SELECT value FROM app_settings WHERE name = 'app_identity'")->fetchColumn();
+$stGet = $cpAdmin->api('settings.general.get');
+t('settings.general.get memberi nilai bawaan', ($stGet['ok'] ?? false) === true && ($stGet['data']['name'] ?? '') !== '' && ($stGet['data']['tagline'] ?? '') !== '');
+t('settings.general hanya untuk admin', ($rpStu->api('settings.general.get')['ok'] ?? true) === false && ($keu->api('settings.general.save', ['name' => 'X'])['ok'] ?? true) === false && ($rpStu->api('settings.branches')['ok'] ?? true) === false && ($rpStu->api('settings.logo', ['remove' => true])['ok'] ?? true) === false);
+$stBase = ['name' => 'ZT Akademi', 'description' => 'Deskripsi uji akademi.', 'tagline' => 'Paragraf hero uji coba.', 'email' => 'halo@zt.test'];
+t('simpan umum: nama terlalu pendek ditolak', ($cpAdmin->api('settings.general.save', array_merge($stBase, ['name' => 'A']))['ok'] ?? true) === false);
+t('simpan umum: email tidak valid ditolak', ($cpAdmin->api('settings.general.save', array_merge($stBase, ['email' => 'bukan-email']))['ok'] ?? true) === false);
+t('simpan umum: deskripsi kosong ditolak', ($cpAdmin->api('settings.general.save', array_merge($stBase, ['description' => '']))['ok'] ?? true) === false);
+t('simpan umum: paragraf hero > 200 karakter ditolak', ($cpAdmin->api('settings.general.save', array_merge($stBase, ['tagline' => str_repeat('a', 201)]))['ok'] ?? true) === false);
+$stSave = $cpAdmin->api('settings.general.save', $stBase);
+t('simpan umum berhasil', ($stSave['ok'] ?? false) === true && ($stSave['data']['name'] ?? '') === 'ZT Akademi' && ($stSave['data']['email'] ?? '') === 'halo@zt.test');
+t('simpan umum tercatat di audit', (int) $pdo->query("SELECT COUNT(*) FROM audit_logs WHERE entity = 'settings'")->fetchColumn() >= 1);
+
+$stPng = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
+t('logo: format tidak didukung ditolak', ($cpAdmin->api('settings.logo', ['dataUrl' => 'data:text/plain;base64,aGFsbw=='])['ok'] ?? true) === false);
+t('logo: bukan data URL ditolak', ($cpAdmin->api('settings.logo', ['dataUrl' => 'http://x/y.png'])['ok'] ?? true) === false);
+t('logo: SVG berisi script ditolak', ($cpAdmin->api('settings.logo', ['dataUrl' => 'data:image/svg+xml;base64,' . base64_encode('<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>')])['ok'] ?? true) === false);
+t('logo: SVG dengan onload ditolak', ($cpAdmin->api('settings.logo', ['dataUrl' => 'data:image/svg+xml;base64,' . base64_encode('<svg xmlns="http://www.w3.org/2000/svg" onload="x()"></svg>')])['ok'] ?? true) === false);
+$stLogo = $cpAdmin->api('settings.logo', ['dataUrl' => $stPng]);
+$stLogoUrl = (string) ($stLogo['data']['logoUrl'] ?? '');
+t('logo PNG valid tersimpan', ($stLogo['ok'] ?? false) === true && strpos($stLogoUrl, 'assets/uploads/branding/') === 0 && is_file(__DIR__ . '/../' . $stLogoUrl));
+t('logo SVG bersih diterima', ($cpAdmin->api('settings.logo', ['dataUrl' => 'data:image/svg+xml;base64,' . base64_encode('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><circle cx="5" cy="5" r="4"/></svg>')])['ok'] ?? false) === true);
+$stLogo = $cpAdmin->api('settings.logo', ['dataUrl' => $stPng]);
+$stLogoUrl = (string) ($stLogo['data']['logoUrl'] ?? '');
+t('ganti logo menghapus berkas lama (hanya satu berkas logo)', count(glob(__DIR__ . '/../assets/uploads/branding/logo-*')) === 1);
+t('folder logo menolak eksekusi PHP', is_file(__DIR__ . '/../assets/uploads/branding/.htaccess'));
+
+$stIdx = (string) ($cpAdmin->req('GET', '/index.php')['body'] ?? '');
+t('beranda memakai paragraf hero dan nama dari Pengaturan', strpos($stIdx, 'Paragraf hero uji coba.') !== false && strpos($stIdx, 'ZT Akademi') !== false && strpos($stIdx, 'Deskripsi uji akademi.') !== false);
+t('beranda: logo, email di footer', strpos($stIdx, $stLogoUrl) !== false && strpos($stIdx, 'halo@zt.test') !== false && strpos($stIdx, '[EMAIL]') === false && strpos($stIdx, '[ALAMAT LENGKAP]') === false);
+$stNav = (string) ($cpAdmin->get('/admin/audit.php')['body'] ?? '');
+t('sidebar admin memakai nama dan logo baru', strpos($stNav, 'ZT Akademi') !== false && strpos($stNav, $stLogoUrl) !== false);
+$stScript = $cpAdmin->api('settings.general.save', array_merge($stBase, ['name' => 'ZT <b>Xss</b>']));
+$stIdx2 = (string) ($cpAdmin->req('GET', '/index.php')['body'] ?? '');
+t('nama aplikasi di-escape di beranda', strpos($stIdx2, 'ZT <b>Xss</b>') === false && strpos($stIdx2, 'ZT &lt;b&gt;Xss&lt;/b&gt;') !== false);
+$cpAdmin->api('settings.general.save', $stBase);
+$stRm = $cpAdmin->api('settings.logo', ['remove' => true]);
+t('hapus logo menghapus berkas', ($stRm['ok'] ?? false) === true && (string) ($stRm['data']['logoUrl'] ?? '') === '' && count(glob(__DIR__ . '/../assets/uploads/branding/logo-*')) === 0);
+
+// cabang: alamat lengkap + koordinat
+$stB = $cpAdmin->api('branch.create', ['name' => 'ZT Cabang Peta', 'code' => 'ZT-PETA', 'address' => 'Jl. Uji No. 1', 'subdistrict' => 'Lowokwaru', 'city' => 'Malang', 'province' => 'Jawa Timur', 'postalCode' => '65145', 'latitude' => -7.9666, 'longitude' => 112.6326, 'phone' => '0341-555010']);
+$stBid = (int) ($stB['data']['id'] ?? 0);
+t('cabang dibuat dengan alamat lengkap dan koordinat', ($stB['ok'] ?? false) === true && $stBid > 0 && ($stB['data']['postalCode'] ?? '') === '65145' && abs((float) ($stB['data']['latitude'] ?? 0) + 7.9666) < 0.0001 && strpos((string) ($stB['data']['fullAddress'] ?? ''), 'Malang') !== false);
+t('cabang: lintang di luar rentang ditolak', ($cpAdmin->api('branch.create', ['name' => 'ZT Lat', 'latitude' => 95, 'longitude' => 10])['ok'] ?? true) === false);
+t('cabang: hanya lintang tanpa bujur ditolak', ($cpAdmin->api('branch.create', ['name' => 'ZT Lat2', 'latitude' => -7.9])['ok'] ?? true) === false);
+t('cabang: kode pos bukan angka ditolak', ($cpAdmin->api('branch.create', ['name' => 'ZT Pos', 'postalCode' => 'AB123'])['ok'] ?? true) === false);
+$stUp = $cpAdmin->api('branch.update', ['id' => $stBid, 'data' => ['name' => 'ZT Cabang Peta', 'city' => 'Batu', 'latitude' => null, 'longitude' => null]]);
+t('ubah cabang: titik dapat dihapus, kota berubah', ($stUp['ok'] ?? false) === true && array_key_exists('latitude', $stUp['data'] ?? []) && $stUp['data']['latitude'] === null && ($stUp['data']['city'] ?? '') === 'Batu');
+$cpAdmin->api('branch.update', ['id' => $stBid, 'data' => ['name' => 'ZT Cabang Peta', 'latitude' => -7.9666, 'longitude' => 112.6326]]);
+$stList = $cpAdmin->api('settings.branches');
+$stRow = null;
+foreach (($stList['data']['branches'] ?? []) as $bb) { if ((int) $bb['id'] === $stBid) { $stRow = $bb; } }
+t('settings.branches memuat alamat, koordinat, jumlah kelas', $stRow !== null && $stRow['classCount'] === 0 && $stRow['subdistrict'] === 'Lowokwaru' && $stRow['latitude'] !== null);
+
+$stFirst = $pdo->query("SELECT id FROM branches WHERE status = 'active' ORDER BY id ASC LIMIT 1")->fetchColumn();
+$stIdx3 = (string) ($cpAdmin->req('GET', '/index.php')['body'] ?? '');
+if ((int) $stFirst === $stBid) {
+    t('footer beranda menampilkan alamat cabang aktif pertama', strpos($stIdx3, 'Jl. Uji No. 1') !== false);
+} else {
+    t('footer beranda tidak lagi berisi placeholder alamat/telepon', strpos($stIdx3, '[NOMOR TELEPON]') === false);
+}
+t('hapus cabang uji', ($cpAdmin->api('branch.delete', ['id' => $stBid])['ok'] ?? false) === true);
+
+// halaman baru + menu
+$stPg = (string) ($cpAdmin->get('/admin/settings.php')['body'] ?? '');
+t('halaman Pengaturan baru: Umum, Cabang, peta', strpos($stPg, 'id="stForm"') !== false && strpos($stPg, 'id="stBrBody"') !== false && strpos($stPg, 'id="stMapEdit"') !== false && strpos($stPg, 'settings.js') !== false);
+t('Pengaturan tidak lagi memuat sertifikat/predikat/pembelajaran/zona berbahaya', strpos($stPg, 'predicateTableBody') === false && strpos($stPg, 'Zona Berbahaya') === false && strpos($stPg, 'Pengaturan Pembelajaran') === false && strpos($stPg, 'resetDataOpen') === false);
+$stGc = (string) ($cpAdmin->get('/admin/grading-certificates.php')['body'] ?? '');
+t('menu Nilai & Sertifikat memuat sertifikat, predikat, pembelajaran', strpos($stGc, 'Pengaturan Sertifikat') !== false && strpos($stGc, 'predicateTableBody') !== false && strpos($stGc, 'Pengaturan Pembelajaran') !== false);
+$stRs = (string) ($cpAdmin->get('/admin/reset.php')['body'] ?? '');
+t('menu Reset memuat zona berbahaya dan modal', strpos($stRs, 'resetDataOpen') !== false && strpos($stRs, 'resetDataModal') !== false && strpos($stRs, 'danger-zone') !== false);
+t('sidebar admin memuat menu Nilai & Sertifikat dan Reset', strpos($stNav, 'admin/grading-certificates.php') !== false && strpos($stNav, 'admin/reset.php') !== false);
+t('halaman baru ditolak untuk non-admin', ($rpStu->get('/admin/reset.php')['code'] ?? 200) >= 300 && ($rpStu->get('/admin/grading-certificates.php')['code'] ?? 200) >= 300);
+t('Pengaturan memuat kompres gambar otomatis', strpos($stPg, 'image-compress') !== false && strpos((string) file_get_contents(__DIR__ . '/../assets/js/image-compress.js'), 'ELIPS.compressImage') !== false && strpos((string) file_get_contents(__DIR__ . '/../assets/js/pages/admin/settings.js'), 'compressImage') !== false);
+t('berkas JS halaman baru ada', is_file(__DIR__ . '/../assets/js/pages/admin/reset.js') && is_file(__DIR__ . '/../assets/js/pages/admin/grading-certificates.js'));
+
+// kembalikan identitas awal
+if ($stOrig === false) {
+    $pdo->exec("DELETE FROM app_settings WHERE name = 'app_identity'");
+} else {
+    $pdo->prepare("UPDATE app_settings SET value = ? WHERE name = 'app_identity'")->execute([$stOrig]);
+}
+
+
 proc_terminate($srv);
 if (!$hadLock) { @unlink($lock); }
 echo "\n----------------------------------------\n";

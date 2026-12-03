@@ -235,6 +235,10 @@ function elips_dispatch(string $action, array $payload): array
             return elips_action_shift_board($payload);
         case 'shift.copy':
             return elips_action_shift_copy($payload);
+        case 'letter.stats':
+            return elips_action_letter_stats($payload);
+        case 'letter.certificates':
+            return elips_action_letter_certificates($payload);
         case 'letter.list':
             return elips_action_letter_list($payload);
         case 'letter.save':
@@ -377,6 +381,14 @@ function elips_dispatch(string $action, array $payload): array
             return elips_action_audit_clear();
         case 'notification.clear':
             return elips_action_notification_clear();
+        case 'settings.general.get':
+            return elips_action_settings_general_get($payload);
+        case 'settings.general.save':
+            return elips_action_settings_general_save($payload);
+        case 'settings.logo':
+            return elips_action_settings_logo($payload);
+        case 'settings.branches':
+            return elips_action_settings_branches($payload);
         default:
             throw new ElipsError('Aksi tidak dikenal: ' . $action);
     }
@@ -574,6 +586,7 @@ function elips_action_branch_create(array $p): array
     $actor = elips_require_admin();
     $name = trim((string) ($p['name'] ?? ''));
     if ($name === '') return elips_fail('Nama cabang wajib diisi.');
+    $geo = elips_branch_geo_input($p);
 
     $code = trim((string) ($p['code'] ?? ''));
     if ($code === '') $code = elips_generate_branch_code($name);
@@ -603,6 +616,7 @@ function elips_action_branch_create(array $p): array
         trim((string) ($p['notes'] ?? '')),
     ]);
     $id = (int) $db->lastInsertId();
+    elips_branch_geo_save($id, $geo);
 
     elips_audit(
         'create',
@@ -613,7 +627,7 @@ function elips_action_branch_create(array $p): array
         $actor
     );
 
-    return elips_ok('Cabang berhasil dibuat.', elips_branch_public($id));
+    return elips_ok('Cabang berhasil dibuat.', elips_branch_public_full($id));
 }
 
 function elips_action_branch_update(array $p): array
@@ -626,6 +640,7 @@ function elips_action_branch_update(array $p): array
 
     $name = array_key_exists('name', $data) ? trim((string) $data['name']) : $branch['name'];
     if ($name === '') return elips_fail('Nama cabang wajib diisi.');
+    $geo = elips_branch_geo_input($data);
 
     $code = array_key_exists('code', $data) ? trim((string) $data['code']) : $branch['code'];
     if ($code === '') return elips_fail('Kode cabang wajib diisi.');
@@ -657,6 +672,7 @@ function elips_action_branch_update(array $p): array
         array_key_exists('notes', $data) ? trim((string) $data['notes']) : $branch['notes'],
         $id,
     ]);
+    elips_branch_geo_save($id, $geo);
 
     elips_audit(
         'update',
@@ -667,7 +683,7 @@ function elips_action_branch_update(array $p): array
         $actor
     );
 
-    return elips_ok('Cabang berhasil diperbarui.', elips_branch_public($id));
+    return elips_ok('Cabang berhasil diperbarui.', elips_branch_public_full($id));
 }
 
 function elips_action_branch_status(array $p): array
@@ -8340,4 +8356,6 @@ require_once __DIR__ . '/certificate_issue.php';
 require_once __DIR__ . '/reports.php';
 require_once __DIR__ . '/shifts_board.php';
 require_once __DIR__ . '/attendance_board.php';
+require_once __DIR__ . '/letters_board.php';
+require_once __DIR__ . '/system_settings.php';
 require_once __DIR__ . '/attendance_rules.php';

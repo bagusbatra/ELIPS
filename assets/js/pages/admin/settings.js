@@ -1,304 +1,390 @@
 // Direktori: assets/js/pages/admin/settings.js
-// ELIPS LMS - skrip halaman admin/settings.php
-// Diekstrak dari inline <script>; URL relatif terhadap halaman.
-let editingBranchId = null;
-
-function currentActorId() {
-    const user = ELIPS.getCurrentUser();
-    return user ? user.id : null;
-}
-
-function branchClassCount(id) {
-    return ELIPS.getClasses().filter(function (c) {
-        return Number(c.branchId) === Number(id);
-    }).length;
-}
-
-function branchStatusBadge(status) {
-    if (status === 'active') return '<span class="badge badge-success">Aktif</span>';
-    return '<span class="badge" style="background:#e5e7eb;color:#374151;">Nonaktif</span>';
-}
-
-function renderBranches() {
-    const tbody = document.getElementById('branchTable');
-    const branches = ELIPS.getBranches().slice().sort(function (a, b) {
-        return Number(a.id) - Number(b.id);
-    });
-
-    if (branches.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="7" style="text-align: center; color: var(--text-secondary);">Belum ada cabang.</td></tr>';
-        return;
-    }
-
-    tbody.innerHTML = branches.map(function (item) {
-        const nextStatus = item.status === 'active' ? 'inactive' : 'active';
-        const statusLabel = nextStatus === 'active' ? 'Aktifkan' : 'Nonaktifkan';
-        const statusIcon = nextStatus === 'active' ? 'bi-toggle-on' : 'bi-toggle-off';
-        return '<tr>' +
-            '<td><div class="table-course-title">' + ELIPS.escapeHtml(item.name) + '</div><div class="table-course-meta">' + ELIPS.escapeHtml(item.code) + '</div></td>' +
-            '<td>' + ELIPS.escapeHtml(item.city || '-') + '</td>' +
-            '<td>' + ELIPS.escapeHtml(item.manager || '-') + '</td>' +
-            '<td>' + ELIPS.escapeHtml(item.phone || '-') + '</td>' +
-            '<td>' + branchClassCount(item.id) + '</td>' +
-            '<td>' + branchStatusBadge(item.status) + '</td>' +
-            '<td><div style="display: flex; gap: 0.25rem; flex-wrap: wrap;">' +
-            '  <button class="btn btn-ghost" style="padding: 0.375rem 0.625rem; font-size: 0.8125rem;" title="Edit cabang" onclick="openBranchModal(' + item.id + ')"><i class="bi bi-pencil"></i></button>' +
-            '  <button class="btn btn-ghost" style="padding: 0.375rem 0.625rem; font-size: 0.8125rem;" title="' + statusLabel + '" onclick="changeBranchStatus(' + item.id + ', \'' + nextStatus + '\')"><i class="bi ' + statusIcon + '"></i></button>' +
-            '  <button class="btn btn-ghost" style="padding: 0.375rem 0.625rem; font-size: 0.8125rem; color: var(--danger);" title="Hapus cabang" onclick="removeBranch(' + item.id + ')"><i class="bi bi-trash"></i></button>' +
-            '</div></td>' +
-            '</tr>';
-    }).join('');
-}
-
-function openBranchModal(id) {
-    editingBranchId = id ? Number(id) : null;
-    const item = id ? ELIPS.getBranchById(id) : null;
-    document.getElementById('branchModalTitle').textContent = item ? 'Edit Cabang' : 'Tambah Cabang';
-    document.getElementById('branchId').value = item ? item.id : '';
-    document.getElementById('branchCode').value = item ? item.code : '';
-    document.getElementById('branchName').value = item ? item.name : '';
-    document.getElementById('branchCity').value = item ? item.city : '';
-    document.getElementById('branchAddress').value = item ? item.address : '';
-    document.getElementById('branchPhone').value = item ? item.phone : '';
-    document.getElementById('branchManager').value = item ? item.manager : '';
-    document.getElementById('branchStatus').value = item ? item.status : 'active';
-    document.getElementById('branchNotes').value = item ? item.notes : '';
-    document.getElementById('branchModal').style.display = 'flex';
-}
-
-function closeBranchModal() {
-    document.getElementById('branchModal').style.display = 'none';
-}
-
-function saveBranch() {
-    const data = {
-        name: document.getElementById('branchName').value.trim(),
-        code: document.getElementById('branchCode').value.trim(),
-        city: document.getElementById('branchCity').value.trim(),
-        address: document.getElementById('branchAddress').value.trim(),
-        phone: document.getElementById('branchPhone').value.trim(),
-        manager: document.getElementById('branchManager').value.trim(),
-        status: document.getElementById('branchStatus').value,
-        notes: document.getElementById('branchNotes').value.trim(),
-        actorId: currentActorId()
-    };
-    if (!data.name) {
-        alert('Nama cabang wajib diisi.');
-        return;
-    }
-    const result = editingBranchId
-        ? ELIPS.updateBranch(editingBranchId, data)
-        : ELIPS.createBranch(data);
-    if (!result.ok) {
-        alert(result.message);
-        return;
-    }
-    closeBranchModal();
-    renderBranches();
-    ELIPS.toast(result.message);
-}
-
-function changeBranchStatus(id, status) {
-    const result = ELIPS.setBranchStatus(id, status);
-    if (!result.ok) {
-        alert(result.message);
-        return;
-    }
-    renderBranches();
-    ELIPS.toast(result.message);
-}
-
-function removeBranch(id) {
-    if (!confirm('Hapus cabang ini? Cabang yang masih dipakai kelas tidak dapat dihapus.')) return;
-    const result = ELIPS.deleteBranch(id);
-    if (!result.ok) {
-        alert(result.message);
-        return;
-    }
-    renderBranches();
-    ELIPS.toast(result.message);
-}
-
-// ---------- Predikat nilai (Phase 6) ----------
-function predicateRowHtml(range, index) {
-    const item = range || {};
-    return [
-        '<tr data-predicate-row>',
-        '<td><input type="text" class="form-input" data-field="letter" maxlength="4" style="width:70px;" value="' + ELIPS.escapeHtml(item.letter || '') + '"></td>',
-        '<td><input type="text" class="form-input" data-field="label" value="' + ELIPS.escapeHtml(item.label || '') + '" placeholder="Label predikat"></td>',
-        '<td><input type="number" class="form-input" data-field="minScore" min="0" max="100" step="0.01" style="width:110px;" value="' + (item.minScore === undefined ? '' : Number(item.minScore)) + '" oninput="updatePredicateCoverage()"></td>',
-        '<td><input type="number" class="form-input" data-field="maxScore" min="0" max="100" step="0.01" style="width:110px;" value="' + (item.maxScore === undefined ? '' : Number(item.maxScore)) + '" oninput="updatePredicateCoverage()"></td>',
-        '<td style="text-align:center;"><input type="checkbox" data-field="isActive"' + (item.isActive === false ? '' : ' checked') + ' onchange="updatePredicateCoverage()"></td>',
-        '<td><button type="button" class="btn btn-ghost" style="padding:0.25rem 0.5rem; color: var(--danger);" title="Hapus rentang" onclick="removePredicateRow(this)"><i class="bi bi-trash"></i></button></td>',
-        '</tr>'
-    ].join('');
-}
-
-function renderPredicates() {
-    const body = document.getElementById('predicateTableBody');
-    if (!body) return;
-    const ranges = ELIPS.getPredicateRanges().slice().sort(function (a, b) {
-        return Number(b.minScore) - Number(a.minScore);
-    });
-    body.innerHTML = ranges.map(predicateRowHtml).join('') ||
-        '<tr><td colspan="6" style="text-align:center; color: var(--text-secondary);">Belum ada rentang predikat.</td></tr>';
-    updatePredicateCoverage();
-}
-
-function addPredicateRow() {
-    const body = document.getElementById('predicateTableBody');
-    if (!body) return;
-    const empty = body.querySelector('td[colspan]');
-    if (empty) body.innerHTML = '';
-    const wrapper = document.createElement('tbody');
-    wrapper.innerHTML = predicateRowHtml({ letter: '', label: '', minScore: '', maxScore: '', isActive: true });
-    body.appendChild(wrapper.firstElementChild);
-    updatePredicateCoverage();
-}
-
-function removePredicateRow(button) {
-    const row = button.closest('[data-predicate-row]');
-    if (row) row.parentNode.removeChild(row);
-    updatePredicateCoverage();
-}
-
-function readPredicateForm() {
-    const rows = [];
-    document.querySelectorAll('#predicateTableBody [data-predicate-row]').forEach(function (row, index) {
-        rows.push({
-            letter: row.querySelector('[data-field="letter"]').value.trim(),
-            label: row.querySelector('[data-field="label"]').value.trim(),
-            minScore: row.querySelector('[data-field="minScore"]').value === '' ? null : Number(row.querySelector('[data-field="minScore"]').value),
-            maxScore: row.querySelector('[data-field="maxScore"]').value === '' ? null : Number(row.querySelector('[data-field="maxScore"]').value),
-            sortOrder: index + 1,
-            isActive: row.querySelector('[data-field="isActive"]').checked
-        });
-    });
-    return rows;
-}
-
-function updatePredicateCoverage() {
-    const target = document.getElementById('predicateCoverage');
-    if (!target) return;
-    const rows = readPredicateForm().filter(function (row) { return row.isActive; });
-    if (!rows.length) {
-        target.textContent = 'Tidak ada rentang aktif.';
-        target.style.color = 'var(--danger)';
-        return;
-    }
-    rows.sort(function (a, b) { return Number(a.minScore) - Number(b.minScore); });
-    let covered = 0;
-    let gap = false;
-    let overlap = false;
-    rows.forEach(function (row, index) {
-        if (row.minScore === null || row.maxScore === null || isNaN(row.minScore) || isNaN(row.maxScore)) {
-            gap = true;
-            return;
-        }
-        if (index === 0) {
-            covered = row.maxScore;
-            if (row.minScore > 0) gap = true;
-            return;
-        }
-        if (row.minScore <= rows[index - 1].maxScore) overlap = true;
-        else if (Math.round((row.minScore - rows[index - 1].maxScore) * 100) / 100 > 0.01) gap = true;
-        covered = Math.max(covered, row.maxScore);
-    });
-    const complete = !gap && !overlap && covered >= 100;
-    target.textContent = complete
-        ? 'Rentang predikat menutup skala 0-100 tanpa celah.'
-        : (overlap ? 'Rentang tumpang tindih.' : (gap ? 'Masih ada celah atau nilai kosong pada rentang.' : 'Rentang belum mencapai skor 100.'));
-    target.style.color = complete ? 'var(--success)' : 'var(--danger)';
-}
-
-function savePredicates() {
-    const result = ELIPS.savePredicateRanges({
-        ranges: readPredicateForm(),
-        actorId: currentActorId()
-    });
-    ELIPS.toast(result.message);
-    if (result.ok) renderPredicates();
-}
-
-function resetPredicateRanges() {
-    if (!window.confirm('Kembalikan rentang predikat ke default A-E?')) return;
-    const defaults = ELIPS.defaultPredicateRanges();
-    const result = ELIPS.savePredicateRanges({ ranges: defaults, actorId: currentActorId() });
-    ELIPS.toast(result.message);
-    if (result.ok) renderPredicates();
-}
-
-// ---------- FUNGSI SEMENTARA: reset seluruh data (api/maintenance.php) ----------
-var RESET_PHRASE = 'HAPUS SEMUA DATA';
-
-// Buang sisa data demo lama di browser (localStorage "elips_*") agar tidak
-// tampil kembali bila aplikasi sempat jatuh ke mode lokal.
-function clearStaleLocalData() {
-    try {
-        Object.keys(localStorage).forEach(function (key) {
-            if (key.indexOf('elips_') === 0 && key !== 'elips_session') {
-                localStorage.removeItem(key);
-            }
-        });
-    } catch (err) { /* abaikan */ }
-}
-
-function initResetData() {
-    var modal = document.getElementById('resetDataModal');
-    if (!modal) return;
-    var phrase = document.getElementById('resetPhrase');
-    var password = document.getElementById('resetPassword');
-    var confirmBtn = document.getElementById('resetDataConfirm');
-    var error = document.getElementById('resetDataError');
-
-    function showError(message) {
-        error.textContent = message || '';
-        error.hidden = !message;
-    }
-    function refresh() {
-        confirmBtn.disabled = phrase.value.trim() !== RESET_PHRASE || password.value === '';
-    }
-    function open() {
-        phrase.value = '';
-        password.value = '';
-        document.getElementById('resetKeepSettings').checked = false;
-        showError('');
-        refresh();
-        modal.hidden = false;
-        password.focus();
-    }
-    function close() { modal.hidden = true; }
-
-    document.getElementById('resetDataOpen').addEventListener('click', open);
-    document.getElementById('resetDataCancel').addEventListener('click', close);
-    modal.addEventListener('click', function (e) { if (e.target === modal) close(); });
-    document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !modal.hidden) close(); });
-    phrase.addEventListener('input', refresh);
-    password.addEventListener('input', refresh);
-
-    confirmBtn.addEventListener('click', function () {
-        showError('');
-        confirmBtn.disabled = true;
-        var result = ELIPS.api.call('system.resetData', {
-            password: password.value,
-            confirm: phrase.value.trim(),
-            keepSettings: document.getElementById('resetKeepSettings').checked
-        });
-        if (!result.ok) {
-            showError(result.message);
-            refresh();
-            return;
-        }
-        close();
-        ELIPS.toast(result.message);
-        clearStaleLocalData();
-        setTimeout(function () { window.location.reload(); }, 1200);
-    });
-}
-
+// ELIPS LMS - skrip halaman admin/settings.php (Pengaturan: Umum + Manajemen Cabang dengan peta)
+// Aksi: settings.general.get/save, settings.logo, settings.branches, branch.create/update/status/delete.
+// Peta: Leaflet + OpenStreetMap dimuat dari CDN saat dibutuhkan; bila gagal, koordinat tetap bisa diisi manual.
 document.addEventListener('DOMContentLoaded', function () {
     ELIPS.requireRole('admin');
-    renderBranches();
-    renderPredicates();
-    initResetData();
+    var user = ELIPS.getSessionUser();
+    if (!user || user.role !== 'admin') return;
+
+    var $ = function (id) { return document.getElementById(id); };
+    var esc = function (v) { return ELIPS.escapeHtml(v === null || v === undefined ? '' : String(v)); };
+    var base = (typeof window.ELIPS_BASE === 'string' ? window.ELIPS_BASE : '');
+
+    function call(action, payload, quiet) {
+        var res = ELIPS.api.call(action, payload || {});
+        if (!res || !res.ok) {
+            if (!quiet) ELIPS.toast((res && res.message) || 'Gagal memproses permintaan.', 'error');
+            return res || { ok: false, message: 'Gagal memproses permintaan.' };
+        }
+        return res;
+    }
+    function fmtDateTime(iso) {
+        if (!iso) return '';
+        var d = new Date(String(iso).replace(' ', 'T'));
+        if (isNaN(d.getTime())) return '';
+        return d.toLocaleString('id-ID', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+    }
+
+    // =============== UMUM ===============
+    var saved = null;      // data tersimpan terakhir dari server
+    var logoUrl = '';      // logo yang sedang berlaku (sudah tersimpan)
+
+    function logoHtml(url, size) {
+        if (!url) return '<i class="bi bi-mortarboard-fill"></i>';
+        return '<img src="' + esc(base + '/' + url.replace(/^\/+/, '')) + '" alt="" style="height:' + size + 'px;width:auto;max-width:170px;object-fit:contain;display:block">';
+    }
+    function paintLogo() {
+        $('stLogoBox').innerHTML = logoHtml(logoUrl, 56);
+        $('stPrevLogo').innerHTML = logoHtml(logoUrl, 22);
+        $('stLogoRemove').hidden = !logoUrl;
+    }
+    function counters() {
+        $('stDescN').textContent = $('stDesc').value.length + '/160';
+        $('stTagN').textContent = $('stTag').value.length + '/200';
+    }
+    function preview() {
+        $('stPrevName').textContent = $('stName').value.trim() || 'Nama aplikasi';
+        $('stPrevTag').textContent = $('stTag').value.trim();
+        $('stPrevEmail').textContent = $('stEmail').value.trim() || '-';
+        counters();
+    }
+    function fillForm(g) {
+        $('stName').value = g.name || '';
+        $('stEmail').value = g.email || '';
+        $('stDesc').value = g.description || '';
+        $('stTag').value = g.tagline || '';
+        logoUrl = g.logoUrl || '';
+        $('stSavedAt').textContent = g.updatedAt ? 'Disimpan ' + fmtDateTime(g.updatedAt) + (g.updatedBy ? ' oleh ' + g.updatedBy : '') : 'Belum pernah diubah';
+        paintLogo();
+        preview();
+    }
+    function showGenError(msg) { $('stError').textContent = msg || ''; $('stError').hidden = !msg; }
+
+    function loadGeneral() {
+        var res = call('settings.general.get', {}, true);
+        if (res.ok) { saved = res.data; fillForm(saved); }
+        else showGenError(res.message);
+    }
+    ['stName', 'stEmail', 'stDesc', 'stTag'].forEach(function (id) { $(id).addEventListener('input', preview); });
+
+    $('stForm').addEventListener('submit', function (e) {
+        e.preventDefault();
+        showGenError('');
+        var btn = $('stSave');
+        btn.disabled = true;
+        var res = call('settings.general.save', {
+            name: $('stName').value.trim(),
+            description: $('stDesc').value.trim(),
+            tagline: $('stTag').value.trim(),
+            email: $('stEmail').value.trim()
+        }, true);
+        btn.disabled = false;
+        if (!res.ok) { showGenError(res.message); return; }
+        saved = res.data;
+        fillForm(saved);
+        ELIPS.toast(res.message || 'Pengaturan umum disimpan.');
+    });
+    $('stCancel').addEventListener('click', function () { if (saved) { fillForm(saved); showGenError(''); } });
+
+    $('stLogoPick').addEventListener('click', function () { $('stLogoFile').click(); });
+    $('stLogoFile').addEventListener('change', function () {
+        var f = this.files && this.files[0];
+        this.value = '';
+        if (!f) return;
+        ELIPS.compressImage(f, { maxBytes: 1024 * 1024, maxDimension: 800 }).then(function (img) {
+            var res = call('settings.logo', { dataUrl: img.dataUrl }, true);
+            if (!res.ok) { showGenError(res.message); return; }
+            showGenError('');
+            logoUrl = res.data.logoUrl || '';
+            if (saved) saved.logoUrl = logoUrl;
+            paintLogo();
+            ELIPS.toast(img.compressed
+                ? 'Logo dikompres otomatis (' + ELIPS.formatSize(img.originalSize) + ' menjadi ' + ELIPS.formatSize(img.size) + ') dan diperbarui.'
+                : (res.message || 'Logo diperbarui.'));
+        }).catch(function (err) { showGenError(err.message); });
+    });
+    $('stLogoRemove').addEventListener('click', function () {
+        var res = call('settings.logo', { remove: true }, true);
+        if (!res.ok) { showGenError(res.message); return; }
+        showGenError('');
+        logoUrl = '';
+        if (saved) saved.logoUrl = '';
+        paintLogo();
+        ELIPS.toast(res.message || 'Logo dihapus.');
+    });
+
+    // =============== PETA ===============
+    var leafletState = 'idle'; // idle | loading | ready | failed
+    var leafletWaiters = [];
+    function withLeaflet(cb) {
+        if (window.L && window.L.map) { cb(true); return; }
+        leafletWaiters.push(cb);
+        if (leafletState === 'loading') return;
+        if (leafletState === 'failed') { flush(false); return; }
+        leafletState = 'loading';
+        var css = document.createElement('link');
+        css.rel = 'stylesheet';
+        css.href = 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css';
+        document.head.appendChild(css);
+        var js = document.createElement('script');
+        js.src = 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js';
+        js.onload = function () { leafletState = 'ready'; flush(true); };
+        js.onerror = function () { leafletState = 'failed'; flush(false); };
+        document.head.appendChild(js);
+        function flush(ok) { var w = leafletWaiters.slice(); leafletWaiters = []; w.forEach(function (f) { f(ok); }); }
+    }
+    var DEFAULT_CENTER = [-2.5, 118]; // Indonesia
+    function pin(active) {
+        return L.divIcon({ className: 'st-pin' + (active ? ' is-active' : ''), html: '<i></i>', iconSize: [30, 38], iconAnchor: [15, 36] });
+    }
+    function tiles(map) {
+        L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; OpenStreetMap' }).addTo(map);
+    }
+
+    // ---- peta ringkasan ----
+    var branches = [];
+    var selectedId = 0;
+    var viewMap = null, viewMarkers = {};
+
+    function hasGeo(b) { return b.latitude !== null && b.longitude !== null && b.latitude !== undefined; }
+
+    function paintViewMap() {
+        var host = $('stMap');
+        if (!branches.some(hasGeo)) {
+            if (viewMap) { viewMap.remove(); viewMap = null; viewMarkers = {}; }
+            host.classList.add('is-empty');
+            host.innerHTML = '<div class="st-map-empty"><i class="bi bi-geo-alt"></i><span>Belum ada cabang dengan titik lokasi.</span></div>';
+            return;
+        }
+        host.classList.remove('is-empty');
+        withLeaflet(function (ok) {
+            if (!ok) {
+                host.classList.add('is-empty');
+                host.innerHTML = '<div class="st-map-empty"><i class="bi bi-wifi-off"></i><span>Peta tidak dapat dimuat. Koordinat tetap tampil di bawah.</span></div>';
+                return;
+            }
+            if (!viewMap || !host.querySelector('.leaflet-container')) {
+                host.innerHTML = '';
+                viewMap = L.map(host, { scrollWheelZoom: false, zoomControl: true }).setView(DEFAULT_CENTER, 4);
+                tiles(viewMap);
+                viewMarkers = {};
+            }
+            Object.keys(viewMarkers).forEach(function (k) { viewMap.removeLayer(viewMarkers[k]); });
+            viewMarkers = {};
+            var pts = [];
+            branches.filter(hasGeo).forEach(function (b) {
+                var m = L.marker([b.latitude, b.longitude], { icon: pin(b.id === selectedId), title: b.name }).addTo(viewMap);
+                m.on('click', function () { select(b.id); });
+                viewMarkers[b.id] = m;
+                pts.push([b.latitude, b.longitude]);
+            });
+            setTimeout(function () {
+                viewMap.invalidateSize();
+                var sel = branches.filter(function (b) { return b.id === selectedId && hasGeo(b); })[0];
+                if (sel) viewMap.setView([sel.latitude, sel.longitude], 15);
+                else if (pts.length === 1) viewMap.setView(pts[0], 14);
+                else viewMap.fitBounds(pts, { padding: [30, 30], maxZoom: 14 });
+            }, 30);
+        });
+    }
+
+    function paintInfo() {
+        var b = branches.filter(function (x) { return x.id === selectedId; })[0];
+        var box = $('stMapInfo');
+        if (!b) { box.innerHTML = '<p class="st-hint">Pilih cabang pada tabel untuk melihat lokasinya.</p>'; return; }
+        box.innerHTML =
+            '<h3>' + esc(b.name) + '</h3>' +
+            '<p>' + esc(b.fullAddress || 'Alamat belum diisi') + '</p>' +
+            '<dl>' +
+            '<dt>Koordinat</dt><dd>' + (hasGeo(b) ? esc(b.latitude.toFixed(6) + ', ' + b.longitude.toFixed(6)) : 'Belum ditandai') + '</dd>' +
+            '<dt>Penanggung jawab</dt><dd>' + esc(b.manager || '-') + '</dd>' +
+            '<dt>Telepon</dt><dd>' + esc(b.phone || '-') + '</dd>' +
+            '<dt>Staf bulan ini</dt><dd>' + b.staffCount + '</dd>' +
+            '</dl>' +
+            (hasGeo(b) ? '<a class="st-osm" target="_blank" rel="noopener" href="https://www.openstreetmap.org/?mlat=' + b.latitude + '&mlon=' + b.longitude + '#map=16/' + b.latitude + '/' + b.longitude + '">Buka di OpenStreetMap <i class="bi bi-box-arrow-up-right"></i></a>' : '');
+    }
+
+    function select(id) {
+        selectedId = id;
+        renderBranches();
+        paintInfo();
+        Object.keys(viewMarkers).forEach(function (k) { viewMarkers[k].setIcon(pin(Number(k) === id)); });
+        var b = branches.filter(function (x) { return x.id === id; })[0];
+        if (b && hasGeo(b) && viewMap) viewMap.setView([b.latitude, b.longitude], 15);
+    }
+
+    // ---- tabel cabang ----
+    function renderBranches() {
+        var body = $('stBrBody');
+        if (!branches.length) {
+            body.innerHTML = '<tr><td colspan="5" class="st-empty">Belum ada cabang. Tambahkan cabang pertama.</td></tr>';
+            return;
+        }
+        body.innerHTML = branches.map(function (b) {
+            var active = b.status === 'active';
+            return '<tr class="st-row' + (b.id === selectedId ? ' is-selected' : '') + '" data-id="' + b.id + '">' +
+                '<td><div class="st-name">' + esc(b.name) + '</div><small>' + esc(b.code) + (b.manager ? ' · ' + esc(b.manager) : '') + '</small></td>' +
+                '<td class="st-addr"><div>' + esc(b.address || '-') + '</div><small>' + esc([b.subdistrict, b.city, b.province, b.postalCode].filter(Boolean).join(', ')) +
+                (hasGeo(b) ? '' : ' <span class="ar-chip is-mute">Tanpa titik</span>') + '</small></td>' +
+                '<td class="lm-r">' + b.classCount + '</td>' +
+                '<td><span class="ar-chip ' + (active ? 'is-ok' : 'is-mute') + '">' + (active ? 'Aktif' : 'Nonaktif') + '</span></td>' +
+                '<td class="st-act">' +
+                '<button type="button" class="btn btn-ghost" data-act="edit" title="Ubah cabang" aria-label="Ubah ' + esc(b.name) + '"><i class="bi bi-pencil"></i></button>' +
+                '<button type="button" class="btn btn-ghost" data-act="status" title="' + (active ? 'Nonaktifkan' : 'Aktifkan') + '" aria-label="' + (active ? 'Nonaktifkan' : 'Aktifkan') + ' ' + esc(b.name) + '"><i class="bi ' + (active ? 'bi-toggle-on' : 'bi-toggle-off') + '"></i></button>' +
+                '<button type="button" class="btn btn-ghost lm-danger" data-act="del" title="Hapus cabang" aria-label="Hapus ' + esc(b.name) + '"><i class="bi bi-trash"></i></button>' +
+                '</td></tr>';
+        }).join('');
+    }
+
+    function loadBranches(keepSelection) {
+        var res = call('settings.branches', {}, true);
+        if (!res.ok) {
+            $('stBrBody').innerHTML = '<tr><td colspan="5" class="st-empty">' + esc(res.message) + '</td></tr>';
+            return;
+        }
+        branches = res.data.branches || [];
+        if (!keepSelection || !branches.some(function (b) { return b.id === selectedId; })) {
+            var first = branches.filter(hasGeo)[0] || branches[0];
+            selectedId = first ? first.id : 0;
+        }
+        renderBranches();
+        paintInfo();
+        paintViewMap();
+    }
+
+    $('stBrBody').addEventListener('click', function (e) {
+        var tr = e.target.closest('tr[data-id]');
+        if (!tr) return;
+        var id = Number(tr.getAttribute('data-id'));
+        var btn = e.target.closest('button[data-act]');
+        if (!btn) { select(id); return; }
+        var b = branches.filter(function (x) { return x.id === id; })[0];
+        if (!b) return;
+        var act = btn.getAttribute('data-act');
+        if (act === 'edit') { openModal(b); return; }
+        if (act === 'status') {
+            var res = call('branch.status', { id: id, status: b.status === 'active' ? 'inactive' : 'active' });
+            if (res.ok) { ELIPS.toast(res.message); loadBranches(true); }
+        } else if (act === 'del') {
+            if (!window.confirm('Hapus cabang "' + b.name + '"? Cabang yang masih dipakai kelas tidak dapat dihapus.')) return;
+            var r2 = call('branch.delete', { id: id });
+            if (r2.ok) { ELIPS.toast(r2.message); loadBranches(false); }
+        }
+    });
+
+    // ---- modal tambah/ubah ----
+    var editId = 0, editMap = null, editMarker = null, modalOpener = null;
+    var F = { name: 'stBrName', code: 'stBrCode', manager: 'stBrManager', phone: 'stBrPhone', address: 'stBrAddress', subdistrict: 'stBrSub', city: 'stBrCity', province: 'stBrProv', postalCode: 'stBrPost', status: 'stBrStatus', notes: 'stBrNotes' };
+
+    function setPoint(lat, lng, fly) {
+        $('stLat').value = (lat === null || lat === '' ? '' : Number(lat).toFixed(6));
+        $('stLng').value = (lng === null || lng === '' ? '' : Number(lng).toFixed(6));
+        if (!editMap) return;
+        if (lat === null || lat === '') {
+            if (editMarker) { editMap.removeLayer(editMarker); editMarker = null; }
+            return;
+        }
+        var ll = [Number(lat), Number(lng)];
+        if (!editMarker) {
+            editMarker = L.marker(ll, { draggable: true, icon: pin(true) }).addTo(editMap);
+            editMarker.on('dragend', function () { var p = editMarker.getLatLng(); setPoint(p.lat, p.lng, false); });
+        } else editMarker.setLatLng(ll);
+        if (fly) editMap.setView(ll, Math.max(editMap.getZoom(), 15));
+    }
+    function typedPoint() {
+        var la = parseFloat(String($('stLat').value).replace(',', '.')), lo = parseFloat(String($('stLng').value).replace(',', '.'));
+        return (isNaN(la) || isNaN(lo)) ? null : [la, lo];
+    }
+    function readGeoFields() {
+        var p = typedPoint();
+        if (p && editMap) setPoint(p[0], p[1], true);
+    }
+    $('stLat').addEventListener('change', readGeoFields);
+    $('stLng').addEventListener('change', readGeoFields);
+    $('stGeoClear').addEventListener('click', function () { setPoint(null, null, false); });
+
+    function openModal(b) {
+        editId = b ? b.id : 0;
+        modalOpener = document.activeElement;
+        $('stBrModalTitle').textContent = b ? 'Ubah cabang' : 'Tambah cabang';
+        Object.keys(F).forEach(function (k) { $(F[k]).value = b ? (b[k] === null || b[k] === undefined ? '' : b[k]) : (k === 'status' ? 'active' : ''); });
+        $('stBrError').hidden = true;
+        $('stGeoQ').value = '';
+        $('stLat').value = b && hasGeo(b) ? b.latitude.toFixed(6) : '';
+        $('stLng').value = b && hasGeo(b) ? b.longitude.toFixed(6) : '';
+        $('stBrModal').hidden = false;
+        $('stBrName').focus();
+        var host = $('stMapEdit');
+        withLeaflet(function (ok) {
+            if (!ok) {
+                host.classList.add('is-empty');
+                host.innerHTML = '<div class="st-map-empty"><i class="bi bi-wifi-off"></i><span>Peta tidak dapat dimuat. Isi lintang dan bujur secara manual.</span></div>';
+                return;
+            }
+            host.classList.remove('is-empty');
+            if (editMap) { editMap.remove(); editMap = null; editMarker = null; }
+            host.innerHTML = '';
+            editMap = L.map(host, { scrollWheelZoom: true }).setView(DEFAULT_CENTER, 4);
+            tiles(editMap);
+            editMap.on('click', function (ev) { setPoint(ev.latlng.lat, ev.latlng.lng, false); });
+            var p = typedPoint();
+            if (p) { setPoint(p[0], p[1], false); editMap.setView(p, 16); }
+            setTimeout(function () { editMap.invalidateSize(); }, 60);
+        });
+    }
+    function closeModal() {
+        $('stBrModal').hidden = true;
+        if (editMap) { editMap.remove(); editMap = null; editMarker = null; }
+        if (modalOpener && modalOpener.focus) modalOpener.focus();
+    }
+    $('stBrAdd').addEventListener('click', function () { openModal(null); });
+    $('stBrClose').addEventListener('click', closeModal);
+    $('stBrCancel').addEventListener('click', closeModal);
+    $('stBrModal').addEventListener('click', function (e) { if (e.target === $('stBrModal')) closeModal(); });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !$('stBrModal').hidden) closeModal(); });
+
+    // pencarian alamat (Nominatim / OpenStreetMap)
+    function geoSearch() {
+        var q = $('stGeoQ').value.trim();
+        if (!q) {
+            q = [$('stBrAddress').value, $('stBrSub').value, $('stBrCity').value, $('stBrProv').value, $('stBrPost').value].map(function (s) { return s.trim(); }).filter(Boolean).join(', ');
+        }
+        if (!q) { $('stGeoHint').textContent = 'Ketik alamat atau tempat yang dicari.'; return; }
+        $('stGeoHint').textContent = 'Mencari lokasi…';
+        fetch('https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=id&q=' + encodeURIComponent(q), { headers: { 'Accept': 'application/json' } })
+            .then(function (r) { return r.json(); })
+            .then(function (list) {
+                if (!list || !list.length) { $('stGeoHint').textContent = 'Lokasi tidak ditemukan. Klik langsung pada peta untuk menandai.'; return; }
+                setPoint(parseFloat(list[0].lat), parseFloat(list[0].lon), true);
+                $('stGeoHint').textContent = 'Ditemukan: ' + list[0].display_name + '. Seret pin bila perlu disesuaikan.';
+            })
+            .catch(function () { $('stGeoHint').textContent = 'Pencarian tidak dapat dijalankan. Klik peta atau isi koordinat manual.'; });
+    }
+    $('stGeoGo').addEventListener('click', geoSearch);
+    $('stGeoQ').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); geoSearch(); } });
+
+    $('stBrSave').addEventListener('click', function () {
+        var data = {};
+        Object.keys(F).forEach(function (k) { data[k] = $(F[k]).value.trim(); });
+        var err = $('stBrError');
+        if (!data.name) { err.textContent = 'Nama cabang wajib diisi.'; err.hidden = false; return; }
+        var p = typedPoint();
+        if (($('stLat').value.trim() || $('stLng').value.trim()) && !p) { err.textContent = 'Lintang dan bujur harus berupa angka.'; err.hidden = false; return; }
+        data.latitude = p ? p[0] : null;
+        data.longitude = p ? p[1] : null;
+        err.hidden = true;
+        $('stBrSave').disabled = true;
+        var res = editId ? call('branch.update', { id: editId, data: data }, true) : call('branch.create', data, true);
+        $('stBrSave').disabled = false;
+        if (!res.ok) { err.textContent = res.message; err.hidden = false; return; }
+        var newId = (res.data && res.data.id) ? Number(res.data.id) : editId;
+        closeModal();
+        ELIPS.toast(res.message || 'Cabang disimpan.');
+        selectedId = newId || selectedId;
+        loadBranches(true);
+    });
+
+    loadGeneral();
+    loadBranches(false);
 });

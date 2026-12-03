@@ -1,8 +1,8 @@
-<header class="navbar">
+<?php /* Direktori: partials/navbar/public.php */ ?><header class="navbar">
     <div class="container nav-container">
         <div class="nav-brand">
-            <i class="bi bi-mortarboard-fill brand-icon"></i>
-            <span class="brand-text">ELIPS LMS</span>
+            <?= brand_icon('<i class="bi bi-mortarboard-fill brand-icon"></i>') ?>
+            <span class="brand-text"><?= e(brand_name()) ?></span>
         </div>
         <nav class="nav-menu" id="navMenu">
             <a href="<?= url('index.php') ?>" class="nav-link<?= nav_active('index.php') ?>">Beranda</a>

@@ -29,11 +29,12 @@ $__menu = [
         ['attendance-recap', 'calendar2-check', 'Rekap Absensi', null],
         ['shifts', 'clock-history', 'Shift Karyawan', null],
         ['letters', 'envelope-paper', 'Surat Menyurat', null],
-        ['notifications', 'envelope', 'Notifikasi', null],
     ]],
     ['id' => 'sistem', 'label' => 'Sistem', 'icon' => 'sliders', 'items' => [
         ['audit', 'clock-history', 'Audit Trail', null],
         ['settings', 'gear', 'Pengaturan', null],
+        ['grading-certificates', 'award', 'Nilai & Sertifikat', null],
+        ['reset', 'arrow-counterclockwise', 'Reset', null],
     ]],
 ];
 $__badgeMeta = [
@@ -58,8 +59,8 @@ $__renderLink = function (array $it) use ($__badges, $__badgeMeta): void {
 <aside class="dashboard-sidebar" id="dashboardSidebar">
 <?php if ($__glass): ?>
     <a href="<?= url('admin/dashboard.php') ?>" class="dashboard-brand">
-        <i class="bi bi-mortarboard-fill"></i>
-        <span>ELIPS LMS</span>
+        <?= brand_icon('<i class="bi bi-mortarboard-fill"></i>', 30) ?>
+        <span><?= e(brand_name()) ?></span>
     </a>
 <?php endif; ?>
     <div class="dashboard-sidebar-header">
@@ -108,3 +109,17 @@ $__renderLink = function (array $it) use ($__badges, $__badgeMeta): void {
 <?php if ($__glass): ?>
 <script src="<?= asset('js/dashboard-nav.js') ?>" defer></script>
 <?php endif; ?>
+
+<!-- Ikon pemberitahuan mengambang: siswa baru, bukti bayar, verifikasi sertifikat -->
+<link rel="stylesheet" href="<?= asset('css/alerts-fab.css') ?>">
+<div class="af-root" id="alertFab">
+    <div class="af-panel" role="dialog" aria-label="Pemberitahuan admin" hidden>
+        <div class="af-head">
+            <div><h2>Perlu tindakan</h2><span class="af-sub">Memuat…</span></div>
+            <button type="button" class="af-close" aria-label="Tutup pemberitahuan"><i class="bi bi-x-lg"></i></button>
+        </div>
+        <div class="af-body"></div>
+    </div>
+    <button type="button" class="af-btn" aria-label="Pemberitahuan" aria-expanded="false"><i class="bi bi-bell-fill"></i><span class="af-badge" hidden>0</span></button>
+</div>
+<script src="<?= asset('js/alerts-fab.js') ?>" defer></script>

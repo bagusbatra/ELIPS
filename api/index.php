@@ -13,6 +13,7 @@ require __DIR__ . '/snapshot.php';
 require __DIR__ . '/actions.php';
 require __DIR__ . '/self_service.php';
 require __DIR__ . '/user_activity.php';
+require __DIR__ . '/alerts.php';
 
 if (session_status() === PHP_SESSION_NONE) {
     session_set_cookie_params([
@@ -61,6 +62,15 @@ try {
         ]);
     }
 
+    // Pemberitahuan ikon mengambang (admin): siswa baru, bukti bayar, sertifikat.
+    if ($action === 'alerts') {
+        elips_json_response([
+            'ok' => true,
+            'message' => '',
+            'data' => elips_admin_alerts(elips_session_user()),
+        ]);
+    }
+
     // Bukti pembayaran: berkas, bukan JSON.
     if ($action === 'tutor.document') {
         elips_tutor_document_send((int) ($_GET['id'] ?? 0));
@@ -87,7 +97,8 @@ try {
         'tutor.document.remove', 'tutor.activationComplete',
         'cert.queue', 'cert.registry', 'cert.issue', 'cert.mine', 'cert.verify',
         'payment.markPaid', 'payment.verify', 'payment.void', 'payment.settings.get', 'payment.settings.save',
-        'payment.summary', 'payment.target.save', 'report.daily', 'report.log', 'shift.board', 'shift.copy', 'attendance.board',
+        'payment.summary', 'payment.target.save', 'report.daily', 'report.log', 'shift.board', 'shift.copy', 'attendance.board', 'letter.stats', 'letter.certificates', 'letter.list',
+        'settings.general.get', 'settings.general.save', 'settings.logo', 'settings.branches',
         'user.activity', 'account.password', 'request.leave.list', 'request.leave.create', 'request.leave.cancel',
         'request.overtime.list', 'request.overtime.create', 'request.overtime.cancel',
     ];

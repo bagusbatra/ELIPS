@@ -1,4 +1,5 @@
 <?php
+// Direktori: includes/bootstrap.php
 declare(strict_types=1);
 
 // ============================================================
@@ -46,3 +47,4 @@ define('BASE_URL', elips_detect_base_url());
 require_once __DIR__ . '/helpers.php';
 require_once __DIR__ . '/layout.php';
 require_once __DIR__ . '/auth.php';
+require_once __DIR__ . '/identity.php';

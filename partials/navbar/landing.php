@@ -1,9 +1,9 @@
-<?php $lpHome = is_current('index.php') ? '' : url('index.php'); ?>
+<?php /* Direktori: partials/navbar/landing.php */ ?><?php $lpHome = is_current('index.php') ? '' : url('index.php'); ?>
 <header class="lp-nav" id="lpNav">
     <div class="lp-nav-bar">
-        <a href="<?= url('index.php') ?>" class="lp-brand" aria-label="ELIPS LMS, ke Beranda">
-            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 9l10-5 10 5-10 5z"/><path d="M6 11.5V16c0 1.5 3 3 6 3s6-1.5 6-3v-4.5"/><path d="M22 9v6"/></svg>
-            <span>ELIPS LMS</span>
+        <a href="<?= url('index.php') ?>" class="lp-brand" aria-label="<?= e(brand_name()) ?>, ke Beranda">
+            <?php ob_start(); ?><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 9l10-5 10 5-10 5z"/><path d="M6 11.5V16c0 1.5 3 3 6 3s6-1.5 6-3v-4.5"/><path d="M22 9v6"/></svg><?php echo brand_icon(ob_get_clean(), 32); ?>
+            <span><?= e(brand_name()) ?></span>
         </a>
         <nav class="lp-menu" id="navMenu" aria-label="Menu utama">
             <a href="<?= url('index.php') ?>" class="lp-menu-link<?= is_current('index.php') ? ' is-current' : '' ?>" data-section="beranda"<?= is_current('index.php') ? ' aria-current="location"' : '' ?>>Beranda</a>

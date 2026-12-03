@@ -3,10 +3,10 @@
         <div class="footer-content">
             <div class="footer-brand">
                 <div class="nav-brand">
-                    <i class="bi bi-mortarboard-fill brand-icon"></i>
-                    <span class="brand-text">ELIPS LMS</span>
+                    <?= brand_icon('<i class="bi bi-mortarboard-fill brand-icon"></i>') ?>
+                    <span class="brand-text"><?= e(brand_name()) ?></span>
                 </div>
-                <p class="footer-desc">Platform Learning Management System untuk pelatihan dan kursus.</p>
+                <p class="footer-desc"><?= e(elips_identity()['description']) ?></p>
             </div>
             <div class="footer-links">
                 <div class="footer-column">
@@ -23,7 +23,7 @@
             </div>
         </div>
         <div class="footer-bottom">
-            <p>&copy; 2026 ELIPS LMS. All rights reserved.</p>
+            <p>&copy; 2026 <?= e(brand_name()) ?>. All rights reserved.</p>
         </div>
     </div>
 </footer>
