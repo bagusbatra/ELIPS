@@ -18,19 +18,21 @@ document.addEventListener('DOMContentLoaded', function () {
         penilaian: { label: 'Penilaian', entities: ['grade', 'grade_scheme', 'grade_component', 'predicate', 'certificate'] },
         pengguna: { label: 'Pengguna', entities: ['user', 'user_device', 'password_reset_link'] },
         karyawan: { label: 'Karyawan', entities: ['staff_attendance', 'staff_shift', 'letter'] },
+        sistem: { label: 'Sistem', entities: ['system'] },
         marketing: { label: 'Marketing', entities: ['marketing_campaign', 'marketing_task', 'marketing_lead', 'marketing_followup', 'marketing_target'] }
     };
-    var EXTRA_ENTITY_LABELS = { password_reset_link: 'Link Reset Sandi' };
+    var EXTRA_ENTITY_LABELS = { password_reset_link: 'Link Reset Sandi', system: 'Sistem' };
+    var EXTRA_ACTION_LABELS = { reset: 'Reset Data' };
 
     // Aksi yang dianggap perlu ditinjau admin. Ubah daftar ini bila kebijakannya berbeda.
-    var SENSITIVE_ACTIONS = ['delete', 'correct', 'revoke', 'finalize', 'exempt'];
+    var SENSITIVE_ACTIONS = ['delete', 'correct', 'revoke', 'finalize', 'exempt', 'reset'];
 
     // Warna badge aksi (kelas ar-chip dari dashboard-glass.css).
     var TONE = {
         create: 'ok', publish: 'ok', approve: 'ok', confirm: 'ok',
         update: 'info', grade: 'info', submit: 'info', assign: 'info', predicate: 'info',
         status: 'warn', unpublish: 'warn', unconfirm: 'warn', revision: 'warn',
-        delete: 'bad', correct: 'bad', revoke: 'bad', finalize: 'bad', exempt: 'bad',
+        delete: 'bad', correct: 'bad', revoke: 'bad', finalize: 'bad', exempt: 'bad', reset: 'bad',
         attendance: 'purple'
     };
     var ROLE_LABEL = { admin: 'Admin', instruktur: 'Tentor', peserta: 'Peserta', karyawan: 'Karyawan', sistem: 'Sistem' };
@@ -40,7 +42,7 @@ document.addEventListener('DOMContentLoaded', function () {
     // ---------- util ----------
     function roleLabel(role) { return ROLE_LABEL[role] || 'Sistem'; }
     function entityLabel(entity) { return ELIPS.AUDIT_ENTITY_LABELS[entity] || EXTRA_ENTITY_LABELS[entity] || entity || '-'; }
-    function actionLabel(action) { return ELIPS.auditActionLabel(action); }
+    function actionLabel(action) { return EXTRA_ACTION_LABELS[action] || ELIPS.auditActionLabel(action); }
     function domainOf(entity) {
         for (var key in DOMAINS) {
             if (DOMAINS[key].entities.indexOf(entity) !== -1) return key;
@@ -96,6 +98,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
         h = '<option value="">Semua aksi</option>';
         Object.keys(ELIPS.AUDIT_ACTION_LABELS).forEach(function (k) { h += option(k, ELIPS.AUDIT_ACTION_LABELS[k]); });
+        Object.keys(EXTRA_ACTION_LABELS).forEach(function (k) { h += option(k, EXTRA_ACTION_LABELS[k]); });
         $('auAction').innerHTML = h;
 
         var current = $('auActor').value;

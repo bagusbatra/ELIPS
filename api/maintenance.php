@@ -3,27 +3,122 @@
 declare(strict_types=1);
 
 // ============================================================
-// ELIPS LMS - FUNGSI SEMENTARA: reset seluruh data
+// ELIPS LMS - FUNGSI SEMENTARA: reset data (selektif per kelompok)
 //
-// Menghapus semua data kecuali akun admin (baris users ber-role
-// admin). Hanya untuk masa uji/persiapan sebelum dipakai nyata.
+// Admin memilih kelompok data yang dihapus. Kelompok yang bergantung pada
+// kelompok lain (mis. Kursus -> Kelas -> Pendaftaran kelas -> Nilai) ikut
+// terpilih otomatis (closure dari 'requires'), sehingga tidak ada data yatim.
+// Akun admin tidak pernah dihapus. Penghapusan berjalan dalam satu transaksi:
+// gagal di tengah = tidak ada yang berubah.
 //
-// Cara menonaktifkan: set variabel lingkungan ELIPS_ALLOW_DATA_RESET=0
-// atau hapus file ini beserta baris require & case 'system.resetData'
-// di api/actions.php dan bagian "Zona Berbahaya" di admin/settings.php.
+// Aksi: system.resetPreview (hitung data per kelompok), system.resetData (hapus).
+// Cara menonaktifkan: set ELIPS_ALLOW_DATA_RESET=0, atau hapus file ini beserta
+// baris require dan case 'system.resetPreview' / 'system.resetData' di api/actions.php.
 // ============================================================
 
 const ELIPS_RESET_CONFIRM_PHRASE = 'HAPUS SEMUA DATA';
-
-/** Tabel pengaturan yang boleh dipertahankan bila admin memilih "pertahankan pengaturan". */
-function elips_reset_settings_tables(): array
-{
-    return ['app_settings', 'categories', 'branches', 'predicate_ranges', 'grade_schemes', 'grade_scheme_components'];
-}
+const ELIPS_RESET_PARTIAL_PHRASE = 'HAPUS DATA TERPILIH';
 
 function elips_reset_is_enabled(): bool
 {
     return getenv('ELIPS_ALLOW_DATA_RESET') !== '0';
+}
+
+/**
+ * Kelompok data, diurutkan sesuai urutan penghapusan (anak sebelum induk, agar
+ * relasi RESTRICT aman). 'tables' ditulis anak lebih dulu. 'where' membatasi baris
+ * per tabel, 'role' menghapus akun ber-role itu, 'dirs' folder berkas unggahan.
+ * 'requires' = kelompok yang harus ikut terhapus bila kelompok ini dihapus.
+ */
+function elips_reset_groups(): array
+{
+    $nonAdmin = "user_id IN (SELECT id FROM users WHERE role <> 'admin')";
+    return [
+        'audit' => ['section' => 'Sistem', 'label' => 'Log audit', 'hint' => 'Riwayat Audit Trail. Satu entri baru mencatat reset ini.',
+            'tables' => ['audit_logs'], 'requires' => []],
+        'notif' => ['section' => 'Sistem', 'label' => 'Notifikasi', 'hint' => 'Outbox notifikasi email simulasi.',
+            'tables' => ['notifications'], 'requires' => []],
+        'sesi' => ['section' => 'Sistem', 'label' => 'Perangkat, token, dan permintaan sandi', 'hint' => 'Perangkat "ingat saya", link aktivasi, dan permintaan reset sandi milik non-admin.',
+            'tables' => ['password_reset_requests', 'account_tokens', 'user_devices', 'user_last_login'],
+            'where' => ['password_reset_requests' => $nonAdmin, 'account_tokens' => $nonAdmin, 'user_devices' => $nonAdmin, 'user_last_login' => $nonAdmin], 'requires' => []],
+        'surat' => ['section' => 'Karyawan dan marketing', 'label' => 'Surat menyurat', 'hint' => 'Arsip surat masuk dan surat keluar.',
+            'tables' => ['letters'], 'requires' => []],
+        'marketing' => ['section' => 'Karyawan dan marketing', 'label' => 'Data marketing', 'hint' => 'Campaign, lead, follow-up, target, task, dan klien.',
+            'tables' => ['marketing_followups', 'marketing_tasks', 'marketing_clients', 'marketing_leads', 'marketing_targets', 'marketing_campaigns'], 'requires' => []],
+        'absensi_karyawan' => ['section' => 'Karyawan dan marketing', 'label' => 'Absensi, shift, cuti, dan lembur karyawan', 'hint' => 'Termasuk foto absensi yang tersimpan di database.',
+            'tables' => ['staff_attendances', 'staff_shifts', 'staff_leave_requests', 'staff_overtime_requests'], 'requires' => []],
+        'pembayaran' => ['section' => 'Keuangan', 'label' => 'Tagihan dan pembayaran', 'hint' => 'Invoice, pembayaran, dan berkas bukti bayar.',
+            'tables' => ['payments', 'invoices'], 'dirs' => ['storage/payment-proofs'], 'requires' => []],
+        'pendaftaran' => ['section' => 'Akademik', 'label' => 'Pendaftaran publik', 'hint' => 'Data calon siswa dari formulir "Daftar Sekarang".',
+            'tables' => ['course_registrations'], 'requires' => []],
+        'sertifikat' => ['section' => 'Penilaian dan sertifikat', 'label' => 'Sertifikat', 'hint' => 'Sertifikat dan nomor urut penerbitan (kembali ke awal).',
+            'tables' => ['certificates'], 'requires' => []],
+        'nilai' => ['section' => 'Penilaian dan sertifikat', 'label' => 'Nilai dan rapor', 'hint' => 'Nilai akhir, komponen nilai, koreksi, dan pengiriman rapor.',
+            'tables' => ['grade_corrections', 'grade_component_scores', 'grades', 'final_dispatches', 'final_grades'], 'requires' => []],
+        'tugas_ujian' => ['section' => 'Penilaian dan sertifikat', 'label' => 'Tugas dan ujian', 'hint' => 'Tugas, pengumpulan, penilaian tugas, ujian, dan hasilnya.',
+            'tables' => ['submission_reviews', 'submission_files', 'submissions', 'assignment_rubrics', 'assignment_files', 'assignments', 'exam_results', 'exam_participants', 'exams'], 'requires' => []],
+        'presensi' => ['section' => 'Akademik', 'label' => 'Presensi kelas', 'hint' => 'Kehadiran siswa dan koreksinya.',
+            'tables' => ['attendance_corrections', 'attendances'], 'requires' => []],
+        'progres' => ['section' => 'Akademik', 'label' => 'Progres belajar', 'hint' => 'Materi yang sudah ditandai selesai.',
+            'tables' => ['class_lesson_progress', 'class_material_progress', 'completed_lessons'], 'requires' => []],
+        'enrollments' => ['section' => 'Akademik', 'label' => 'Pendaftaran kelas (enrollment)', 'hint' => 'Siswa yang terdaftar di kelas.',
+            'tables' => ['enrollments'], 'requires' => ['nilai', 'tugas_ujian', 'presensi', 'progres', 'sertifikat']],
+        'kelas' => ['section' => 'Akademik', 'label' => 'Kelas dan angkatan', 'hint' => 'Kelas, sesi, materi tambahan, skema penilaian kelas, dan riwayat tentor.',
+            'tables' => ['class_instructor_histories', 'class_materials', 'class_material_settings', 'grade_scheme_components', 'grade_schemes', 'class_sessions', 'classes'],
+            'requires' => ['enrollments']],
+        'kursus' => ['section' => 'Akademik', 'label' => 'Kursus dan kurikulum', 'hint' => 'Kursus, versi kurikulum, modul, materi, dan gambar kursus.',
+            'tables' => ['curriculum_change_log', 'final_templates', 'lesson_details', 'lesson_materials', 'lesson_tasks', 'lessons', 'modules', 'curriculum_versions', 'courses'],
+            'dirs' => ['assets/uploads/courses'], 'requires' => ['kelas', 'pendaftaran', 'progres', 'sertifikat', 'nilai', 'tugas_ujian']],
+        'akun_siswa' => ['section' => 'Akun', 'label' => 'Akun siswa', 'hint' => 'Akun peserta dan biodatanya. Nomor induk mulai dari awal.',
+            'tables' => ['student_profiles'], 'role' => 'peserta', 'unit' => 'akun', 'requires' => ['enrollments', 'pembayaran', 'progres']],
+        'akun_tentor' => ['section' => 'Akun', 'label' => 'Akun tentor', 'hint' => 'Akun tentor, profil, dan dokumennya. Kelas yang diampu kehilangan tentor.',
+            'tables' => ['tutor_documents', 'tutor_profiles'], 'role' => 'instruktur', 'dirs' => ['storage/tutor-docs'], 'unit' => 'akun', 'requires' => []],
+        'akun_karyawan' => ['section' => 'Akun', 'label' => 'Akun karyawan', 'hint' => 'Akun karyawan beserta absensi dan data marketing miliknya.',
+            'tables' => [], 'role' => 'karyawan', 'unit' => 'akun', 'requires' => ['absensi_karyawan', 'marketing']],
+        'pengaturan' => ['section' => 'Pengaturan', 'label' => 'Pengaturan aplikasi', 'hint' => 'Identitas dan logo, rekening bank, target, cabang, kategori, dan predikat nilai. Biasanya dipertahankan.',
+            'tables' => ['app_settings', 'categories', 'branches', 'predicate_ranges'], 'requires' => []],
+    ];
+}
+
+/** Kelompok terpilih + semua kelompok yang bergantung padanya (transitif). */
+function elips_reset_closure(array $keys, array $groups): array
+{
+    $seen = [];
+    $stack = array_values(array_intersect($keys, array_keys($groups)));
+    while ($stack) {
+        $key = array_pop($stack);
+        if (isset($seen[$key])) {
+            continue;
+        }
+        $seen[$key] = true;
+        foreach ($groups[$key]['requires'] as $dep) {
+            $stack[] = $dep;
+        }
+    }
+    // Urutan eksekusi mengikuti urutan definisi kelompok.
+    return array_values(array_filter(array_keys($groups), static function ($k) use ($seen) { return isset($seen[$k]); }));
+}
+
+function elips_reset_existing_tables(PDO $db): array
+{
+    $rows = $db->query(
+        "SELECT TABLE_NAME FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_TYPE = 'BASE TABLE'"
+    )->fetchAll(PDO::FETCH_COLUMN);
+    return array_fill_keys(array_map('strval', $rows), true);
+}
+
+function elips_reset_count_dir(string $dir): int
+{
+    if (!is_dir($dir)) {
+        return 0;
+    }
+    $count = 0;
+    foreach (scandir($dir) ?: [] as $name) {
+        if ($name !== '.' && $name !== '..' && $name !== '.htaccess' && $name !== '.gitkeep' && is_file($dir . '/' . $name)) {
+            $count++;
+        }
+    }
+    return $count;
 }
 
 /** Hapus isi folder unggahan (kecuali .htaccess). Mengembalikan jumlah berkas terhapus. */
@@ -45,6 +140,72 @@ function elips_reset_clear_dir(string $dir): int
     return $count;
 }
 
+/** @return array{0:int,1:int} [jumlah baris/akun, jumlah berkas] */
+function elips_reset_count_group(PDO $db, array $group, array $existing): array
+{
+    $rows = 0;
+    if (!empty($group['role'])) {
+        $stmt = $db->prepare('SELECT COUNT(*) FROM users WHERE role = ?');
+        $stmt->execute([$group['role']]);
+        $rows = (int) $stmt->fetchColumn();
+    } else {
+        foreach ($group['tables'] as $table) {
+            if (!isset($existing[$table])) {
+                continue;
+            }
+            $where = $group['where'][$table] ?? '';
+            $rows += (int) $db->query("SELECT COUNT(*) FROM `$table`" . ($where !== '' ? " WHERE $where" : ''))->fetchColumn();
+        }
+    }
+    $files = 0;
+    foreach ($group['dirs'] ?? [] as $dir) {
+        $files += elips_reset_count_dir(dirname(__DIR__) . '/' . $dir);
+    }
+    return [$rows, $files];
+}
+
+/** Daftar kelompok + jumlah data saat ini, untuk halaman Reset. */
+function elips_action_system_reset_preview(array $p): array
+{
+    elips_require_admin();
+    $db = elips_db();
+    $groups = elips_reset_groups();
+    $existing = elips_reset_existing_tables($db);
+
+    $list = [];
+    foreach ($groups as $key => $group) {
+        [$rows, $files] = elips_reset_count_group($db, $group, $existing);
+        $requires = array_values(array_diff(elips_reset_closure([$key], $groups), [$key]));
+        $list[] = [
+            'key' => $key,
+            'section' => $group['section'],
+            'label' => $group['label'],
+            'hint' => $group['hint'],
+            'count' => $rows,
+            'unit' => $group['unit'] ?? 'baris',
+            'files' => $files,
+            'requires' => $requires,
+        ];
+    }
+
+    $last = null;
+    if (isset($existing['audit_logs'])) {
+        $row = $db->query("SELECT actor_name, created_at FROM audit_logs WHERE action = 'reset' AND entity = 'system' ORDER BY id DESC LIMIT 1")->fetch();
+        if ($row) {
+            $last = ['actor' => (string) $row['actor_name'], 'at' => elips_iso($row['created_at'])];
+        }
+    }
+
+    return elips_ok('', [
+        'enabled' => elips_reset_is_enabled(),
+        'phraseAll' => ELIPS_RESET_CONFIRM_PHRASE,
+        'phrasePartial' => ELIPS_RESET_PARTIAL_PHRASE,
+        'admins' => (int) $db->query("SELECT COUNT(*) FROM users WHERE role = 'admin'")->fetchColumn(),
+        'last' => $last,
+        'groups' => $list,
+    ]);
+}
+
 function elips_action_system_reset_data(array $p): array
 {
     $actor = elips_require_admin();
@@ -58,8 +219,25 @@ function elips_action_system_reset_data(array $p): array
         return elips_fail('Terlalu banyak percobaan. Coba lagi dalam ' . ceil($wait / 60) . ' menit.');
     }
 
-    if (trim((string) ($p['confirm'] ?? '')) !== ELIPS_RESET_CONFIRM_PHRASE) {
-        return elips_fail('Ketik "' . ELIPS_RESET_CONFIRM_PHRASE . '" persis untuk melanjutkan.');
+    $groups = elips_reset_groups();
+    if (isset($p['groups']) && is_array($p['groups'])) {
+        $picked = array_map('strval', $p['groups']);
+    } else {
+        // Kompatibel dengan versi lama: semua data, opsional mempertahankan pengaturan.
+        $picked = array_keys($groups);
+        if (!empty($p['keepSettings'])) {
+            $picked = array_values(array_diff($picked, ['pengaturan']));
+        }
+    }
+    $effective = elips_reset_closure($picked, $groups);
+    if (!$effective) {
+        return elips_fail('Pilih minimal satu kelompok data.');
+    }
+
+    $isAll = count($effective) === count($groups);
+    $phrase = $isAll ? ELIPS_RESET_CONFIRM_PHRASE : ELIPS_RESET_PARTIAL_PHRASE;
+    if (trim((string) ($p['confirm'] ?? '')) !== $phrase) {
+        return elips_fail('Ketik "' . $phrase . '" persis untuk melanjutkan.');
     }
 
     $db = elips_db();
@@ -72,66 +250,87 @@ function elips_action_system_reset_data(array $p): array
     }
     elips_rate_limit_clear('reset_data', $key);
 
-    $keepSettings = !empty($p['keepSettings']);
-    $keep = $keepSettings ? elips_reset_settings_tables() : [];
-
-    $tables = $db->query(
-        "SELECT TABLE_NAME FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_TYPE = 'BASE TABLE'"
-    )->fetchAll(PDO::FETCH_COLUMN);
-
-    $summary = ['tables' => 0, 'rows' => 0, 'users' => 0, 'files' => 0];
-    $wiped = [];
-    $db->exec('SET FOREIGN_KEY_CHECKS = 0');
-    try {
-        foreach ($tables as $table) {
-            $table = (string) $table;
-            if ($table === 'users' || in_array($table, $keep, true)) {
-                continue;
-            }
-            if (!preg_match('/^[A-Za-z0-9_]+$/', $table)) {
-                continue;
-            }
-            $summary['rows'] += (int) $db->query("SELECT COUNT(*) FROM `$table`")->fetchColumn();
-            $db->exec("TRUNCATE TABLE `$table`");
-            $wiped[] = $table;
-            $summary['tables']++;
+    $existing = elips_reset_existing_tables($db);
+    $summary = ['groups' => count($effective), 'rows' => 0, 'users' => 0, 'files' => 0];
+    foreach ($effective as $k) {
+        [$rows] = elips_reset_count_group($db, $groups[$k], $existing);
+        if (empty($groups[$k]['role'])) {
+            $summary['rows'] += $rows;
+        } else {
+            $summary['users'] += $rows;
         }
-
-        // Semua akun selain admin dihapus; akun admin (termasuk kata sandinya) tetap.
-        $summary['users'] = (int) $db->exec("DELETE FROM users WHERE role <> 'admin'");
-        $db->exec("ALTER TABLE users AUTO_INCREMENT = 1");
-    } catch (PDOException $e) {
-        // Tampilkan sebab sebenarnya ke admin (aksi ini hanya untuk admin).
-        error_log('[ELIPS] reset data gagal: ' . $e->getMessage());
-        return elips_fail('Reset data gagal di tengah jalan: ' . $e->getMessage() . ' Jalankan ulang untuk melanjutkan.');
-    } finally {
-        $db->exec('SET FOREIGN_KEY_CHECKS = 1');
     }
 
-    // Verifikasi: tidak boleh ada sisa data selain akun admin.
-    $left = (int) $db->query("SELECT COUNT(*) FROM users WHERE role <> 'admin'")->fetchColumn();
-    foreach ($wiped as $table) {
-        $left += (int) $db->query("SELECT COUNT(*) FROM `$table`")->fetchColumn();
+    $touched = [];
+    $db->beginTransaction();
+    try {
+        foreach ($effective as $k) {
+            $group = $groups[$k];
+            foreach ($group['tables'] as $table) {
+                if (!isset($existing[$table])) {
+                    continue;
+                }
+                $where = $group['where'][$table] ?? '';
+                $db->exec("DELETE FROM `$table`" . ($where !== '' ? " WHERE $where" : ''));
+                $touched[] = $table;
+            }
+            if (!empty($group['role'])) {
+                $del = $db->prepare('DELETE FROM users WHERE role = ?');
+                $del->execute([$group['role']]);
+                $touched[] = 'users';
+            }
+        }
+        // Penomoran dimulai dari awal hanya bila datanya memang habis.
+        if (in_array('akun_siswa', $effective, true) && isset($existing['counters'])) {
+            $db->exec("UPDATE counters SET value = 0 WHERE name = 'student_number'");
+        }
+        if (in_array('sertifikat', $effective, true) && isset($existing['certificate_seq'])) {
+            $db->exec('UPDATE certificate_seq SET `last_value` = 0 WHERE id = 1');
+        }
+        $db->commit();
+    } catch (Throwable $e) {
+        if ($db->inTransaction()) {
+            $db->rollBack();
+        }
+        error_log('[ELIPS] reset data dibatalkan: ' . $e->getMessage());
+        return elips_fail('Reset dibatalkan dan tidak ada data yang berubah. Penyebab: ' . $e->getMessage());
+    }
+
+    // Verifikasi: kelompok terpilih harus kosong.
+    $left = 0;
+    foreach ($effective as $k) {
+        [$rows] = elips_reset_count_group($db, $groups[$k], $existing);
+        $left += $rows;
+    }
+    // Penomoran ID kembali ke awal untuk tabel yang kosong (MySQL menyesuaikan sendiri bila masih ada baris).
+    foreach (array_unique($touched) as $table) {
+        try {
+            $db->exec("ALTER TABLE `$table` AUTO_INCREMENT = 1");
+        } catch (Throwable $e) {
+            // tabel tanpa AUTO_INCREMENT; abaikan
+        }
     }
     if ($left > 0) {
         return elips_fail('Reset belum bersih: masih ada ' . $left . ' baris tersisa. Jalankan ulang.');
     }
 
     $root = dirname(__DIR__);
-    $summary['files'] += elips_reset_clear_dir($root . '/storage/payment-proofs');
-    $summary['files'] += elips_reset_clear_dir($root . '/assets/uploads/courses');
-    $summary['files'] += elips_reset_clear_dir($root . '/storage/tutor-docs');
+    foreach ($effective as $k) {
+        foreach ($groups[$k]['dirs'] ?? [] as $dir) {
+            $summary['files'] += elips_reset_clear_dir($root . '/' . $dir);
+        }
+    }
 
+    $labels = array_map(static function ($k) use ($groups) { return $groups[$k]['label']; }, $effective);
     elips_audit(
-        'reset', 'system', null, 'Reset data',
-        'Menghapus seluruh data (' . $summary['rows'] . ' baris di ' . $summary['tables'] . ' tabel, '
-            . $summary['users'] . ' akun non-admin, ' . $summary['files'] . ' berkas)'
-            . ($keepSettings ? ', pengaturan dipertahankan.' : '.'),
+        'reset', 'system', null, $isAll ? 'Reset semua data' : 'Reset data terpilih',
+        'Menghapus ' . $summary['rows'] . ' baris, ' . $summary['users'] . ' akun, dan ' . $summary['files']
+            . ' berkas. Kelompok: ' . implode(', ', $labels) . '.',
         $actor
     );
 
     return elips_ok(
-        'Data berhasil dibersihkan: ' . $summary['users'] . ' akun non-admin dan ' . $summary['rows'] . ' baris data dihapus.',
+        'Data terpilih dihapus: ' . $summary['users'] . ' akun dan ' . $summary['rows'] . ' baris data.',
         $summary
     );
 }

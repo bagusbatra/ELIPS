@@ -115,6 +115,8 @@ function elips_dispatch_core(string $action, array $payload): array
             return elips_action_tp_final_send($payload);
         case 'system.resetData':
             return elips_action_system_reset_data($payload);
+        case 'system.resetPreview':
+            return elips_action_system_reset_preview($payload);
         case 'course.classes':
             return elips_action_course_classes($payload);
         case 'course.register':

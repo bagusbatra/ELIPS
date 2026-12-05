@@ -1,0 +1,59 @@
+/* Direktori: assets/css/reset.css */
+/*
+ * Reset data (admin/reset.php). Melengkapi dashboard-glass.css; us-*, rp-*, sh-board-head, form-*
+ * dipakai ulang dari sana. Hanya kelas khusus halaman ini (awalan rs-) yang ditambah.
+ * Menggantikan danger-zone.css untuk halaman ini.
+ */
+body.dash-glass .rs-main { padding-bottom: 2.5rem; }
+body.dash-glass .rs-main .us-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; flex-wrap: wrap; }
+body.dash-glass .rs-main .us-header > div:first-child { flex: 1 1 420px; min-width: 0; }
+
+body.dash-glass .rs-head-chips { display: flex; gap: 0.5rem; flex-wrap: wrap; align-items: center; }
+body.dash-glass .rs-chip { display: inline-flex; align-items: center; padding: 0.375rem 0.75rem; border-radius: 999px; background: #efe8df; color: var(--dg-muted); font-size: 0.8125rem; font-weight: 700; }
+body.dash-glass .rs-chip.is-ok { background: #e3f4ea; color: #14683a; }
+body.dash-glass .rs-chip.is-bad { background: #fde4e4; color: #9b1c1c; }
+
+body.dash-glass .rs-grid { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(300px, 1fr); gap: 1.25rem; align-items: start; }
+body.dash-glass .rs-list, body.dash-glass .rs-side { padding: 1.25rem; }
+body.dash-glass .rs-presets { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+body.dash-glass .rs-presets .btn { min-height: 38px; padding: 0 0.875rem; font-size: 0.8125rem; }
+
+body.dash-glass .rs-table { min-width: 560px; }
+body.dash-glass .rs-table th.rs-r, body.dash-glass .rs-table td.rs-r { text-align: right; }
+body.dash-glass .rs-table td { vertical-align: top; }
+body.dash-glass .rs-sec th { padding: 0.625rem 0.875rem; background: #fffaf4; color: var(--dg-orange-deep); font-size: 0.75rem; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; }
+body.dash-glass .rs-ck { width: 52px; }
+body.dash-glass .rs-ck input { width: 22px; height: 22px; margin: 0; accent-color: var(--dg-orange); cursor: pointer; }
+body.dash-glass .rs-ck input:disabled { cursor: not-allowed; }
+body.dash-glass .rs-ck input:focus-visible { outline: 3px solid var(--dg-ink); outline-offset: 2px; }
+body.dash-glass .rs-table label { display: block; cursor: pointer; }
+body.dash-glass .rs-table label b { color: var(--dg-ink); }
+body.dash-glass .rs-table small { display: block; font-size: 0.8125rem; color: var(--dg-muted); }
+body.dash-glass .rs-row { transition: background 0.2s; }
+body.dash-glass .rs-row:hover { background: #fffaf4; }
+body.dash-glass .rs-row.is-on { background: #fff1f0; }
+body.dash-glass .rs-why { display: block; margin-top: 0.25rem; font-size: 0.8125rem; font-weight: 700; color: #9b1c1c; }
+body.dash-glass .rs-nw { white-space: nowrap; }
+
+body.dash-glass .rs-side { position: sticky; top: 1rem; background: #fff1f0; box-shadow: inset 0 0 0 1px #f4c9c9, var(--dg-glass-shadow); }
+body.dash-glass .rs-side .dashboard-section-title { color: #9b1c1c; }
+body.dash-glass .rs-sum { margin: 0.75rem 0; display: grid; gap: 0; }
+body.dash-glass .rs-sum > div { display: flex; justify-content: space-between; gap: 0.75rem; padding: 0.625rem 0; border-top: 1px solid #f4c9c9; }
+body.dash-glass .rs-sum dt { color: var(--dg-muted); }
+body.dash-glass .rs-sum dd { margin: 0; font-weight: 800; color: var(--dg-ink); font-variant-numeric: tabular-nums; }
+body.dash-glass .rs-note { margin: 0 0 0.75rem; padding: 0.625rem 0.75rem; border-radius: 12px; background: #fff; color: var(--dg-ink); font-size: 0.8125rem; line-height: 1.5; }
+body.dash-glass .rs-note[hidden] { display: none; }
+body.dash-glass .rs-keep { margin: 0 0 1rem; font-size: 0.8125rem; color: var(--dg-muted); }
+body.dash-glass .rs-error { margin: 0 0 0.75rem; padding: 0.625rem 0.75rem; border-radius: 12px; background: #fde4e4; color: #9b1c1c; font-weight: 700; font-size: 0.875rem; }
+body.dash-glass .rs-error[hidden] { display: none; }
+body.dash-glass .rs-side code { padding: 0.125rem 0.375rem; border-radius: 6px; background: #fde4e4; color: #9b1c1c; }
+
+body.dash-glass .rs-danger { width: 100%; justify-content: center; min-height: 48px; border: 1.5px solid #c62828; border-radius: 999px; background: #c62828; color: #fff; font-weight: 800; cursor: pointer; transition: background 0.2s, box-shadow 0.2s, transform 0.2s; }
+body.dash-glass .rs-danger:hover:not(:disabled) { background: #a81f1f; box-shadow: 0 12px 24px -10px rgba(198, 40, 40, 0.65); transform: translateY(-1px); }
+body.dash-glass .rs-danger:focus-visible { outline: 3px solid var(--dg-ink); outline-offset: 2px; }
+body.dash-glass .rs-danger:disabled { opacity: 0.45; cursor: not-allowed; }
+
+@media (max-width: 1000px) {
+    body.dash-glass .rs-grid { grid-template-columns: minmax(0, 1fr); }
+    body.dash-glass .rs-side { position: static; }
+}

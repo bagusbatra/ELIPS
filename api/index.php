@@ -99,7 +99,7 @@ try {
         'payment.markPaid', 'payment.verify', 'payment.void', 'payment.settings.get', 'payment.settings.save',
         'payment.summary', 'payment.target.save', 'report.daily', 'report.log', 'shift.board', 'shift.copy', 'attendance.board', 'letter.stats', 'letter.certificates', 'letter.list',
         'settings.general.get', 'settings.general.save', 'settings.logo', 'settings.branches','settings.certificate.get','settings.certificate.save','settings.certificate.preview',
-        'user.activity', 'account.password', 'request.leave.list', 'request.leave.create', 'request.leave.cancel',
+        'user.activity', 'account.password', 'system.resetPreview', 'request.leave.list', 'request.leave.create', 'request.leave.cancel',
         'request.overtime.list', 'request.overtime.create', 'request.overtime.cancel',
     ];
     // Portal tentor (tp.*) dan halaman publikasi (cp.*) memuat datanya sendiri per halaman, tanpa snapshot.
