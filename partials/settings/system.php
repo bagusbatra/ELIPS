@@ -1,13 +1,14 @@
 <?php
 // Direktori: partials/settings/system.php
-// Isi halaman Pengaturan (admin): Umum (identitas aplikasi) dan Manajemen Cabang (alamat lengkap + peta).
+// Isi halaman Pengaturan (admin): Umum (identitas aplikasi), Gambar Hero dan Foto Profil (display.php),
+// dan Manajemen Cabang (alamat lengkap + peta).
 // Diisi oleh assets/js/pages/admin/settings.js.
 ?>
         <main class="dashboard-main us-main st-main">
             <div class="dashboard-header us-header">
                 <div>
                     <h1 class="dashboard-title">Pengaturan</h1>
-                    <p class="dashboard-subtitle">Identitas aplikasi yang tampil di navbar dan beranda, serta cabang beserta alamat dan lokasinya di peta.</p>
+                    <p class="dashboard-subtitle">Identitas aplikasi dan gambar yang tampil di beranda, serta cabang beserta alamat dan lokasinya di peta.</p>
                 </div>
             </div>
 
@@ -74,6 +75,8 @@
                     </aside>
                 </div>
             </section>
+
+<?php include __DIR__ . '/display.php'; ?>
 
             <section class="dashboard-section us-card st-branches" aria-labelledby="stBrTitle">
                 <div class="sh-board-head">

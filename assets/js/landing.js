@@ -1,3 +1,4 @@
+// Direktori: assets/js/landing.js
 // ============================================================
 // ELIPS LMS - landing.js
 // Perilaku khusus halaman awal (index.php):
@@ -348,7 +349,9 @@
             }
         }
 
-        // ---------- 5. Hero carousel: 3 foto, crossfade tiap 10 detik ----------
+        // ---------- 5. Hero carousel ----------
+        // Jumlah gambar, lama tampil, lama transisi, dan animasi dibaca dari atribut data-* di
+        // index.php (Pengaturan > Gambar Hero Beranda). Tanpa atribut: pudar silang tiap 10 detik.
         var heroStage = document.querySelector('[data-hero-slides]');
         var heroSlides = heroStage
             ? Array.prototype.slice.call(heroStage.querySelectorAll('.lp-hero-slide'))
@@ -356,12 +359,17 @@
         if (heroSlides.length > 1) {
             var slideIndex = 0;
             var slideTimer = null;
-            var slideDelay = 10000;
+            var slideDelay = Math.max(3000, parseInt(heroStage.getAttribute('data-interval'), 10) || 10000);
+            var slideFade = Math.max(300, parseInt(heroStage.getAttribute('data-transition'), 10) || 1200);
+            var pauseOnHover = heroStage.getAttribute('data-pause') !== '0';
             var reduceMotion = window.matchMedia
                 && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
             var showSlide = function (next) {
-                heroSlides[slideIndex].classList.remove('is-active');
+                var leaving = heroSlides[slideIndex];
+                leaving.classList.remove('is-active');
+                leaving.classList.add('is-leaving');
+                window.setTimeout(function () { leaving.classList.remove('is-leaving'); }, slideFade + 60);
                 slideIndex = (next + heroSlides.length) % heroSlides.length;
                 heroSlides[slideIndex].classList.add('is-active');
             };
@@ -377,10 +385,12 @@
                 slideTimer = null;
             };
 
-            heroStage.addEventListener('mouseenter', stopSlides);
-            heroStage.addEventListener('mouseleave', startSlides);
-            heroStage.addEventListener('focusin', stopSlides);
-            heroStage.addEventListener('focusout', startSlides);
+            if (pauseOnHover) {
+                heroStage.addEventListener('mouseenter', stopSlides);
+                heroStage.addEventListener('mouseleave', startSlides);
+                heroStage.addEventListener('focusin', stopSlides);
+                heroStage.addEventListener('focusout', startSlides);
+            }
             document.addEventListener('visibilitychange', function () {
                 if (document.hidden) stopSlides();
                 else startSlides();

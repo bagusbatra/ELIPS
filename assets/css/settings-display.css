@@ -1,0 +1,98 @@
+/* Direktori: assets/css/settings-display.css */
+/*
+ * Pengaturan > Gambar Hero Beranda, Foto Section Profil, dan jendela potong gambar
+ * (image-crop.js). Melengkapi dashboard-glass.css; us-*, sh-board-head, form-*, dg-modal,
+ * st-hint, st-logo-btns dipakai ulang dari sana. Kelas khusus: hm-* (halaman) dan ic-* (jendela potong).
+ */
+body.dash-glass .hm-card { padding: 1.25rem; }
+body.dash-glass .hm-ratio { display: inline-flex; align-items: center; gap: 0.375rem; padding: 0.375rem 0.75rem; border-radius: 999px; background: var(--dg-tint); color: #7a3a04; font-size: 0.8125rem; font-weight: 700; white-space: nowrap; }
+body.dash-glass .hm-ratio-sm { align-self: center; font-size: 0.75rem; }
+body.dash-glass .hm-top { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 1.5rem; align-items: start; margin-top: 1rem; }
+body.dash-glass .hm-set .form-group { margin-bottom: 1rem; }
+body.dash-glass .hm-chips { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+body.dash-glass .hm-chip { min-height: 44px; padding: 0 1rem; border-radius: 999px; border: 1.5px solid var(--dg-line); background: #fff; color: var(--dg-ink); font: 600 0.875rem 'Inter', sans-serif; cursor: pointer; transition: background 0.2s, border-color 0.2s; }
+body.dash-glass .hm-chip:hover { border-color: #e3cfb8; }
+body.dash-glass .hm-chip.is-on { border-color: var(--dg-ink); background: var(--dg-tint); }
+body.dash-glass .hm-chip:focus-visible { outline: 3px solid var(--dg-ink); outline-offset: 2px; }
+body.dash-glass .hm-rw { display: flex; justify-content: space-between; align-items: baseline; gap: 0.75rem; }
+body.dash-glass .hm-rw .form-label { margin-bottom: 0.25rem; }
+body.dash-glass .hm-rw output { font-weight: 800; color: var(--dg-ink); font-variant-numeric: tabular-nums; }
+body.dash-glass .hm-minmax { font-size: 0.75rem; color: var(--dg-muted); }
+body.dash-glass .hm-set input[type=range] { width: 100%; accent-color: var(--dg-orange); height: 28px; }
+body.dash-glass .hm-set input[type=range]:disabled { opacity: 0.45; }
+body.dash-glass .hm-check { display: flex; gap: 0.625rem; align-items: flex-start; cursor: pointer; line-height: 1.45; }
+body.dash-glass .hm-check input { width: 20px; height: 20px; margin: 2px 0 0; accent-color: var(--dg-orange); flex: none; }
+body.dash-glass .hm-check small { display: block; color: var(--dg-muted); font-size: 0.8125rem; }
+
+/* Pratinjau: meniru animasi beranda (fade, slide, zoom, none) dengan nilai dari pengaturan */
+body.dash-glass .hm-prev { position: relative; aspect-ratio: 16 / 9; border-radius: 16px; overflow: hidden; background: #f3e6d4; box-shadow: inset 0 0 0 1px var(--dg-line); --hm-t: 1.2s; --hm-cycle: 7.2s; }
+body.dash-glass .hm-ps { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; }
+body.dash-glass .hm-prev-shade { position: absolute; inset: 0; pointer-events: none; background: linear-gradient(180deg, rgba(42, 23, 8, 0.4), rgba(42, 23, 8, 0) 30%, rgba(42, 23, 8, 0) 60%, rgba(42, 23, 8, 0.35)); }
+body.dash-glass .hm-prev-empty { position: absolute; inset: 0; display: grid; place-items: center; padding: 1rem; text-align: center; color: var(--dg-muted); font-weight: 600; }
+body.dash-glass .hm-prev[data-anim="fade"] .hm-ps, body.dash-glass .hm-prev[data-anim="zoom"] .hm-ps { transition: opacity var(--hm-t) ease; }
+body.dash-glass .hm-prev[data-anim="fade"] .hm-ps.is-active, body.dash-glass .hm-prev[data-anim="zoom"] .hm-ps.is-active { opacity: 1; }
+body.dash-glass .hm-prev[data-anim="zoom"] .hm-ps.is-active { animation: hm-zoom var(--hm-cycle) ease-out both; }
+body.dash-glass .hm-prev[data-anim="zoom"] .hm-ps.is-leaving { opacity: 0; }
+body.dash-glass .hm-prev[data-anim="slide"] .hm-ps { opacity: 1; translate: 100% 0; transition: none; }
+body.dash-glass .hm-prev[data-anim="slide"] .hm-ps.is-active { translate: 0 0; transition: translate var(--hm-t) ease; }
+body.dash-glass .hm-prev[data-anim="slide"] .hm-ps.is-leaving { translate: -100% 0; transition: translate var(--hm-t) ease; }
+body.dash-glass .hm-prev[data-anim="none"] .hm-ps.is-active { opacity: 1; }
+@keyframes hm-zoom { from { scale: 1; } to { scale: 1.08; } }
+
+body.dash-glass .hm-list-head { display: flex; justify-content: space-between; align-items: baseline; gap: 0.75rem; flex-wrap: wrap; margin: 1.5rem 0 0.75rem; padding-top: 1rem; border-top: 1px solid var(--dg-line); }
+body.dash-glass .hm-h3 { margin: 0; font-size: 1rem; font-weight: 700; color: var(--dg-ink); }
+body.dash-glass .hm-slides { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 1rem; }
+body.dash-glass .hm-slides.is-busy { opacity: 0.6; pointer-events: none; }
+body.dash-glass .hm-slide { display: flex; flex-direction: column; gap: 0.5rem; min-width: 0; }
+body.dash-glass .hm-thumb { position: relative; aspect-ratio: 16 / 9; border-radius: 14px; overflow: hidden; background: #f3e6d4; box-shadow: inset 0 0 0 1px var(--dg-line); }
+body.dash-glass .hm-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+body.dash-glass .hm-num { position: absolute; left: 8px; top: 8px; width: 28px; height: 28px; border-radius: 50%; background: var(--dg-ink); color: #fff; display: grid; place-items: center; font-weight: 700; font-size: 0.8125rem; }
+body.dash-glass .hm-slide-meta { display: flex; flex-direction: column; gap: 0.125rem; font-size: 0.8125rem; color: var(--dg-muted); }
+body.dash-glass .hm-slide-meta b { color: var(--dg-ink); font-size: 0.9375rem; }
+body.dash-glass .hm-note { display: inline-block; margin-top: 0.25rem; padding: 0.25rem 0.625rem; border-radius: 999px; background: #e3f4ea; color: #14683a; font-weight: 700; font-size: 0.75rem; align-self: flex-start; }
+body.dash-glass .hm-note.hm-bad { background: #fde4e4; color: #9b1c1c; }
+body.dash-glass .hm-alt { height: 40px; font-size: 0.8125rem; }
+body.dash-glass .hm-acts { display: flex; gap: 0.375rem; flex-wrap: wrap; }
+body.dash-glass .hm-acts .btn { min-height: 36px; font-size: 0.8125rem; }
+body.dash-glass .hm-ic { width: 36px; padding: 0; justify-content: center; }
+body.dash-glass .hm-tx { padding: 0 0.75rem; }
+body.dash-glass .hm-del { color: #9b1c1c; }
+body.dash-glass .hm-add { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.375rem; min-height: 190px; padding: 1rem; border: 2px dashed #e0b883; border-radius: 16px; background: rgba(255, 255, 255, 0.65); text-align: center; color: var(--dg-muted); font-size: 0.8125rem; line-height: 1.4; cursor: pointer; transition: background 0.2s, border-color 0.2s; }
+body.dash-glass .hm-add b { color: var(--dg-ink); font-size: 0.9375rem; }
+body.dash-glass .hm-add:hover, body.dash-glass .hm-add.is-over { background: var(--dg-tint); border-color: var(--dg-orange); }
+body.dash-glass .hm-add:focus-visible { outline: 3px solid var(--dg-ink); outline-offset: 2px; }
+
+body.dash-glass .hm-prof { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 1.5rem; margin-top: 1rem; align-items: start; }
+body.dash-glass .hm-prof-img { max-width: 520px; aspect-ratio: 4 / 3; border-radius: 28px; overflow: hidden; background: #f3e6d4; box-shadow: inset 0 0 0 1px var(--dg-line); }
+body.dash-glass .hm-prof-img img { width: 100%; height: 100%; object-fit: cover; display: block; }
+body.dash-glass .hm-prof-side { display: flex; flex-direction: column; gap: 0.75rem; min-width: 0; }
+body.dash-glass .hm-prof-info { margin: 0; display: flex; flex-direction: column; gap: 0.25rem; color: var(--dg-muted); font-size: 0.875rem; }
+body.dash-glass .hm-prof-info b { color: var(--dg-ink); font-size: 1rem; }
+
+body.dash-glass .hm-savebar { position: sticky; bottom: 0.75rem; z-index: 5; display: flex; justify-content: space-between; align-items: center; gap: 0.75rem; flex-wrap: wrap; padding: 0.75rem 1.25rem; border-radius: 20px; background: rgba(255, 255, 255, 0.92); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.9), 0 12px 32px rgba(154, 70, 7, 0.2); backdrop-filter: blur(10px); }
+body.dash-glass .hm-dirty { font-weight: 700; color: #8a4205; }
+body.dash-glass .hm-dirty[hidden] { display: none; }
+body.dash-glass .hm-bar-btns { display: flex; gap: 0.5rem; margin-left: auto; }
+
+/* Jendela potong gambar (image-crop.js). Modal dibuat lewat JS di body (yang memakai kelas dash-glass). */
+body.dash-glass .ic-card { max-width: 680px; }
+body.dash-glass .ic-stage { position: relative; width: 100%; overflow: hidden; border-radius: 14px; background: #2a1708; cursor: grab; touch-action: none; user-select: none; }
+body.dash-glass .ic-stage.is-drag { cursor: grabbing; }
+body.dash-glass .ic-stage:focus-visible { outline: 3px solid var(--dg-orange); outline-offset: 2px; }
+body.dash-glass .ic-stage img { position: absolute; left: 0; top: 0; max-width: none; transform-origin: 0 0; pointer-events: none; }
+body.dash-glass .ic-grid { position: absolute; inset: 0; pointer-events: none; box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.85); background:
+    linear-gradient(90deg, transparent calc(33.333% - 0.5px), rgba(255, 255, 255, 0.5) calc(33.333% - 0.5px), rgba(255, 255, 255, 0.5) calc(33.333% + 0.5px), transparent calc(33.333% + 0.5px), transparent calc(66.666% - 0.5px), rgba(255, 255, 255, 0.5) calc(66.666% - 0.5px), rgba(255, 255, 255, 0.5) calc(66.666% + 0.5px), transparent calc(66.666% + 0.5px)),
+    linear-gradient(180deg, transparent calc(33.333% - 0.5px), rgba(255, 255, 255, 0.5) calc(33.333% - 0.5px), rgba(255, 255, 255, 0.5) calc(33.333% + 0.5px), transparent calc(33.333% + 0.5px), transparent calc(66.666% - 0.5px), rgba(255, 255, 255, 0.5) calc(66.666% - 0.5px), rgba(255, 255, 255, 0.5) calc(66.666% + 0.5px), transparent calc(66.666% + 0.5px)); }
+body.dash-glass .ic-zoom { display: flex; align-items: center; gap: 0.75rem; margin-top: 0.875rem; }
+body.dash-glass .ic-zoom label { font-weight: 600; font-size: 0.875rem; }
+body.dash-glass .ic-zoom input { flex: 1; accent-color: var(--dg-orange); height: 28px; }
+body.dash-glass .ic-zoom output { min-width: 3.5ch; text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; }
+body.dash-glass .ic-info { margin: 0.5rem 0 0; font-size: 0.8125rem; color: var(--dg-muted); }
+body.dash-glass .ic-info.is-bad { color: #9b1c1c; font-weight: 700; }
+
+@media (max-width: 1000px) {
+    body.dash-glass .hm-top, body.dash-glass .hm-prof { grid-template-columns: minmax(0, 1fr); }
+}
+@media (prefers-reduced-motion: reduce) {
+    body.dash-glass .hm-chip, body.dash-glass .hm-add { transition: none; }
+}

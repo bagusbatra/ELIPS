@@ -401,6 +401,12 @@ function elips_dispatch_core(string $action, array $payload): array
             return elips_action_settings_general_save($payload);
         case 'settings.logo':
             return elips_action_settings_logo($payload);
+        case 'settings.home.get':
+           return elips_action_settings_home_get($payload);
+        case 'settings.home.upload':
+           return elips_action_settings_home_upload($payload);
+        case 'settings.home.save':
+           return elips_action_settings_home_save($payload);
         case 'settings.certificate.get':
             return elips_action_settings_certificate_get($payload);
         case 'settings.certificate.save':
@@ -8378,4 +8384,5 @@ require_once __DIR__ . '/shifts_board.php';
 require_once __DIR__ . '/attendance_board.php';
 require_once __DIR__ . '/letters_board.php';
 require_once __DIR__ . '/system_settings.php';
+require_once __DIR__ . '/home_media.php';
 require_once __DIR__ . '/attendance_rules.php';

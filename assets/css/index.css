@@ -2766,3 +2766,48 @@ body.landing::before {
     .landing-top .lp-hero-facts .lp-hero-fact strong { font-size: 9.5px; line-height: 1.2; letter-spacing: -0.02em; overflow-wrap: normal; }
     .landing-top .lp-hero-facts .lp-hero-fact-sub { display: none; }
 }
+
+
+
+/* Direktori: assets/css/index.css (TAMBAHKAN di bagian paling akhir berkas) */
+/* ---------- Hero: animasi dan kecepatan dari Pengaturan > Gambar Hero Beranda ----------
+   Atribut data-anim (fade | slide | zoom | none) dan variabel --lp-hero-t (lama transisi) serta
+   --lp-hero-cycle (lama tampil + transisi) diisi index.php. Memakai properti individual
+   translate dan scale agar tidak bentrok dengan transform parallax pada .lp-hero-slide. */
+.landing .lp-hero-slide {
+    transition: opacity var(--lp-hero-t, 1.2s) var(--lp-ease);
+}
+.landing .lp-hero-slides[data-anim="none"] .lp-hero-slide {
+    transition: none;
+}
+.landing .lp-hero-slides[data-anim="zoom"] .lp-hero-slide.is-active {
+    animation: lp-hero-zoom var(--lp-hero-cycle, 11.2s) ease-out both;
+}
+@keyframes lp-hero-zoom {
+    from { scale: 1; }
+    to { scale: 1.08; }
+}
+.landing .lp-hero-slides[data-anim="slide"] {
+    overflow: hidden;
+}
+.landing .lp-hero-slides[data-anim="slide"] .lp-hero-slide {
+    opacity: 1;
+    translate: 100% 0;
+    transition: none;
+}
+.landing .lp-hero-slides[data-anim="slide"] .lp-hero-slide.is-active {
+    translate: 0 0;
+    transition: translate var(--lp-hero-t, 1.2s) var(--lp-ease);
+}
+.landing .lp-hero-slides[data-anim="slide"] .lp-hero-slide.is-leaving {
+    translate: -100% 0;
+    transition: translate var(--lp-hero-t, 1.2s) var(--lp-ease);
+}
+@media (prefers-reduced-motion: reduce) {
+    .landing .lp-hero-slides[data-anim="zoom"] .lp-hero-slide.is-active {
+        animation: none;
+    }
+    .landing .lp-hero-slides[data-anim="slide"] .lp-hero-slide {
+        translate: none;
+    }
+}

@@ -2,6 +2,14 @@
 // Direktori: index.php
 require_once __DIR__ . '/includes/bootstrap.php';
 $identity = elips_identity();
+// Gambar hero dan foto profil dari Pengaturan; bila gagal dibaca, beranda memakai gambar bawaan.
+$homeMedia = ['hero' => ['slides' => [], 'interval' => 10, 'transition' => 1.2, 'animation' => 'fade', 'pauseOnHover' => true], 'profile' => ['file' => '', 'alt' => 'Suasana kegiatan belajar di ELIPS']];
+try {
+    require_once ELIPS_ROOT . '/api/home_media.php';
+    $homeMedia = elips_home_media_public();
+} catch (Throwable $e) {
+    error_log('[ELIPS gambar beranda] ' . $e->getMessage());
+}
 $page = [
     'title' => $identity['name'] . ' - Platform Pelatihan dan Kursus Bersertifikat',
     'description' => $identity['description'],
@@ -41,27 +49,40 @@ layout('page', $page);
     </div>
 
     <main>
-        <!-- Hero: tiga foto bergantian dengan crossfade 10 detik.
-             Animasi diatur landing.js dan berhenti saat kursor berada di atas foto. -->
+        <!-- Hero: gambar bergantian; jumlah, urutan, kecepatan, dan animasi dari Pengaturan (data-* di bawah).
+             Tanpa pengaturan: tiga gambar bawaan, pudar silang 10 detik. Diatur landing.js; berhenti saat kursor di atas foto. -->
         <section class="lp-hero" aria-label="Foto utama">
             <h1 class="sr-only"><?= e($identity['name']) ?>: pelatihan terarah dengan sertifikat yang dapat diverifikasi</h1>
             <div class="lp-hero-frame">
-                <div class="lp-hero-slides" data-hero-slides>
-                    <img class="lp-hero-slide is-active"
-                         src="https://images.unsplash.com/photo-1522202176988-66273c2fd55f?auto=format&fit=crop&w=1920&h=800&q=80"
-                         width="1920" height="800" fetchpriority="high"
-                         alt="Peserta pelatihan ELIPS sedang belajar bersama"
+<?php
+    // Gambar hero dari Pengaturan > Gambar Hero Beranda; kosong = tiga gambar bawaan di bawah.
+    $heroCfg = $homeMedia['hero'];
+    $heroSlides = $heroCfg['slides'];
+    if (!$heroSlides) {
+        $heroCfg = ['interval' => 10, 'transition' => 1.2, 'animation' => 'fade', 'pauseOnHover' => true];
+        $heroSlides = [
+            ['url' => 'https://images.unsplash.com/photo-1522202176988-66273c2fd55f?auto=format&fit=crop&w=1920&h=800&q=80', 'alt' => 'Peserta pelatihan ELIPS sedang belajar bersama'],
+            ['url' => 'https://images.unsplash.com/photo-1521737711867-e3b97375f902?auto=format&fit=crop&w=1920&h=800&q=80', 'alt' => 'Diskusi tim dalam pelatihan ELIPS'],
+            ['url' => 'https://images.unsplash.com/photo-1552664730-d307ca884978?auto=format&fit=crop&w=1920&h=800&q=80', 'alt' => 'Sesi kolaborasi peserta program ELIPS'],
+        ];
+    }
+?>
+                <div class="lp-hero-slides" data-hero-slides
+                     data-interval="<?= (int) round($heroCfg['interval'] * 1000) ?>"
+                     data-transition="<?= (int) round($heroCfg['transition'] * 1000) ?>"
+                     data-anim="<?= e($heroCfg['animation']) ?>"
+                     data-pause="<?= $heroCfg['pauseOnHover'] ? '1' : '0' ?>"
+                     style="--lp-hero-t: <?= (float) $heroCfg['transition'] ?>s; --lp-hero-cycle: <?= (float) ($heroCfg['interval'] + $heroCfg['transition']) ?>s">
+<?php foreach ($heroSlides as $i => $slide):
+    $slideUrl = isset($slide['file']) ? url($slide['file']) : $slide['url'];
+    $slideAlt = trim((string) ($slide['alt'] ?? '')) !== '' ? $slide['alt'] : 'Foto kegiatan ' . $identity['name'] . ' (' . ($i + 1) . ')';
+?>
+                    <img class="lp-hero-slide<?= $i === 0 ? ' is-active' : '' ?>"
+                         src="<?= e($slideUrl) ?>"
+                         width="1920" height="<?= isset($slide['file']) ? 1080 : 800 ?>" <?= $i === 0 ? 'fetchpriority="high"' : 'loading="lazy"' ?>
+                         alt="<?= e($slideAlt) ?>"
                          onerror="this.onerror=null;this.src='<?= url('assets/img/hero-dummy.svg') ?>'">
-                    <img class="lp-hero-slide"
-                         src="https://images.unsplash.com/photo-1521737711867-e3b97375f902?auto=format&fit=crop&w=1920&h=800&q=80"
-                         width="1920" height="800" loading="lazy"
-                         alt="Diskusi tim dalam pelatihan ELIPS"
-                         onerror="this.onerror=null;this.src='<?= url('assets/img/hero-dummy.svg') ?>'">
-                    <img class="lp-hero-slide"
-                         src="https://images.unsplash.com/photo-1552664730-d307ca884978?auto=format&fit=crop&w=1920&h=800&q=80"
-                         width="1920" height="800" loading="lazy"
-                         alt="Sesi kolaborasi peserta program ELIPS"
-                         onerror="this.onerror=null;this.src='<?= url('assets/img/hero-dummy.svg') ?>'">
+<?php endforeach; ?>
                 </div>
                 <!-- Isi hero: di tengah foto penuh. Strip fakta di bawah. -->
                 <div class="lp-hero-card">
@@ -244,10 +265,10 @@ layout('page', $page);
                     <a class="lp-btn lp-btn-slide lp-btn-lg" href="#profil"><span class="lp-slide-txt"><span class="lp-slide-in"><span>Lihat profil lengkap</span><span aria-hidden="true">Kenali ELIPS</span></span></span></a>
                 </div>
                 <div class="lp-profil-media">
-                    <!-- Sementara memakai foto dari internet; ganti dengan aset sendiri saat tersedia. -->
-                    <img src="https://images.unsplash.com/photo-1523240795612-9a054b0db644?auto=format&fit=crop&w=1200&h=900&q=80"
+                    <!-- Foto dari Pengaturan > Foto Section Profil; kosong = foto bawaan dari internet. -->
+                    <img src="<?= e($homeMedia['profile']['file'] !== '' ? url($homeMedia['profile']['file']) : 'https://images.unsplash.com/photo-1523240795612-9a054b0db644?auto=format&fit=crop&w=1200&h=900&q=80') ?>"
                          width="1200" height="900" loading="lazy"
-                         alt="Suasana kegiatan belajar di ELIPS"
+                         alt="<?= e($homeMedia['profile']['alt']) ?>"
                          onerror="this.onerror=null;this.src='<?= url('assets/img/course-laptop.svg') ?>'">
                 </div>
             </div>
