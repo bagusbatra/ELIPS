@@ -1,11 +1,13 @@
 // Direktori: assets/js/pages/instructor/penilaian-tugas.js
 // ============================================================
-// ELIPS LMS - menilai tugas siswa (instructor/penilaian-tugas.php)
+// ELIPS LMS - menilai tugas siswa (instructor/penilaian-tugas.php), tema glass.
 // Satu isian: Nilai tugas. Enter menyimpan dan lanjut ke siswa berikutnya.
+// Data dari tp.grading.submissions; simpan lewat tp.grading.score.
 // ============================================================
 document.addEventListener('DOMContentLoaded', function () {
     if (!TP.init()) return;
     const $ = function (id) { return document.getElementById(id); };
+    const esc = TP.esc;
     const assignmentId = TP.id('assignment');
 
     let a = null;        // penugasan
@@ -15,9 +17,17 @@ document.addEventListener('DOMContentLoaded', function () {
     let query = '';
     let saving = false;
 
+    function alertBox(message) {
+        return '<div class="tg-note" role="alert"><i class="bi bi-exclamation-triangle"></i><span>' + esc(message) + '</span></div>';
+    }
+    function empty(icon, title, text) {
+        return '<div class="tg-empty"><i class="bi ' + icon + '"></i><strong>' + esc(title) + '</strong>' + esc(text) + '</div>';
+    }
+    function badge(text, tone) { return '<span class="badge badge-' + tone + '">' + esc(text) + '</span>'; }
+
     if (!assignmentId) {
         $('tpTitle').textContent = 'Tugas tidak dipilih';
-        $('tpError').innerHTML = TP.errorBox('Pilih tugas dari halaman Penilaian angkatan.');
+        $('tpError').innerHTML = alertBox('Pilih tugas dari halaman Penilaian angkatan.');
         return;
     }
 
@@ -27,8 +37,8 @@ document.addEventListener('DOMContentLoaded', function () {
         document.title = a.title + ' - ELIPS LMS';
         $('tpTitle').textContent = a.title;
         $('tpSub').textContent = a.className + (a.sessionNumber ? ' · Sesi ' + a.sessionNumber : '') + ' · Skala 0–' + TP.num(a.maxScore, 0);
-        $('tpCrumb').innerHTML = '<i class="bi bi-arrow-left"></i> ' + TP.esc(a.className);
-        $('tpCrumb').href = 'penilaian-angkatan.php?id=' + a.classId;
+        $('tpCrumb').innerHTML = '<i class="bi bi-arrow-left"></i> ' + esc(a.className);
+        $('tpCrumb').href = 'penilaian-angkatan.php?id=' + encodeURIComponent(a.classId);
 
         const want = TP.id('student');
         const first = students.find(function (s) { return s.enrollmentId === want; }) ||
@@ -39,7 +49,7 @@ document.addEventListener('DOMContentLoaded', function () {
         renderDetail();
     }).catch(function (err) {
         $('tpTitle').textContent = 'Tugas tidak dapat dibuka';
-        $('tpError').innerHTML = TP.errorBox(err.message);
+        $('tpError').innerHTML = alertBox(err.message);
     });
 
     function count(state) {
@@ -49,7 +59,7 @@ document.addEventListener('DOMContentLoaded', function () {
     function renderFilters() {
         const defs = [['semua', 'Semua'], ['perlu', 'Perlu dinilai'], ['dinilai', 'Dinilai'], ['belum', 'Belum mengumpulkan']];
         $('tpFilters').innerHTML = defs.map(function (d) {
-            return '<button type="button" class="tp-badge' + (filter === d[0] ? ' tp-badge--amber' : '') + '" style="border:none;cursor:pointer" data-f="' + d[0] + '" aria-pressed="' + (filter === d[0]) + '">' + d[1] + ' ' + count(d[0]) + '</button>';
+            return '<button type="button" class="tg-chip' + (filter === d[0] ? ' is-on' : '') + '" data-f="' + d[0] + '" aria-pressed="' + (filter === d[0]) + '">' + d[1] + ' <b>' + count(d[0]) + '</b></button>';
         }).join('');
     }
 
@@ -62,12 +72,12 @@ document.addEventListener('DOMContentLoaded', function () {
     function renderList() {
         const list = visible();
         $('tpStudents').innerHTML = list.length ? list.map(function (s) {
-            const dot = s.state === 'dinilai' ? 'tp-dot--teal' : s.state === 'perlu' ? 'tp-dot--amber' : '';
+            const dot = s.state === 'dinilai' ? 'tg-dot--teal' : s.state === 'perlu' ? 'tg-dot--amber' : '';
             const meta = s.state === 'dinilai' ? TP.num(s.score) : s.state === 'perlu' ? 'Perlu dinilai' : 'Belum';
-            return '<button type="button" class="tp-student' + (s.enrollmentId === current ? ' is-active' : '') + '" data-e="' + s.enrollmentId + '">' +
-                '<span class="tp-dot ' + dot + '"></span><span class="tp-grow" style="overflow:hidden;text-overflow:ellipsis">' + TP.esc(s.name) + '</span>' +
-                '<span class="tp-card-muted">' + meta + '</span></button>';
-        }).join('') : TP.empty('bi-search', 'Tidak ada siswa', 'Ubah filter atau kata kunci.');
+            return '<button type="button" class="tg-student' + (s.enrollmentId === current ? ' is-active' : '') + '" data-e="' + esc(s.enrollmentId) + '"' + (s.enrollmentId === current ? ' aria-current="true"' : '') + '>' +
+                '<span class="tg-dot ' + dot + '"></span><span class="tg-student-name">' + esc(s.name) + '</span>' +
+                '<span class="tg-dim tg-small">' + esc(meta) + '</span></button>';
+        }).join('') : empty('bi-search', 'Tidak ada siswa', 'Ubah filter atau kata kunci.');
     }
 
     $('tpFilters').addEventListener('click', function (event) {
@@ -104,35 +114,35 @@ document.addEventListener('DOMContentLoaded', function () {
     function renderDetail() {
         const s = students.find(function (x) { return x.enrollmentId === current; });
         if (!s) {
-            $('tpDetail').innerHTML = '<div class="tp-card">' + TP.empty('bi-people', 'Belum ada siswa', 'Siswa yang aktif pada angkatan ini akan muncul di sini.') + '</div>';
+            $('tpDetail').innerHTML = empty('bi-people', 'Belum ada siswa', 'Siswa yang aktif pada angkatan ini akan muncul di sini.');
             return;
         }
         const next = nextPending(s.enrollmentId);
-        const state = s.state === 'dinilai' ? TP.badge('Sudah dinilai', 'teal') : s.state === 'perlu' ? TP.badge('Perlu dinilai', 'amber') : TP.badge('Belum mengumpulkan', 'gray');
+        const state = s.state === 'dinilai' ? badge('Sudah dinilai', 'success') : s.state === 'perlu' ? badge('Perlu dinilai', 'warning') : badge('Belum mengumpulkan', 'muted');
 
         let work = '';
         if (s.state === 'belum') {
-            work = TP.empty('bi-hourglass', 'Belum mengumpulkan', 'Nilai bisa diisi setelah siswa mengumpulkan tugas.');
+            work = empty('bi-hourglass', 'Belum mengumpulkan', 'Nilai bisa diisi setelah siswa mengumpulkan tugas.');
         } else {
-            work = '<div class="tp-row">' + (s.isLate ? TP.badge('Terlambat', 'coral') : '') + '<span class="tp-card-muted">Dikumpulkan ' + TP.date(s.submittedAt) + '</span></div>' +
-                (s.files.length ? '<div class="tp-stack" style="gap:.5rem">' + s.files.map(function (f) {
-                    return '<a class="tp-card tp-card--link tp-row" style="padding:.75rem 1rem;text-decoration:none;color:inherit" target="_blank" rel="noopener" href="' + TP.esc(fileHref(f.path)) + '"><i class="bi bi-file-earmark"></i><span class="tp-grow">' + TP.esc(f.name) + '</span><i class="bi bi-box-arrow-up-right"></i></a>';
+            work = '<div class="tg-actions">' + (s.isLate ? badge('Terlambat', 'warning') : '') + '<span class="tg-dim">Dikumpulkan ' + esc(TP.date(s.submittedAt)) + '</span></div>' +
+                (s.files.length ? '<div class="tg-files">' + s.files.map(function (f) {
+                    return '<a class="tg-file" target="_blank" rel="noopener" href="' + esc(fileHref(f.path)) + '"><i class="bi bi-file-earmark"></i><span>' + esc(f.name) + '</span><i class="bi bi-box-arrow-up-right"></i></a>';
                 }).join('') + '</div>' : '') +
-                (s.text ? '<div class="tp-note" style="background:#f7f5f1;color:inherit;white-space:pre-wrap">' + TP.esc(s.text) + '</div>' : '') +
-                (!s.files.length && !s.text ? '<div class="tp-card-muted">Tidak ada berkas atau jawaban teks.</div>' : '');
+                (s.text ? '<div class="tg-answer">' + esc(s.text) + '</div>' : '') +
+                (!s.files.length && !s.text ? '<div class="tg-dim">Tidak ada berkas atau jawaban teks.</div>' : '');
         }
 
         const form = s.state === 'belum' ? '' :
-            '<div class="tp-field" style="max-width:14rem"><label for="tpScore">Nilai tugas</label>' +
-            '<div class="tp-row"><input id="tpScore" class="tp-score" inputmode="decimal" autocomplete="off" value="' + (s.score === null ? '' : TP.esc(String(s.score).replace('.', ','))) + '" aria-describedby="tpScoreHint">' +
-            '<span class="tp-card-muted">/ ' + TP.num(a.maxScore, 0) + '</span></div>' +
-            '<span class="tp-hint" id="tpScoreHint">Skala 0–' + TP.num(a.maxScore, 0) + '. Tekan Enter untuk simpan dan lanjut.</span></div>' +
-            '<div class="tp-row"><button type="button" class="btn btn-primary" id="tpSaveNext" ' + (next ? '' : 'hidden') + '>Simpan dan lanjut ke ' + TP.esc(next ? next.name.split(' ')[0] : '') + '</button>' +
+            '<div class="tg-fld tg-scorebox"><label for="tpScore">Nilai tugas</label>' +
+            '<div class="tg-actions"><input id="tpScore" class="tg-score" inputmode="decimal" autocomplete="off" value="' + (s.score === null ? '' : esc(String(s.score).replace('.', ','))) + '" aria-describedby="tpScoreHint">' +
+            '<span class="tg-dim">/ ' + esc(TP.num(a.maxScore, 0)) + '</span></div>' +
+            '<span class="tg-hint" id="tpScoreHint">Skala 0–' + esc(TP.num(a.maxScore, 0)) + '. Tekan Enter untuk simpan dan lanjut.</span></div>' +
+            '<div class="tg-actions"><button type="button" class="btn btn-primary" id="tpSaveNext" ' + (next ? '' : 'hidden') + '>Simpan dan lanjut ke ' + esc(next ? next.name.split(' ')[0] : '') + '</button>' +
             '<button type="button" class="btn ' + (next ? 'btn-ghost' : 'btn-primary') + '" id="tpSaveOnly">Simpan nilai</button></div>';
 
-        $('tpDetail').innerHTML = '<div class="tp-card tp-stack tp-rise">' +
-            '<div class="tp-row tp-row--between"><div class="tp-row"><span class="tp-avatar">' + TP.esc(TP.initials(s.name)) + '</span><div class="tp-card-title" style="font-size:1.125rem">' + TP.esc(s.name) + '</div></div>' + state + '</div>' +
-            (a.instructions ? '<div><div class="tp-label" style="margin-bottom:.25rem">Instruksi</div><div class="tp-card-muted" style="white-space:pre-wrap">' + TP.esc(a.instructions) + '</div></div>' : '') +
+        $('tpDetail').innerHTML = '<div class="tg-pcard tg-stack tg-grading-body">' +
+            '<div class="tg-grading-head"><div class="table-course"><div class="dashboard-avatar tg-avatar-sm">' + esc(TP.initials(s.name)) + '</div><strong class="tg-pname-sm">' + esc(s.name) + '</strong></div>' + state + '</div>' +
+            (a.instructions ? '<div><div class="tg-label">Instruksi</div><div class="tg-dim tg-pre">' + esc(a.instructions) + '</div></div>' : '') +
             work + form + '</div>';
 
         const input = $('tpScore');

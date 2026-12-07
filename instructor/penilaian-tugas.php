@@ -7,32 +7,37 @@ $page = [
     'title' => 'Menilai Tugas - ELIPS LMS',
     'area' => 'instructor',
     'active' => 'instructor/penilaian.php',
-    'css' => ['tentor-app'],
+    'css' => ['dashboard-glass', 'tentor-glass'],
     'scripts' => ['ui', 'pages/instructor/tp-core'],
     'sidebar' => 'instructor',
+    'navbar' => 'none',
+    'body_class' => 'dash-glass',
+    'head_extra' => '<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@700;800&display=swap" rel="stylesheet">',
 ];
 layout('app', $page);
 ?>
-        <main class="dashboard-main tp-main">
-            <header class="tp-head">
-                <div>
-                    <a class="tp-crumb" id="tpCrumb" href="<?= url('instructor/penilaian.php') ?>"><i class="bi bi-arrow-left"></i> Penilaian</a>
-                    <h1 class="tp-title" id="tpTitle">Memuat...</h1>
-                    <p class="tp-sub" id="tpSub"></p>
-                </div>
-            </header>
+        <main class="dashboard-main">
+            <div class="dashboard-header">
+                <a class="tg-crumb" id="tpCrumb" href="<?= url('instructor/penilaian.php') ?>"><i class="bi bi-arrow-left"></i> Penilaian</a>
+                <h1 class="dashboard-title" id="tpTitle">Memuat...</h1>
+                <p class="dashboard-subtitle" id="tpSub"></p>
+            </div>
 
             <div id="tpError"></div>
 
-            <div class="tp-split tp-split--left">
-                <aside>
-                    <div class="tp-card tp-stack tp-sticky">
-                        <input type="search" class="form-input" id="tpSearch" placeholder="Cari siswa" aria-label="Cari siswa">
-                        <div class="tp-row" id="tpFilters" role="group" aria-label="Filter siswa"></div>
-                        <div class="tp-student-list" id="tpStudents"></div>
+            <div class="tg-grading">
+                <aside class="dashboard-section tg-grading-list" aria-label="Daftar siswa">
+                    <div class="tg-grading-tools">
+                        <label class="us-search">
+                            <i class="bi bi-search" aria-hidden="true"></i>
+                            <span class="tg-sr">Cari siswa</span>
+                            <input type="search" class="form-input" id="tpSearch" placeholder="Cari siswa" autocomplete="off">
+                        </label>
+                        <div class="tg-filters" id="tpFilters" role="group" aria-label="Filter siswa"></div>
                     </div>
+                    <div class="tg-student-list" id="tpStudents"></div>
                 </aside>
-                <section id="tpDetail"></section>
+                <section class="dashboard-section tg-grading-detail" id="tpDetail" aria-live="polite"></section>
             </div>
         </main>
 <?php end_layout(); ?>

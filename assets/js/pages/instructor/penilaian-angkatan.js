@@ -1,13 +1,37 @@
 // Direktori: assets/js/pages/instructor/penilaian-angkatan.js
-// ELIPS LMS - daftar tugas yang dinilai per angkatan (instructor/penilaian-angkatan.php)
+// ELIPS LMS - daftar tugas yang dinilai per angkatan (instructor/penilaian-angkatan.php), tema glass.
+// Data dari tp.grading.tasks.
 document.addEventListener('DOMContentLoaded', function () {
     if (!TP.init()) return;
     const $ = function (id) { return document.getElementById(id); };
+    const esc = TP.esc;
     const classId = TP.id('id');
+
+    function alertBox(message) {
+        return '<div class="tg-note" role="alert"><i class="bi bi-exclamation-triangle"></i><span>' + esc(message) + '</span></div>';
+    }
+    function note(icon, text, tone) {
+        return '<div class="tg-note tg-note--' + tone + '" role="status"><i class="bi ' + icon + '"></i><span>' + text + '</span></div>';
+    }
+    function badge(text, tone) { return '<span class="badge badge-' + tone + '">' + esc(text) + '</span>'; }
+    function classBadge(c) {
+        const map = { ongoing: ['Berjalan', 'success'], ready: ['Siap mulai', 'primary'], open: ['Pendaftaran', 'warning'], completed: ['Selesai', 'muted'] };
+        const m = map[c.status] || [c.status, 'muted'];
+        return badge(m[0], m[1]);
+    }
+    function bar(done, total, on) {
+        const pct = total > 0 ? Math.max(0, Math.min(100, Math.round(done / total * 100))) : 0;
+        return '<div class="tg-bar' + (on ? ' tg-bar--on' : '') + '" role="progressbar" aria-valuenow="' + pct + '" aria-valuemin="0" aria-valuemax="100"><span style="width:' + pct + '%"></span></div>';
+    }
+    function stat(icon, tone, value, label) {
+        return '<div class="stat-card"><div class="stat-card-icon ' + tone + '"><i class="bi ' + icon + '"></i></div>' +
+            '<div class="stat-card-info"><div class="stat-card-value">' + esc(value) + '</div><div class="stat-card-label">' + esc(label) + '</div></div></div>';
+    }
 
     if (!classId) {
         $('tpName').textContent = 'Angkatan tidak dipilih';
-        $('tpError').innerHTML = TP.errorBox('Pilih angkatan dari halaman Penilaian.');
+        $('tpTasks').innerHTML = '';
+        $('tpError').innerHTML = alertBox('Pilih angkatan dari halaman Penilaian.');
         return;
     }
 
@@ -16,54 +40,52 @@ document.addEventListener('DOMContentLoaded', function () {
         const tasks = res.data.tasks;
         document.title = 'Penilaian ' + c.name + ' - ELIPS LMS';
         $('tpName').textContent = c.name;
-        $('tpBadge').innerHTML = TP.classBadge(c);
+        $('tpBadge').innerHTML = classBadge(c);
         $('tpSub').textContent = c.courseTitle + ' · ' + c.students + ' siswa';
 
-        const stats = [
-            { v: c.pending, l: 'Perlu dinilai', accent: c.pending > 0 },
-            { v: c.average === null ? '-' : TP.num(c.average, 1), l: 'Rata-rata tugas' },
-            { v: c.graded + ' / ' + c.submissions, l: 'Tugas dinilai' },
-            { v: tasks.length, l: 'Jumlah tugas' }
-        ];
-        $('tpStats').innerHTML = stats.map(function (s, i) {
-            return '<div class="tp-card tp-stat' + (s.accent ? ' tp-stat--accent' : '') + ' tp-rise" style="animation-delay:' + (i * 50) + 'ms"><span class="tp-stat-label">' + s.l + '</span><span class="tp-stat-value">' + TP.esc(s.v) + '</span></div>';
-        }).join('');
+        $('tpStats').innerHTML =
+            stat('bi-hourglass-split', 'orange', c.pending, 'Perlu dinilai') +
+            stat('bi-bar-chart', 'purple', c.average === null ? '-' : TP.num(c.average, 1), 'Rata-rata tugas') +
+            stat('bi-check2-square', 'green', c.graded + ' / ' + c.submissions, 'Tugas dinilai') +
+            stat('bi-card-checklist', 'blue', tasks.length, 'Jumlah tugas');
 
         if (!tasks.length) {
-            $('tpTasks').innerHTML = '<div class="tp-card">' + TP.empty('bi-card-checklist', 'Belum ada tugas', 'Tambahkan penugasan pada sesi di halaman Kurikulum.') + '</div>';
+            $('tpTasks').innerHTML = '<div class="tg-empty"><i class="bi bi-card-checklist"></i><strong>Belum ada tugas</strong>Tambahkan penugasan pada sesi di halaman Kurikulum.</div>';
         } else {
-            $('tpTasks').innerHTML = '<div class="tp-card" style="padding:0"><div class="tp-table-wrap"><table class="tp-table"><thead><tr>' +
+            $('tpTasks').innerHTML = '<div class="tg-tablewrap"><table class="dashboard-table"><thead><tr>' +
                 '<th>Tugas</th><th>Tenggat</th><th>Terkumpul</th><th>Status</th><th></th></tr></thead><tbody>' +
                 tasks.map(function (t) {
                     let status;
-                    if (t.notOpen || (t.total === 0 && !t.pending)) status = TP.badge('Belum dibuka', 'gray');
-                    else if (t.pending > 0) status = TP.badge(t.pending + ' perlu dinilai', 'amber');
-                    else status = TP.badge('Selesai dinilai', 'teal');
-                    return '<tr><td><div class="tp-table-title">' + TP.esc(t.title) + '</div>' + (t.sessionNumber ? '<div class="tp-table-sub">Sesi ' + t.sessionNumber + '</div>' : '') + '</td>' +
-                        '<td>' + TP.date(t.dueAt) + '</td>' +
-                        '<td style="min-width:8rem">' + TP.progress(t.graded, t.total, 'teal') + '<div class="tp-table-sub">' + t.graded + ' dari ' + t.total + ' dinilai</div></td>' +
-                        '<td>' + status + '</td><td class="is-num"><a class="btn btn-primary tp-btn-sm" href="penilaian-tugas.php?assignment=' + t.id + '">Nilai</a></td></tr>';
-                }).join('') + '</tbody></table></div></div>';
+                    if (t.notOpen || (t.total === 0 && !t.pending)) status = badge('Belum dibuka', 'muted');
+                    else if (t.pending > 0) status = badge(t.pending + ' perlu dinilai', 'warning');
+                    else status = badge('Selesai dinilai', 'success');
+                    return '<tr><td><div class="table-course-title">' + esc(t.title) + '</div>' + (t.sessionNumber ? '<div class="table-course-meta">Sesi ' + esc(t.sessionNumber) + '</div>' : '') + '</td>' +
+                        '<td>' + esc(TP.date(t.dueAt)) + '</td>' +
+                        '<td class="tg-prog">' + bar(t.graded, t.total, true) + '<div class="tg-dim tg-small">' + esc(t.graded) + ' dari ' + esc(t.total) + ' dinilai</div></td>' +
+                        '<td>' + status + '</td>' +
+                        '<td><a class="btn btn-primary tg-btn-sm" href="penilaian-tugas.php?assignment=' + encodeURIComponent(t.id) + '">Nilai</a></td></tr>';
+                }).join('') + '</tbody></table></div>';
         }
 
-        let final = '<div class="tp-card-title">Penilaian akhir</div>';
+        const link = 'penilaian-akhir.php?id=' + encodeURIComponent(c.id);
+        let final;
         if (c.finalState === 'sent') {
-            final += '<div class="tp-note tp-note--teal"><i class="bi bi-check2-circle"></i><span>Nilai akhir sudah dikirim ke operasional.</span></div>' +
-                '<a class="btn btn-ghost" href="penilaian-akhir.php?id=' + c.id + '">Lihat nilai akhir</a>';
+            final = note('bi-check2-circle', 'Nilai akhir sudah dikirim ke operasional.', 'teal') +
+                '<a class="btn btn-ghost" href="' + link + '">Lihat nilai akhir</a>';
         } else if (c.finalState === 'open') {
-            final += '<div class="tp-note tp-note--teal"><i class="bi bi-unlock"></i><span>' + c.studentsReady + ' dari ' + c.students + ' siswa siap dinilai (semua materi terkonfirmasi).</span></div>' +
-                '<div class="tp-meter"><span>Siswa lengkap</span><span>' + c.finalComplete + ' dari ' + c.students + '</span></div>' +
-                TP.progress(c.finalComplete, c.students, 'teal') +
-                '<a class="btn btn-primary" href="penilaian-akhir.php?id=' + c.id + '">Isi penilaian akhir</a>';
+            final = note('bi-unlock', esc(c.studentsReady) + ' dari ' + esc(c.students) + ' siswa siap dinilai (semua materi terkonfirmasi).', 'teal') +
+                '<dl class="tg-kv"><div><dt>Siswa lengkap</dt><dd>' + esc(c.finalComplete) + ' dari ' + esc(c.students) + '</dd></div></dl>' +
+                bar(c.finalComplete, c.students, true) +
+                '<a class="btn btn-primary" href="' + link + '">Isi penilaian akhir</a>';
         } else {
-            final += '<div class="tp-note tp-note--amber"><i class="bi bi-lock"></i><span>Nilai akhir aktif per siswa setelah semua materinya dikonfirmasi admin atau operasional (siap: ' + c.studentsReady + ' dari ' + c.students + ').</span></div>' +
-                TP.progress(c.studentsReady, c.students) +
-                '<a class="btn btn-ghost" href="penilaian-akhir.php?id=' + c.id + '">Lihat siswa &amp; progres</a>';
+            final = note('bi-lock', 'Nilai akhir aktif per siswa setelah semua materinya dikonfirmasi admin atau operasional (siap: ' + esc(c.studentsReady) + ' dari ' + esc(c.students) + ').', 'amber') +
+                bar(c.studentsReady, c.students, false) +
+                '<a class="btn btn-ghost" href="' + link + '">Lihat siswa &amp; progres</a>';
         }
         $('tpFinal').innerHTML = final;
-        TP.animateBars(document);
     }).catch(function (err) {
         $('tpName').textContent = 'Penilaian tidak dapat dibuka';
-        $('tpError').innerHTML = TP.errorBox(err.message);
+        $('tpTasks').innerHTML = '';
+        $('tpError').innerHTML = alertBox(err.message);
     });
 });

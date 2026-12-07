@@ -7,31 +7,35 @@ $page = [
     'title' => 'Penilaian Angkatan - ELIPS LMS',
     'area' => 'instructor',
     'active' => 'instructor/penilaian.php',
-    'css' => ['tentor-app'],
+    'css' => ['dashboard-glass', 'tentor-glass'],
     'scripts' => ['ui', 'pages/instructor/tp-core'],
     'sidebar' => 'instructor',
+    'navbar' => 'none',
+    'body_class' => 'dash-glass',
+    'head_extra' => '<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@700;800&display=swap" rel="stylesheet">',
 ];
 layout('app', $page);
 ?>
-        <main class="dashboard-main tp-main">
-            <header class="tp-head">
-                <div>
-                    <a class="tp-crumb" href="<?= url('instructor/penilaian.php') ?>"><i class="bi bi-arrow-left"></i> Penilaian</a>
-                    <h1 class="tp-title"><span id="tpName">Memuat...</span> <span id="tpBadge"></span></h1>
-                    <p class="tp-sub" id="tpSub"></p>
-                </div>
-            </header>
+        <main class="dashboard-main">
+            <div class="dashboard-header">
+                <a class="tg-crumb" href="<?= url('instructor/penilaian.php') ?>"><i class="bi bi-arrow-left"></i> Penilaian</a>
+                <h1 class="dashboard-title"><span id="tpName">Memuat...</span> <span id="tpBadge" class="tg-title-badge"></span></h1>
+                <p class="dashboard-subtitle" id="tpSub"></p>
+            </div>
 
             <div id="tpError"></div>
-            <section class="tp-stats" id="tpStats"></section>
+            <div class="dashboard-stats" id="tpStats"></div>
 
-            <div class="tp-split">
-                <section>
-                    <div class="tp-section-head"><h2 class="tp-section-title">Tugas</h2></div>
-                    <div id="tpTasks"></div>
+            <div class="tg-detail">
+                <section class="dashboard-section" aria-label="Daftar tugas">
+                    <div class="dashboard-section-header"><h2 class="dashboard-section-title">Tugas</h2></div>
+                    <div id="tpTasks"><div class="tg-skel" style="height: 180px; margin: 0 1.5rem 1.5rem"></div></div>
                 </section>
-                <aside>
-                    <div class="tp-card tp-stack" id="tpFinal"></div>
+                <aside class="tg-detail-side">
+                    <section class="dashboard-section" aria-label="Penilaian akhir">
+                        <div class="dashboard-section-header"><h2 class="dashboard-section-title">Penilaian akhir</h2></div>
+                        <div class="tg-pcard tg-stack" id="tpFinal"></div>
+                    </section>
                 </aside>
             </div>
         </main>
