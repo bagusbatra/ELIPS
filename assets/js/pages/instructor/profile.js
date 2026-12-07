@@ -1,5 +1,6 @@
-// ELIPS LMS - skrip halaman instructor/profile.php
-// Diekstrak dari inline <script>; URL relatif terhadap halaman.
+// Direktori: assets/js/pages/instructor/profile.js
+// ELIPS LMS - skrip halaman instructor/profile.php (tema glass).
+// Memakai data klien ELIPS.* (bukan tp.*).
 let currentInstructor = null;
 
 document.addEventListener('DOMContentLoaded', function () {
@@ -47,7 +48,7 @@ function fillStats(instructor) {
     tbody.innerHTML = '';
 
     if (summary.courses.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="5" style="text-align: center; padding: 2rem; color: var(--text-secondary);">Belum ada kursus yang ditugaskan kepada Anda.</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="5"><div class="tg-empty"><i class="bi bi-journal-bookmark"></i><strong>Belum ada kursus</strong>Belum ada kursus yang ditugaskan kepada Anda.</div></td></tr>';
         return;
     }
 
@@ -60,19 +61,14 @@ function fillStats(instructor) {
         const published = course.status === 'published';
         const tr = document.createElement('tr');
         tr.innerHTML = [
-            '<td>',
-            '  <div class="table-course">',
-            '    <div class="table-course-img"></div>',
-            '    <div class="table-course-info">',
-            '      <div class="table-course-title">' + ELIPS.escapeHtml(course.title) + '</div>',
-            '      <div class="table-course-meta">' + ELIPS.escapeHtml(course.category || 'Kursus') + '</div>',
-            '    </div>',
-            '  </div>',
-            '</td>',
-            '<td><span>' + participants + ' Peserta</span></td>',
-            '<td><span>' + modules + ' Modul &bull; ' + lessons + ' Pelajaran</span></td>',
+            '<td><div class="table-course-info">',
+            '  <div class="table-course-title">' + ELIPS.escapeHtml(course.title) + '</div>',
+            '  <div class="table-course-meta">' + ELIPS.escapeHtml(course.category || 'Kursus') + '</div>',
+            '</div></td>',
+            '<td>' + participants + ' Peserta</td>',
+            '<td>' + modules + ' Modul &bull; ' + lessons + ' Pelajaran</td>',
             '<td><span class="badge ' + (published ? 'badge-success' : 'badge-warning') + '">' + (published ? 'Dipublikasi' : 'Draft') + '</span></td>',
-            '<td><a href="manage-course.php?course=' + course.id + '" class="btn btn-ghost" style="padding: 0.375rem 0.625rem; font-size: 0.8125rem;"><i class="bi bi-folder2-open"></i> Kelola</a></td>'
+            '<td><a href="manage-course.php?course=' + encodeURIComponent(course.id) + '" class="btn btn-ghost tg-btn-sm"><i class="bi bi-folder2-open"></i> Kelola</a></td>'
         ].join('');
         tbody.appendChild(tr);
     });
@@ -101,4 +97,3 @@ function saveProfile(event) {
     fillStats(currentInstructor);
     ELIPS.toast('Profil berhasil diperbarui');
 }
-

@@ -1,0 +1,257 @@
+/* Direktori: assets/css/tentor-glass.css */
+/* ============================================================
+   ELIPS LMS - tentor-glass.css
+   Pelengkap dashboard-glass.css untuk dashboard tentor.
+   Semua aturan dibatasi body.dash-glass; prefiks kelas: tg-
+   ============================================================ */
+
+/* ---------- Kepala ---------- */
+body.dash-glass .tg-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 1rem; }
+body.dash-glass .tg-head-actions { display: flex; gap: 0.75rem; flex-wrap: wrap; }
+
+/* ---------- Tata letak dua kolom ---------- */
+body.dash-glass .tg-split { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); gap: 1.25rem; align-items: start; }
+body.dash-glass .tg-col { min-width: 0; display: flex; flex-direction: column; gap: 1.25rem; }
+body.dash-glass .tg-stack { display: flex; flex-direction: column; gap: 0.75rem; }
+body.dash-glass .tg-h2 {
+    margin: 0 0 0.75rem;
+    font-family: 'Bricolage Grotesque', 'Inter', sans-serif;
+    font-size: 1.3125rem;
+    font-weight: 800;
+    letter-spacing: -0.01em;
+    line-height: 1.2;
+    color: var(--dg-ink);
+}
+
+/* ---------- Kartu statistik ---------- */
+body.dash-glass #tpStats .stat-card { padding: 1.25rem; }
+body.dash-glass .tg-hint { margin-top: 0.25rem; font-size: 0.8125rem; color: var(--dg-muted); }
+body.dash-glass .tg-stat--accent .stat-card-value { color: var(--dg-orange-deep); }
+
+/* ---------- Kartu kaca ---------- */
+body.dash-glass .tg-card {
+    border-radius: 24px;
+    background: var(--dg-glass);
+    box-shadow: var(--dg-glass-edge), var(--dg-glass-shadow);
+}
+body.dash-glass .tg-pad { padding: 0 1.5rem 1.5rem; }
+body.dash-glass .tg-strong { display: block; font-weight: 600; color: var(--dg-ink); }
+body.dash-glass .tg-muted { display: block; font-size: 0.8125rem; color: var(--dg-muted); line-height: 1.5; }
+body.dash-glass .tg-grow { flex: 1 1 200px; min-width: 0; }
+body.dash-glass .tg-right { text-align: right; white-space: nowrap; }
+
+/* ---------- Sesi hari ini ---------- */
+body.dash-glass .tg-session { display: flex; flex-wrap: wrap; align-items: center; gap: 0.875rem; padding: 0.875rem 1.125rem; }
+body.dash-glass .tg-time {
+    flex: none;
+    width: 76px;
+    padding: 0.625rem 0;
+    border-radius: 18px;
+    background: var(--dg-tint);
+    text-align: center;
+    font-family: 'Bricolage Grotesque', 'Inter', sans-serif;
+    font-size: 1.25rem;
+    font-weight: 800;
+    line-height: 1.1;
+    color: var(--dg-ink);
+}
+body.dash-glass .tg-time small { display: block; margin-top: 2px; font: 600 0.75rem 'Inter', sans-serif; color: var(--dg-muted); }
+body.dash-glass .tg-btn-sm { min-height: 36px; padding: 0 0.875rem; font-size: 0.8125rem; }
+
+/* ---------- Tabel angkatan ---------- */
+body.dash-glass .tg-table-wrap { overflow-x: auto; }
+body.dash-glass .tg-link { display: inline-flex; align-items: center; gap: 0.375rem; font-weight: 600; color: var(--dg-orange-deep); text-decoration: none; }
+body.dash-glass .tg-link:hover { color: var(--dg-ink); }
+body.dash-glass .tg-link i { transition: transform 0.3s var(--dg-ease); }
+body.dash-glass .tg-link:hover i { transform: translateX(3px); }
+
+/* ---------- Perlu tindakan ---------- */
+body.dash-glass .tg-todo {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.875rem 1rem;
+    border-radius: 18px;
+    background: #fff;
+    box-shadow: inset 0 0 0 1px var(--dg-line);
+    color: var(--dg-ink);
+    text-decoration: none;
+    transition: transform 0.3s var(--dg-ease), box-shadow 0.3s ease;
+}
+body.dash-glass .tg-todo:hover { transform: translateX(3px); box-shadow: inset 0 0 0 1px var(--dg-orange), 0 10px 24px rgba(154, 70, 7, 0.12); }
+body.dash-glass .tg-todo:focus-visible { outline: 2px solid var(--dg-orange); outline-offset: 2px; }
+body.dash-glass .tg-todo-icon { flex: none; width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; font-size: 1.125rem; }
+body.dash-glass .tg-tone-orange { background: #fdecd5; color: #8a4205; }
+body.dash-glass .tg-tone-green { background: #e3f4ea; color: #14683a; }
+body.dash-glass .tg-tone-blue { background: #dcebfc; color: #14509b; }
+body.dash-glass .tg-tone-red { background: #fde4e4; color: #9b1c1c; }
+body.dash-glass .tg-chev { color: var(--dg-muted); }
+
+/* ---------- Keadaan kosong, galat, kerangka muat ---------- */
+body.dash-glass .tg-empty { padding: 2rem 1rem; text-align: center; color: var(--dg-muted); }
+body.dash-glass .tg-empty i { display: block; margin-bottom: 0.5rem; font-size: 2rem; color: var(--dg-orange); opacity: 0.6; }
+body.dash-glass .tg-empty strong { display: block; margin-bottom: 0.25rem; color: var(--dg-ink); }
+body.dash-glass .tg-note {
+    display: flex;
+    gap: 0.625rem;
+    align-items: flex-start;
+    margin-bottom: 1.25rem;
+    padding: 0.875rem 1.125rem;
+    border-radius: 18px;
+    background: #fde4e4;
+    color: #9b1c1c;
+}
+body.dash-glass .tg-note i { margin-top: 0.125rem; }
+@keyframes tg-shimmer { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
+body.dash-glass .tg-skel {
+    border-radius: 28px;
+    background: linear-gradient(90deg, rgba(255, 255, 255, 0.5) 25%, rgba(255, 255, 255, 0.9) 50%, rgba(255, 255, 255, 0.5) 75%);
+    background-size: 200% 100%;
+    animation: tg-shimmer 1.4s linear infinite;
+}
+
+/* ---------- Responsif ---------- */
+@media (max-width: 1100px) {
+    body.dash-glass .tg-split { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 640px) {
+    body.dash-glass .tg-session { padding: 0.75rem 0.875rem; }
+    body.dash-glass .tg-session .btn { width: 100%; justify-content: center; }
+    body.dash-glass .tg-head-actions, body.dash-glass .tg-head-actions .btn { width: 100%; }
+}
+@media (prefers-reduced-motion: reduce) {
+    body.dash-glass .tg-skel { animation: none; }
+    body.dash-glass .tg-todo, body.dash-glass .tg-link i { transition: none; }
+    body.dash-glass .tg-todo:hover { transform: none; }
+}
+
+/* ---------- Halaman Angkatan saya ---------- */
+body.dash-glass .tg-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+body.dash-glass .tg-toolbar { display: flex; flex-wrap: wrap; gap: 0.625rem; align-items: center; padding: 1.25rem 1.5rem 1rem; }
+body.dash-glass .tg-toolbar .us-search { flex: 0 1 320px; }
+body.dash-glass .tg-toolbar .us-search .form-input { width: 100%; }
+body.dash-glass .tg-sort { display: block; }
+body.dash-glass .tg-sort .form-input { width: auto; min-width: 200px; }
+body.dash-glass .tg-nowrap { white-space: nowrap; }
+body.dash-glass .tg-prog { min-width: 150px; }
+body.dash-glass .tg-bar { height: 8px; margin-top: 0.375rem; border-radius: 99px; background: var(--dg-line); overflow: hidden; }
+body.dash-glass .tg-bar > span { display: block; height: 100%; border-radius: 99px; background: var(--dg-orange); transition: width 0.6s var(--dg-ease); }
+body.dash-glass .tg-bar--on > span { background: #2f9e6a; }
+body.dash-glass a.tg-pend { text-decoration: none; transition: transform 0.2s var(--dg-ease), box-shadow 0.2s; }
+body.dash-glass a.tg-pend:hover { transform: translateY(-1px); box-shadow: 0 4px 10px rgba(154, 70, 7, 0.2); }
+body.dash-glass .tg-foot { display: flex; justify-content: space-between; gap: 0.75rem; flex-wrap: wrap; padding: 0.875rem 1.5rem 1.125rem; color: var(--dg-muted); font-size: 0.875rem; }
+body.dash-glass .tg-foot:empty { display: none; }
+body.dash-glass .tg-toolbar + #tpRows .tg-skel { border-radius: 20px; }
+@media (max-width: 640px) {
+    body.dash-glass .tg-toolbar .us-search, body.dash-glass .tg-sort, body.dash-glass .tg-sort .form-input { flex-basis: 100%; width: 100%; }
+}
+@media (prefers-reduced-motion: reduce) {
+    body.dash-glass .tg-bar > span, body.dash-glass a.tg-pend { transition: none; }
+}
+
+/* ---------- Halaman Kurikulum ---------- */
+body.dash-glass .tg-guide {
+    display: flex;
+    gap: 0.75rem;
+    align-items: flex-start;
+    margin-bottom: 1.25rem;
+    padding: 0.875rem 1.25rem;
+    border-radius: 20px;
+    background: var(--dg-tint);
+    color: var(--dg-ink);
+    line-height: 1.55;
+}
+body.dash-glass .tg-guide i { margin-top: 0.1875rem; color: var(--dg-orange-deep); }
+body.dash-glass .tg-guide p { margin: 0; font-size: 0.9375rem; }
+body.dash-glass .tg-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 1rem; }
+body.dash-glass .tg-grid-all { grid-column: 1 / -1; }
+body.dash-glass .tg-course { display: flex; flex-direction: column; gap: 0.875rem; padding: 1.25rem 1.375rem; }
+body.dash-glass .tg-course-title { display: block; font-size: 1.125rem; font-weight: 700; color: var(--dg-ink); }
+body.dash-glass .tg-course-meta { display: flex; flex-wrap: wrap; gap: 0.5rem 0.75rem; align-items: center; margin-top: 0.375rem; font-size: 0.8125rem; color: var(--dg-muted); }
+body.dash-glass .tg-tag { padding: 0.25rem 0.625rem; border-radius: 999px; background: #efe8df; font-weight: 600; font-size: 0.75rem; }
+body.dash-glass .tg-classes { display: flex; flex-direction: column; gap: 0.375rem; }
+body.dash-glass .tg-class {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.625rem;
+    padding: 0.5rem 0.75rem;
+    border-radius: 14px;
+    background: #fff;
+    box-shadow: inset 0 0 0 1px var(--dg-line);
+    font-weight: 500;
+    color: var(--dg-ink);
+}
+@media (max-width: 640px) {
+    body.dash-glass .tg-grid { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* ---------- Halaman Penilaian ---------- */
+body.dash-glass .tg-two { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 1.25rem; align-items: start; }
+body.dash-glass .tg-h2-row { display: flex; flex-wrap: wrap; gap: 0.625rem; align-items: baseline; }
+body.dash-glass .tg-h2-row .tg-h2 { margin-bottom: 0.25rem; }
+body.dash-glass .tg-lead { margin: 0; font-size: 0.875rem; color: var(--dg-muted); }
+body.dash-glass .tg-grade,
+body.dash-glass .tg-final { display: flex; flex-wrap: wrap; align-items: center; gap: 0.875rem 1.125rem; padding: 1rem 1.25rem; }
+body.dash-glass .tg-grade-main { flex: 1 1 200px; min-width: 0; display: flex; flex-direction: column; gap: 0.25rem; }
+body.dash-glass .tg-grade-main .tg-bar { margin: 0.375rem 0 0.125rem; }
+body.dash-glass .tg-metrics { display: flex; gap: 1.25rem; flex: none; }
+body.dash-glass .tg-metrics b { display: block; font-family: 'Bricolage Grotesque', 'Inter', sans-serif; font-size: 1.375rem; font-weight: 800; line-height: 1.1; color: var(--dg-ink); }
+body.dash-glass .tg-metrics span { font-size: 0.75rem; color: var(--dg-muted); }
+@media (max-width: 1100px) {
+    body.dash-glass .tg-two { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 640px) {
+    body.dash-glass .tg-grade .btn, body.dash-glass .tg-final .btn { width: 100%; justify-content: center; }
+}
+
+/* ---------- Halaman Sertifikat ---------- */
+body.dash-glass .tg-head-row { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 1rem; }
+body.dash-glass .tg-tablewrap { overflow-x: auto; }
+body.dash-glass .tg-mono { font-family: ui-monospace, 'SFMono-Regular', Menlo, monospace; font-weight: 600; }
+body.dash-glass .tg-dim { color: var(--dg-muted); }
+body.dash-glass .tg-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+body.dash-glass .tg-avatar-sm { width: 36px; height: 36px; font-size: 0.875rem; }
+body.dash-glass .tg-prog-inline { display: flex; align-items: center; gap: 0.625rem; }
+body.dash-glass .tg-prog-inline .tg-bar { flex: 1; margin-top: 0; }
+body.dash-glass .tg-prog-inline b { font-size: 0.8125rem; color: var(--dg-ink); }
+body.dash-glass .tg-tablewrap .tg-empty { padding: 2.5rem 1rem; }
+
+/* ---------- Halaman Profil ---------- */
+body.dash-glass .tg-profile-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 1.25rem; align-items: start; margin-bottom: 1.5rem; }
+body.dash-glass .tg-profile-grid .dashboard-section { margin-bottom: 0; }
+body.dash-glass .tg-pcard { padding: 0.25rem 1.5rem 1.5rem; }
+body.dash-glass .tg-pid { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 0.375rem; padding: 0.25rem 0 1.25rem; margin-bottom: 0.5rem; border-bottom: 1px solid var(--dg-line); }
+body.dash-glass .tg-pid .tg-actions { justify-content: center; margin-top: 0.25rem; }
+body.dash-glass .tg-pname { font-family: 'Bricolage Grotesque', 'Inter', sans-serif; font-size: 1.25rem; font-weight: 800; color: var(--dg-ink); }
+body.dash-glass .tg-avatar-lg { width: 88px; height: 88px; font-size: 2rem; font-family: 'Bricolage Grotesque', 'Inter', sans-serif; font-weight: 800; }
+body.dash-glass .tg-kv { margin: 0; }
+body.dash-glass .tg-kv > div { display: flex; justify-content: space-between; gap: 1rem; padding: 0.625rem 0; border-bottom: 1px solid var(--dg-line); }
+body.dash-glass .tg-kv > div:last-child { border-bottom: 0; }
+body.dash-glass .tg-kv dt { color: var(--dg-muted); }
+body.dash-glass .tg-kv dd { margin: 0; font-weight: 600; color: var(--dg-ink); text-align: right; }
+body.dash-glass .tg-form { display: flex; flex-direction: column; gap: 1rem; }
+body.dash-glass .tg-fld { display: flex; flex-direction: column; gap: 0.375rem; }
+body.dash-glass .tg-fld label { font-weight: 600; font-size: 0.875rem; color: var(--dg-ink); }
+body.dash-glass .tg-fld .form-input { width: 100%; }
+body.dash-glass .tg-fld .form-input[readonly] { background: #faf5ee; color: var(--dg-muted); cursor: not-allowed; }
+body.dash-glass .tg-hint { font-size: 0.8125rem; color: var(--dg-muted); }
+
+/* ---------- Halaman Detail Angkatan ---------- */
+body.dash-glass .tg-crumb { display: inline-flex; align-items: center; gap: 0.375rem; margin-bottom: 0.5rem; font-size: 0.875rem; font-weight: 600; color: var(--dg-muted); text-decoration: none; }
+body.dash-glass .tg-crumb:hover { color: var(--dg-ink); }
+body.dash-glass .tg-title-badge { vertical-align: middle; font-size: 0.8125rem; }
+body.dash-glass .tg-detail { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 1.25rem; align-items: start; }
+body.dash-glass .tg-detail .dashboard-section { margin-bottom: 0; }
+body.dash-glass .tg-detail .tg-col { gap: 1rem; }
+body.dash-glass .tg-detail-side { position: sticky; top: 1rem; }
+body.dash-glass .tg-note--amber { background: var(--dg-tint); color: var(--dg-ink); }
+body.dash-glass .tg-note--teal { background: #e3f4ea; color: #14683a; }
+body.dash-glass .tg-sec-note { padding: 1.25rem 1.5rem 0; }
+body.dash-glass .tg-sec-note .tg-note { margin-bottom: 0; }
+body.dash-glass .tg-link { font-weight: 600; color: inherit; text-decoration: underline; }
+body.dash-glass .tg-bar-sum { margin: 0.25rem 0 0.75rem; }
+@media (max-width: 1100px) {
+    body.dash-glass .tg-detail { grid-template-columns: minmax(0, 1fr); }
+    body.dash-glass .tg-detail-side { position: static; }
+}

@@ -1,38 +1,53 @@
-<?php // Direktori: partials/sidebar/instructor.php ?>
-<aside class="dashboard-sidebar">
+<?php
+// Direktori: partials/sidebar/instructor.php
+// Mode "dash-glass": panel kaca melayang seperti sidebar admin (brand, kartu pengguna,
+// tautan, kaki berisi Profil dan Keluar). Halaman tentor lain yang belum pindah tema
+// tetap memakai tampilan lama.
+$__glass = strpos((string) ($page['body_class'] ?? ''), 'dash-glass') !== false;
+
+// [file, ikon, label]
+$__links = [
+    ['dashboard', 'speedometer2', 'Dashboard'],
+    ['angkatan', 'people', 'Angkatan saya'],
+    ['kurikulum', 'journal-text', 'Kurikulum'],
+    ['penilaian', 'clipboard-check', 'Penilaian'],
+    ['certificates', 'award', 'Sertifikat Peserta'],
+];
+?>
+<aside class="dashboard-sidebar" id="dashboardSidebar">
+<?php if ($__glass): ?>
+    <a href="<?= url('instructor/dashboard.php') ?>" class="dashboard-brand">
+        <?= brand_icon('<i class="bi bi-mortarboard-fill"></i>', 30) ?>
+        <span><?= e(brand_name()) ?></span>
+    </a>
+<?php endif; ?>
     <div class="dashboard-sidebar-header">
         <div class="dashboard-user">
-            <div class="dashboard-avatar" id="instructorAvatar">AF</div>
+            <div class="dashboard-avatar" id="instructorAvatar">TN</div>
             <div class="dashboard-user-info">
-                <div class="dashboard-user-name" id="instructorName">Ahmad Fauzi, M.M.</div>
+                <div class="dashboard-user-name" id="instructorName">Tentor</div>
                 <div class="dashboard-user-role">Tentor</div>
             </div>
         </div>
     </div>
-    <nav class="dashboard-nav">
-        <a href="<?= url('instructor/dashboard.php') ?>" class="dashboard-nav-link<?= nav_active('instructor/dashboard.php') ?>">
-            <i class="bi bi-speedometer2"></i>
-            <span>Dashboard</span>
+    <nav class="dashboard-nav" aria-label="Menu tentor">
+<?php foreach ($__links as [$__file, $__icon, $__label]): $__path = 'instructor/' . $__file . '.php'; ?>
+        <a href="<?= url($__path) ?>" class="dashboard-nav-link<?= nav_active($__path) ?>">
+            <i class="bi bi-<?= $__icon ?>"></i>
+            <span><?= $__label ?></span>
         </a>
-        <a href="<?= url('instructor/angkatan.php') ?>" class="dashboard-nav-link<?= nav_active('instructor/angkatan.php') ?>">
-            <i class="bi bi-people"></i>
-            <span>Angkatan saya</span>
-        </a>
-        <a href="<?= url('instructor/kurikulum.php') ?>" class="dashboard-nav-link<?= nav_active('instructor/kurikulum.php') ?>">
-            <i class="bi bi-journal-text"></i>
-            <span>Kurikulum</span>
-        </a>
-        <a href="<?= url('instructor/penilaian.php') ?>" class="dashboard-nav-link<?= nav_active('instructor/penilaian.php') ?>">
-            <i class="bi bi-clipboard-check"></i>
-            <span>Penilaian</span>
-        </a>
-        <a href="<?= url('instructor/certificates.php') ?>" class="dashboard-nav-link<?= nav_active('instructor/certificates.php') ?>">
-            <i class="bi bi-award"></i>
-            <span>Sertifikat Peserta</span>
-        </a>
+<?php endforeach; ?>
+<?php if (!$__glass): ?>
         <a href="<?= url('instructor/profile.php') ?>" class="dashboard-nav-link<?= nav_active('instructor/profile.php') ?>">
             <i class="bi bi-person"></i>
             <span>Profil Saya</span>
         </a>
+<?php endif; ?>
     </nav>
+<?php if ($__glass): ?>
+    <div class="dashboard-sidebar-foot">
+        <a href="<?= url('instructor/profile.php') ?>" class="dashboard-nav-link<?= nav_active('instructor/profile.php') ?>"><i class="bi bi-person-circle"></i><span>Profil Saya</span></a>
+        <a href="<?= url('index.php') ?>" class="dashboard-nav-link dashboard-nav-logout" data-logout><i class="bi bi-box-arrow-right"></i><span>Keluar</span></a>
+    </div>
+<?php endif; ?>
 </aside>

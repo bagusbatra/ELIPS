@@ -6,21 +6,39 @@ $page = [
     'roles' => ['instruktur'],
     'title' => 'Penilaian - ELIPS LMS',
     'area' => 'instructor',
-    'css' => ['tentor-app'],
+    'css' => ['dashboard-glass', 'tentor-glass'],
     'scripts' => ['ui', 'pages/instructor/tp-core'],
     'sidebar' => 'instructor',
+    'navbar' => 'none',
+    'body_class' => 'dash-glass',
+    'head_extra' => '<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@700;800&display=swap" rel="stylesheet">',
 ];
 layout('app', $page);
 ?>
-        <main class="dashboard-main tp-main">
-            <header class="tp-head">
-                <div>
-                    <h1 class="tp-title">Penilaian</h1>
-                    <p class="tp-sub">Nilai tugas siswa per angkatan. Data siswa dan progres selalu tampil; nilai akhir aktif setelah admin menutup pembelajaran dan materi siswa terkonfirmasi.</p>
-                </div>
-            </header>
+        <main class="dashboard-main">
+            <div class="dashboard-header">
+                <h1 class="dashboard-title">Penilaian</h1>
+                <p class="dashboard-subtitle">Nilai tugas siswa per angkatan. Data siswa dan progres selalu tampil; nilai akhir aktif setelah admin menutup pembelajaran dan materi siswa terkonfirmasi.</p>
+            </div>
 
             <div id="tpError"></div>
-            <div class="tp-cards" id="tpCards"><div class="tp-skel" style="height: 260px"></div><div class="tp-skel" style="height: 260px"></div></div>
+
+            <div class="tg-two">
+                <section class="tg-col" aria-labelledby="tpTaskTitle">
+                    <div>
+                        <div class="tg-h2-row"><h2 class="tg-h2" id="tpTaskTitle">Nilai tugas</h2><span id="tpTaskBadge"></span></div>
+                        <p class="tg-lead">Angkatan yang masih berjalan. Antrian terbanyak ada di atas.</p>
+                    </div>
+                    <div class="tg-stack" id="tpTasks"><div class="tg-skel" style="height: 120px"></div><div class="tg-skel" style="height: 120px"></div></div>
+                </section>
+
+                <section class="tg-col" aria-labelledby="tpFinalTitle">
+                    <div>
+                        <div class="tg-h2-row"><h2 class="tg-h2" id="tpFinalTitle">Nilai akhir</h2><span id="tpFinalBadge"></span></div>
+                        <p class="tg-lead">Aktif setelah admin menutup pembelajaran dan materi siswa terkonfirmasi.</p>
+                    </div>
+                    <div class="tg-stack" id="tpFinals"><div class="tg-skel" style="height: 120px"></div><div class="tg-skel" style="height: 120px"></div></div>
+                </section>
+            </div>
         </main>
 <?php end_layout(); ?>

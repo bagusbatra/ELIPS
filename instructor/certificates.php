@@ -1,49 +1,46 @@
 <?php
+// Direktori: instructor/certificates.php
 require_once __DIR__ . '/../includes/bootstrap.php';
 $page = [
     'page_script' => 'instructor/certificates',
     'roles' => ['instruktur'],
     'title' => 'Sertifikat Peserta - ELIPS LMS',
     'area' => 'instructor',
+    'css' => ['dashboard-glass', 'tentor-glass'],
     'scripts' => ['@crud', 'ui'],
     'sidebar' => 'instructor',
+    'navbar' => 'none',
+    'body_class' => 'dash-glass',
+    'head_extra' => '<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@700;800&display=swap" rel="stylesheet">',
 ];
 layout('app', $page);
 ?>
         <main class="dashboard-main">
-            <div class="dashboard-header">
-                <div style="display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; flex-wrap: wrap;">
-                    <div>
-                        <h1 class="dashboard-title">Sertifikat Peserta</h1>
-                        <p class="dashboard-subtitle">Pantau e-sertifikat peserta pada kursus Anda. Sertifikat berstatus Draft akan diterbitkan setelah disetujui Admin.</p>
-                    </div>
-                    <a href="<?= url('instructor/students.php') ?>" class="btn btn-outline"><i class="bi bi-award"></i> Beri Nilai Peserta</a>
+            <div class="dashboard-header tg-head-row">
+                <div>
+                    <h1 class="dashboard-title">Sertifikat Peserta</h1>
+                    <p class="dashboard-subtitle">Pantau e-sertifikat peserta pada kursus Anda. Sertifikat berstatus Draft akan diterbitkan setelah disetujui Admin.</p>
                 </div>
+                <a href="<?= url('instructor/students.php') ?>" class="btn btn-ghost"><i class="bi bi-award"></i> Beri Nilai Peserta</a>
             </div>
 
             <div class="dashboard-stats">
                 <div class="stat-card">
-                    <div class="stat-card-icon orange">
-                        <i class="bi bi-hourglass-split"></i>
-                    </div>
+                    <div class="stat-card-icon orange"><i class="bi bi-hourglass-split"></i></div>
                     <div class="stat-card-info">
                         <div class="stat-card-value" id="statDraft">0</div>
                         <div class="stat-card-label">Menunggu Persetujuan</div>
                     </div>
                 </div>
                 <div class="stat-card">
-                    <div class="stat-card-icon green">
-                        <i class="bi bi-patch-check"></i>
-                    </div>
+                    <div class="stat-card-icon green"><i class="bi bi-patch-check"></i></div>
                     <div class="stat-card-info">
                         <div class="stat-card-value" id="statPublish">0</div>
                         <div class="stat-card-label">Sertifikat Terbit</div>
                     </div>
                 </div>
                 <div class="stat-card">
-                    <div class="stat-card-icon blue">
-                        <i class="bi bi-collection"></i>
-                    </div>
+                    <div class="stat-card-icon blue"><i class="bi bi-collection"></i></div>
                     <div class="stat-card-info">
                         <div class="stat-card-value" id="statTotal">0</div>
                         <div class="stat-card-label">Total Sertifikat</div>
@@ -51,55 +48,47 @@ layout('app', $page);
                 </div>
             </div>
 
-            <div class="dashboard-section" id="missingSection" style="display: none;">
+            <section class="dashboard-section" id="missingSection" style="display: none;" aria-label="Peserta yang perlu diajukan sertifikatnya">
                 <div class="dashboard-section-header">
-                    <h2 class="dashboard-section-title">Peserta Sudah Dinilai, Belum Ada Sertifikat</h2>
-                    <span class="badge badge-warning"><i class="bi bi-exclamation-triangle"></i> Perlu Diajukan</span>
+                    <h2 class="dashboard-section-title">Sudah dinilai, belum ada sertifikat</h2>
+                    <span class="badge badge-warning"><i class="bi bi-exclamation-triangle"></i> Perlu diajukan</span>
                 </div>
-                <div class="dashboard-section-body" style="padding: 0; overflow-x: auto;">
+                <div class="tg-tablewrap">
                     <table class="dashboard-table">
                         <thead>
-                            <tr>
-                                <th>Peserta</th>
-                                <th>Kursus</th>
-                                <th>Nilai</th>
-                                <th>Progres</th>
-                                <th>Aksi</th>
-                            </tr>
+                            <tr><th>Peserta</th><th>Kursus</th><th>Nilai</th><th>Progres</th><th>Aksi</th></tr>
                         </thead>
                         <tbody id="missingCertBody"></tbody>
                     </table>
                 </div>
-            </div>
+            </section>
 
-            <div class="dashboard-section">
-                <div class="dashboard-section-header" style="flex-wrap: wrap; gap: 0.75rem;">
-                    <h2 class="dashboard-section-title">Daftar E-Sertifikat</h2>
-                    <div style="display: flex; gap: 0.75rem; flex-wrap: wrap; align-items: center;">
-                        <select id="certCourseFilter" class="form-input" style="max-width: 220px;" onchange="renderAll()"></select>
-                        <select id="certStatusFilter" class="form-input" style="max-width: 180px;" onchange="renderAll()">
-                            <option value="all">Semua Status</option>
-                            <option value="draft">Menunggu Persetujuan</option>
+            <section class="dashboard-section" aria-label="Daftar e-sertifikat">
+                <div class="dashboard-section-header">
+                    <h2 class="dashboard-section-title">Daftar e-sertifikat</h2>
+                </div>
+                <div class="tg-toolbar">
+                    <label class="tg-sort">
+                        <span class="tg-sr">Filter kursus</span>
+                        <select id="certCourseFilter" class="form-input"></select>
+                    </label>
+                    <label class="tg-sort">
+                        <span class="tg-sr">Filter status</span>
+                        <select id="certStatusFilter" class="form-input">
+                            <option value="all">Semua status</option>
+                            <option value="draft">Menunggu Admin</option>
                             <option value="publish">Terbit</option>
                         </select>
-                    </div>
+                    </label>
                 </div>
-                <div class="dashboard-section-body" style="padding: 0; overflow-x: auto;">
+                <div class="tg-tablewrap">
                     <table class="dashboard-table">
                         <thead>
-                            <tr>
-                                <th>No. Sertifikat</th>
-                                <th>Peserta</th>
-                                <th>Kursus</th>
-                                <th>Nilai</th>
-                                <th>Tanggal Diajukan</th>
-                                <th>Status</th>
-                                <th>Aksi</th>
-                            </tr>
+                            <tr><th>No. Sertifikat</th><th>Peserta</th><th>Kursus</th><th>Nilai</th><th>Diajukan</th><th>Status</th><th>Aksi</th></tr>
                         </thead>
                         <tbody id="instructorCertsBody"></tbody>
                     </table>
                 </div>
-            </div>
+            </section>
         </main>
 <?php end_layout(); ?>

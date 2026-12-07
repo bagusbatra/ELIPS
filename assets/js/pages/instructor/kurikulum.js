@@ -1,29 +1,49 @@
 // Direktori: assets/js/pages/instructor/kurikulum.js
-// ELIPS LMS - pilih kursus untuk kurikulum (instructor/kurikulum.php)
+// ELIPS LMS - pilih kursus untuk kurikulum (instructor/kurikulum.php), tema glass.
+// Data dari tp.curriculum.courses.
 document.addEventListener('DOMContentLoaded', function () {
     if (!TP.init()) return;
+
     const $ = function (id) { return document.getElementById(id); };
+    const esc = TP.esc;
+    const BADGES = {
+        ongoing: ['Berjalan', 'success'],
+        ready: ['Siap mulai', 'primary'],
+        open: ['Pendaftaran', 'warning'],
+        completed: ['Selesai', 'muted']
+    };
+
+    function badge(status) {
+        const m = BADGES[status] || [status, 'muted'];
+        return '<span class="badge badge-' + m[1] + '">' + esc(m[0]) + '</span>';
+    }
+
+    function card(c) {
+        const classes = c.classes || [];
+        const has = classes.length > 0;
+        const rows = has
+            ? '<div class="tg-classes">' + classes.map(function (cl) {
+                return '<div class="tg-class"><span>' + esc(cl.name) + '</span>' + badge(cl.status) + '</div>';
+            }).join('') + '</div>'
+            : '<div class="tg-muted">Belum ada angkatan berjalan atau pendaftaran.</div>';
+        return '<article class="tg-card tg-course">' +
+            '<div><b class="tg-course-title">' + esc(c.title) + '</b>' +
+            '<div class="tg-course-meta">' + (c.category ? '<span class="tg-tag">' + esc(c.category) + '</span>' : '') +
+            '<span>' + esc(c.modules) + ' modul · ' + esc(c.sessions) + ' sesi</span></div></div>' +
+            rows +
+            (has ? '<div><a class="btn btn-primary tg-btn-sm" href="kurikulum-draf.php?course=' + encodeURIComponent(c.courseId) + '">Buka kurikulum</a></div>' : '') +
+            '</article>';
+    }
 
     TP.data('tp.curriculum.courses').then(function (res) {
-        const courses = res.data.courses;
+        const courses = res.data.courses || [];
         if (!courses.length) {
-            $('tpCards').innerHTML = '<div class="tp-card" style="grid-column:1/-1">' + TP.empty('bi-journal-text', 'Belum ada kursus', 'Kursus yang Anda ampu akan muncul di sini.') + '</div>';
+            $('tpCards').innerHTML = '<div class="tg-card tg-grid-all"><div class="tg-empty"><i class="bi bi-journal-text"></i><strong>Belum ada kursus</strong><span>Kursus yang Anda ampu akan muncul di sini.</span></div></div>';
             return;
         }
-        $('tpCards').innerHTML = courses.map(function (c, i) {
-            const has = c.classes.length > 0;
-            const rows = has ? c.classes.map(function (cl) {
-                return '<div class="tp-row tp-row--between"><span style="font-weight:500">' + TP.esc(cl.name) + '</span>' + TP.classBadge(cl) + '</div>';
-            }).join('') : '<div class="tp-card-muted">Belum ada angkatan berjalan atau pendaftaran.</div>';
-            return '<article class="tp-card tp-card--link tp-stack tp-rise" style="animation-delay:' + (i * 50) + 'ms">' +
-                '<div><div class="tp-card-title" style="font-size:1.125rem">' + TP.esc(c.title) + '</div>' +
-                '<div class="tp-card-muted">' + c.modules + ' modul · ' + c.sessions + ' sesi</div></div>' +
-                '<div class="tp-stack" style="gap:.5rem">' + rows + '</div>' +
-                (has ? '<a class="btn btn-primary tp-btn-sm" style="align-self:flex-start" href="kurikulum-draf.php?course=' + c.courseId + '">Buka kurikulum</a>' : '') +
-                '</article>';
-        }).join('');
+        $('tpCards').innerHTML = courses.map(card).join('');
     }).catch(function (err) {
         $('tpCards').innerHTML = '';
-        $('tpError').innerHTML = TP.errorBox(err.message);
+        $('tpError').innerHTML = '<div class="tg-note" role="alert"><i class="bi bi-exclamation-triangle"></i><span>' + esc(err.message) + '</span></div>';
     });
 });

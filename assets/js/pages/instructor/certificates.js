@@ -1,6 +1,6 @@
 // Direktori: assets/js/pages/instructor/certificates.js
-// ELIPS LMS - skrip halaman instructor/certificates.php
-// Diekstrak dari inline <script>; URL relatif terhadap halaman.
+// ELIPS LMS - skrip halaman instructor/certificates.php (tema glass).
+// Halaman ini memakai data klien ELIPS.* (bukan tp.*).
 let currentInstructor = null;
 let pendingRows = [];
 
@@ -9,16 +9,22 @@ function myCourses() {
     return ELIPS.getInstructorCourses(currentInstructor.id);
 }
 
+function initials(name) {
+    return (name || 'P').substring(0, 2).toUpperCase();
+}
+
 document.addEventListener('DOMContentLoaded', function () {
     currentInstructor = ELIPS.requireRole('instruktur');
     if (!currentInstructor) return;
 
     const name = currentInstructor.name || 'Tentor';
-    document.getElementById('instructorName').textContent = name;
-    document.getElementById('instructorAvatar').textContent = name.substring(0, 2).toUpperCase();
+    const nameEl = document.getElementById('instructorName');
+    const avatarEl = document.getElementById('instructorAvatar');
+    if (nameEl) nameEl.textContent = name;
+    if (avatarEl) avatarEl.textContent = initials(name);
 
     const select = document.getElementById('certCourseFilter');
-    select.innerHTML = '<option value="">Semua Kursus</option>';
+    select.innerHTML = '<option value="">Semua kursus</option>';
     myCourses().forEach(function (course) {
         const option = document.createElement('option');
         option.value = String(course.id);
@@ -32,6 +38,9 @@ document.addEventListener('DOMContentLoaded', function () {
         select.value = String(requestedCourseId);
     }
 
+    select.addEventListener('change', renderAll);
+    document.getElementById('certStatusFilter').addEventListener('change', renderAll);
+
     renderAll();
 });
 
@@ -39,10 +48,18 @@ function selectedCourseId() {
     return parseInt(document.getElementById('certCourseFilter').value, 10) || null;
 }
 
+function personCell(student) {
+    return '<div class="table-course">' +
+        '<div class="dashboard-avatar tg-avatar-sm">' + ELIPS.escapeHtml(initials(student.name)) + '</div>' +
+        '<div class="table-course-info">' +
+        '<div class="table-course-title">' + ELIPS.escapeHtml(student.name || '-') + '</div>' +
+        '<div class="table-course-meta">' + ELIPS.escapeHtml(student.email || '-') + '</div>' +
+        '</div></div>';
+}
+
 function renderAll() {
     const courseId = selectedCourseId();
-    const courses = myCourses();
-    const courseIds = courses.map(function (course) { return course.id; });
+    const courseIds = myCourses().map(function (course) { return course.id; });
     const certificates = ELIPS.getCertificates().filter(function (cert) {
         return courseIds.indexOf(cert.courseId) !== -1 && (!courseId || cert.courseId === courseId);
     });
@@ -69,43 +86,31 @@ function renderCertificates(certificates) {
     tbody.innerHTML = '';
 
     if (rows.length === 0) {
-        tbody.innerHTML = [
-            '<tr><td colspan="7" style="text-align: center; padding: 2.5rem 1rem; color: var(--text-secondary);">',
-            '  <i class="bi bi-award" style="display: block; font-size: 2.5rem; opacity: .45; margin-bottom: .75rem;"></i>',
-            '  <div style="font-weight: 600; color: var(--text-primary); margin-bottom: .25rem;">Belum ada e-sertifikat</div>',
-            '  <div style="font-size: .875rem;">Beri nilai peserta terlebih dahulu melalui halaman Peserta &amp; Penilaian.</div>',
-            '</td></tr>'
-        ].join('');
+        tbody.innerHTML = '<tr><td colspan="7"><div class="tg-empty"><i class="bi bi-award"></i>' +
+            '<strong>Belum ada e-sertifikat</strong>' +
+            'Beri nilai peserta terlebih dahulu melalui halaman Peserta &amp; Penilaian.</div></td></tr>';
         return;
     }
 
     rows.forEach(function (cert) {
         const student = users.find(function (user) { return user.id === cert.studentId; }) || {};
         const isDraft = cert.status !== 'publish';
+        const no = encodeURIComponent(cert.certificateNumber || '');
+        const score = cert.score !== undefined && cert.score !== null ? ' (' + ELIPS.escapeHtml(cert.score) + ')' : '';
         const tr = document.createElement('tr');
         tr.innerHTML = [
-            '<td><span style="font-family: monospace; font-weight: 600;">' + ELIPS.escapeHtml(cert.certificateNumber || '-') + '</span></td>',
-            '<td>',
-            '  <div class="table-course">',
-            '    <div class="dashboard-avatar" style="width: 36px; height: 36px; font-size: 0.875rem;">' + ELIPS.escapeHtml((student.name || 'P').substring(0, 2).toUpperCase()) + '</div>',
-            '    <div class="table-course-info">',
-            '      <div class="table-course-title">' + ELIPS.escapeHtml(student.name || '-') + '</div>',
-            '      <div class="table-course-meta">' + ELIPS.escapeHtml(student.email || '-') + '</div>',
-            '    </div>',
-            '  </div>',
-            '</td>',
-            '<td><span>' + ELIPS.escapeHtml((ELIPS.getCourseById(cert.courseId) || {}).title || '-') + '</span></td>',
-            '<td><span>' + ELIPS.escapeHtml(cert.grade || '-') + (cert.score !== undefined && cert.score !== null ? ' (' + ELIPS.escapeHtml(cert.score) + ')' : '') + '</span></td>',
-            '<td><span style="color: var(--text-secondary);">' + ELIPS.formatDate(cert.issuedByInstructorAt || cert.issuedAt) + '</span></td>',
+            '<td><span class="tg-mono">' + ELIPS.escapeHtml(cert.certificateNumber || '-') + '</span></td>',
+            '<td>' + personCell(student) + '</td>',
+            '<td>' + ELIPS.escapeHtml((ELIPS.getCourseById(cert.courseId) || {}).title || '-') + '</td>',
+            '<td>' + ELIPS.escapeHtml(cert.grade || '-') + score + '</td>',
+            '<td class="tg-dim">' + ELIPS.formatDate(cert.issuedByInstructorAt || cert.issuedAt) + '</td>',
             '<td><span class="badge ' + (isDraft ? 'badge-warning' : 'badge-success') + '"><i class="bi ' + (isDraft ? 'bi-hourglass-split' : 'bi-patch-check-fill') + '"></i> ' + (isDraft ? 'Menunggu Admin' : 'Terbit') + '</span></td>',
-            '<td>',
-            isDraft
+            '<td>' + (isDraft
                 ? '<span class="table-course-meta"><i class="bi bi-lock"></i> Menunggu persetujuan Admin</span>'
-                : '<div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">' +
-                  '<a href="../certificate-view.php?no=' + encodeURIComponent(cert.certificateNumber) + '" class="btn btn-ghost" style="padding: 0.375rem 0.625rem; font-size: 0.8125rem;"><i class="bi bi-eye"></i> Lihat</a>' +
-                  '<a href="../verify-certificate.php?no=' + encodeURIComponent(cert.certificateNumber) + '" class="btn btn-ghost" style="padding: 0.375rem 0.625rem; font-size: 0.8125rem;" title="Verifikasi"><i class="bi bi-patch-check"></i></a>' +
-                  '</div>',
-            '</td>'
+                : '<div class="tg-actions">' +
+                  '<a href="../certificate-view.php?no=' + no + '" class="btn btn-ghost tg-btn-sm"><i class="bi bi-eye"></i> Lihat</a>' +
+                  '<a href="../verify-certificate.php?no=' + no + '" class="btn btn-ghost tg-btn-sm" title="Verifikasi" aria-label="Verifikasi"><i class="bi bi-patch-check"></i></a>' +
+                  '</div>') + '</td>'
         ].join('');
         tbody.appendChild(tr);
     });
@@ -126,30 +131,15 @@ function renderMissing(courseId) {
 
     section.style.display = 'block';
     pendingRows.forEach(function (row) {
+        const pct = Math.max(0, Math.min(100, Number(row.progress.percentage) || 0));
         const tr = document.createElement('tr');
         tr.innerHTML = [
-            '<td>',
-            '  <div class="table-course">',
-            '    <div class="dashboard-avatar" style="width: 36px; height: 36px; font-size: 0.875rem;">' + ELIPS.escapeHtml((row.student.name || 'P').substring(0, 2).toUpperCase()) + '</div>',
-            '    <div class="table-course-info">',
-            '      <div class="table-course-title">' + ELIPS.escapeHtml(row.student.name || '-') + '</div>',
-            '      <div class="table-course-meta">' + ELIPS.escapeHtml(row.student.email || '-') + '</div>',
-            '    </div>',
-            '  </div>',
-            '</td>',
-            '<td><span>' + ELIPS.escapeHtml(row.course.title) + '</span></td>',
-            '<td><span>' + ELIPS.escapeHtml(row.grade.score) + ' (' + ELIPS.escapeHtml(row.grade.grade) + ')</span></td>',
-            '<td>',
-            '  <div class="progress-inline">',
-            '    <div class="progress-inline-bar"><div class="progress-inline-fill" style="width: ' + row.progress.percentage + '%"></div></div>',
-            '    <span class="progress-inline-text">' + row.progress.percentage + '%</span>',
-            '  </div>',
-            '</td>',
-            '<td>',
-            '  <button type="button" class="btn btn-primary" style="padding: 0.375rem 0.625rem; font-size: 0.8125rem;" onclick="createDraftCertificate(' + row.enrollment.id + ')">',
-            '    <i class="bi bi-file-earmark-plus"></i> Ajukan Sertifikat',
-            '  </button>',
-            '</td>'
+            '<td>' + personCell(row.student) + '</td>',
+            '<td>' + ELIPS.escapeHtml(row.course.title) + '</td>',
+            '<td>' + ELIPS.escapeHtml(row.grade.score) + ' (' + ELIPS.escapeHtml(row.grade.grade) + ')</td>',
+            '<td><div class="tg-prog tg-prog-inline"><div class="tg-bar"><span style="width:' + pct + '%"></span></div><b>' + pct + '%</b></div></td>',
+            '<td><button type="button" class="btn btn-primary tg-btn-sm" onclick="createDraftCertificate(' + Number(row.enrollment.id) + ')">' +
+            '<i class="bi bi-file-earmark-plus"></i> Ajukan Sertifikat</button></td>'
         ].join('');
         tbody.appendChild(tr);
     });

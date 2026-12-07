@@ -1,40 +1,100 @@
 // Direktori: assets/js/pages/instructor/penilaian.js
-// ELIPS LMS - kartu penilaian per angkatan (instructor/penilaian.php)
+// ELIPS LMS - penilaian tentor (instructor/penilaian.php), tema glass.
+// Dua alur: nilai tugas (angkatan berjalan) dan nilai akhir (setelah pembelajaran ditutup).
+// Data dari tp.grading.classes.
 document.addEventListener('DOMContentLoaded', function () {
     if (!TP.init()) return;
+
     const $ = function (id) { return document.getElementById(id); };
+    const esc = TP.esc;
+    const BADGES = {
+        ongoing: ['Berjalan', 'success'],
+        ready: ['Siap mulai', 'primary'],
+        open: ['Pendaftaran', 'warning'],
+        completed: ['Selesai', 'muted']
+    };
+    const FINAL_ORDER = { open: 0, locked: 1, sent: 2 };
+
+    function badge(text, kind) {
+        return '<span class="badge badge-' + kind + '">' + esc(text) + '</span>';
+    }
+    function statusBadge(status) {
+        const m = BADGES[status] || [status, 'muted'];
+        return badge(m[0], m[1]);
+    }
+    function average(c) {
+        return c.average === null || c.average === undefined ? '-' : TP.num(c.average, 1);
+    }
 
     TP.data('tp.grading.classes').then(function (res) {
-        const list = res.data.classes;
+        render(res.data.classes || []);
+    }).catch(function (err) {
+        $('tpTasks').innerHTML = '';
+        $('tpFinals').innerHTML = '';
+        $('tpError').innerHTML = '<div class="tg-note" role="alert"><i class="bi bi-exclamation-triangle"></i><span>' + esc(err.message) + '</span></div>';
+    });
+
+    function emptyBox(icon, title, text) {
+        return '<div class="tg-card"><div class="tg-empty"><i class="bi ' + icon + '"></i><strong>' + esc(title) + '</strong><span>' + esc(text) + '</span></div></div>';
+    }
+
+    function render(list) {
         if (!list.length) {
-            $('tpCards').innerHTML = '<div class="tp-card" style="grid-column:1/-1">' + TP.empty('bi-clipboard-check', 'Belum ada angkatan yang dinilai', 'Angkatan yang ditugaskan kepada Anda akan muncul di sini.') + '</div>';
+            $('tpTasks').innerHTML = emptyBox('bi-clipboard-check', 'Belum ada angkatan yang dinilai', 'Angkatan yang ditugaskan kepada Anda akan muncul di sini.');
+            $('tpFinals').innerHTML = '';
             return;
         }
-        $('tpCards').innerHTML = list.map(function (c, i) {
-            const gradedText = c.submissions ? 'Tugas dinilai ' + c.graded + ' dari ' + c.submissions : 'Belum ada tugas yang dikumpulkan';
-            let final;
-            if (c.finalState === 'sent') {
-                final = '<div class="tp-note tp-note--teal"><i class="bi bi-check2-circle"></i><span>Nilai akhir sudah dikirim ke operasional.</span></div>';
-            } else if (c.finalState === 'open') {
-                final = '<div class="tp-note tp-note--amber"><i class="bi bi-award"></i><span>' + c.studentsReady + ' dari ' + c.students + ' siswa siap dinilai. Nilai lengkap: ' + c.finalComplete + '.</span></div>';
-            } else {
-                final = '<div class="tp-card-muted"><i class="bi bi-lock"></i> ' + (c.status === 'completed' ? 'Belum ada siswa yang semua materinya terkonfirmasi.' : 'Mengisi nilai akhir aktif setelah admin menutup pembelajaran (siswa siap: ' + c.studentsReady + ' dari ' + c.students + ').') + '</div>';
-            }
-            return '<article class="tp-card tp-card--link tp-stack tp-rise" style="animation-delay:' + (i * 50) + 'ms">' +
-                '<div class="tp-row tp-row--between" style="align-items:flex-start"><div><div class="tp-card-title" style="font-size:1.125rem">' + TP.esc(c.name) + '</div>' +
-                '<div class="tp-card-muted">' + TP.esc(c.courseTitle) + ' · ' + c.students + ' siswa</div></div>' + TP.classBadge(c) + '</div>' +
-                '<div class="tp-grid-2"><div><div class="tp-stat-value" style="font-size:1.5rem">' + c.pending + '</div><div class="tp-stat-label">Perlu dinilai</div></div>' +
-                '<div><div class="tp-stat-value" style="font-size:1.5rem">' + (c.average === null ? '-' : TP.num(c.average, 1)) + '</div><div class="tp-stat-label">Rata-rata tugas</div></div></div>' +
-                '<div>' + TP.progress(c.graded, c.submissions, 'teal') + '<div class="tp-card-muted" style="margin-top:.375rem">' + gradedText + '</div></div>' +
-                final +
-                '<div class="tp-row"><a class="btn btn-primary tp-btn-sm" href="penilaian-angkatan.php?id=' + c.id + '">Buka penilaian</a>' +
-                (c.finalState === 'open' ? '<a class="btn btn-outline tp-btn-sm" href="penilaian-akhir.php?id=' + c.id + '">Isi penilaian akhir</a>' : '') +
-                (c.finalState === 'locked' ? '<a class="btn btn-ghost tp-btn-sm" href="penilaian-akhir.php?id=' + c.id + '">Lihat siswa &amp; progres</a>' : '') +
-                (c.finalState === 'sent' ? '<a class="btn btn-ghost tp-btn-sm" href="penilaian-akhir.php?id=' + c.id + '">Lihat nilai akhir</a>' : '') + '</div></article>';
-        }).join('');
-        TP.animateBars($('tpCards'));
-    }).catch(function (err) {
-        $('tpCards').innerHTML = '';
-        $('tpError').innerHTML = TP.errorBox(err.message);
-    });
+
+        // Kolom kiri: angkatan yang belum ditutup admin (tugas masih bisa dinilai).
+        const tasks = list.filter(function (c) { return c.status !== 'completed'; })
+            .sort(function (a, b) { return (b.pending || 0) - (a.pending || 0); });
+        const pendingTotal = tasks.reduce(function (n, c) { return n + (c.pending || 0); }, 0);
+        $('tpTaskBadge').innerHTML = pendingTotal > 0 ? badge(pendingTotal + ' perlu dinilai', 'warning') : badge('Semua sudah dinilai', 'success');
+        $('tpTasks').innerHTML = tasks.length
+            ? tasks.map(taskRow).join('')
+            : emptyBox('bi-clipboard-check', 'Tidak ada angkatan berjalan', 'Angkatan yang sedang berjalan akan muncul di sini.');
+
+        // Kolom kanan: semua angkatan, yang siap diisi di atas.
+        const finals = list.slice().sort(function (a, b) {
+            const d = (FINAL_ORDER[a.finalState] === undefined ? 9 : FINAL_ORDER[a.finalState]) - (FINAL_ORDER[b.finalState] === undefined ? 9 : FINAL_ORDER[b.finalState]);
+            return d !== 0 ? d : (b.pending || 0) - (a.pending || 0);
+        });
+        const ready = list.filter(function (c) { return c.finalState === 'open'; }).length;
+        $('tpFinalBadge').innerHTML = ready > 0 ? badge(ready + ' siap diisi', 'success') : '';
+        $('tpFinals').innerHTML = finals.map(finalRow).join('');
+    }
+
+    function taskRow(c) {
+        const text = c.submissions ? 'Tugas dinilai ' + c.graded + ' dari ' + c.submissions : 'Belum ada tugas yang dikumpulkan';
+        const pct = c.submissions ? Math.max(0, Math.min(100, Math.round(c.graded / c.submissions * 100))) : 0;
+        return '<article class="tg-card tg-grade">' +
+            '<div class="tg-grade-main"><b class="tg-strong">' + esc(c.name) + '</b>' +
+            '<span class="tg-muted">' + esc(c.courseTitle) + ' · ' + esc(c.students) + ' siswa</span>' +
+            '<div class="tg-bar tg-bar--on" role="progressbar" aria-valuenow="' + pct + '" aria-valuemin="0" aria-valuemax="100" aria-label="' + esc(text) + '"><span style="width:' + pct + '%"></span></div>' +
+            '<span class="tg-muted">' + esc(text) + '</span></div>' +
+            '<div class="tg-metrics"><div><b>' + esc(c.pending || 0) + '</b><span>Perlu dinilai</span></div><div><b>' + esc(average(c)) + '</b><span>Rata-rata</span></div></div>' +
+            '<a class="btn btn-primary tg-btn-sm" href="penilaian-angkatan.php?id=' + encodeURIComponent(c.id) + '">Nilai tugas</a></article>';
+    }
+
+    function finalRow(c) {
+        const id = encodeURIComponent(c.id);
+        let info;
+        let action;
+        if (c.finalState === 'sent') {
+            info = badge('Terkirim', 'success');
+            action = '<a class="btn btn-ghost tg-btn-sm" href="penilaian-akhir.php?id=' + id + '">Lihat nilai akhir</a>';
+        } else if (c.finalState === 'open') {
+            info = '<span class="tg-muted">' + esc(c.studentsReady) + ' dari ' + esc(c.students) + ' siswa siap · lengkap ' + esc(c.finalComplete) + '</span>';
+            action = '<a class="btn btn-primary tg-btn-sm" href="penilaian-akhir.php?id=' + id + '">Isi penilaian akhir</a>';
+        } else {
+            info = '<span class="tg-muted"><i class="bi bi-lock"></i> ' + (c.status === 'completed'
+                ? 'Belum ada siswa yang semua materinya terkonfirmasi.'
+                : 'Aktif setelah admin menutup pembelajaran.') + '</span>';
+            action = '<a class="btn btn-ghost tg-btn-sm" href="penilaian-akhir.php?id=' + id + '">Lihat siswa dan progres</a>';
+        }
+        return '<article class="tg-card tg-final">' +
+            '<div class="tg-grade-main"><b class="tg-strong">' + esc(c.name) + '</b>' +
+            '<span class="tg-muted">' + statusBadge(c.status) + ' ' + esc(c.students) + ' siswa</span>' +
+            info + '</div>' + action + '</article>';
+    }
 });

@@ -6,57 +6,54 @@ $page = [
     'roles' => ['instruktur'],
     'title' => 'Dashboard Tentor - ELIPS LMS',
     'area' => 'instructor',
-    'css' => ['tentor-app'],
+    'css' => ['dashboard-glass', 'tentor-glass'],
     'scripts' => ['ui', 'pages/instructor/tp-core'],
     'sidebar' => 'instructor',
+    'navbar' => 'none',
+    'body_class' => 'dash-glass',
+    'head_extra' => '<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@700;800&display=swap" rel="stylesheet">',
 ];
 layout('app', $page);
 ?>
-        <main class="dashboard-main tp-main">
-            <header class="tp-head">
+        <main class="dashboard-main">
+            <div class="dashboard-header tg-head">
                 <div>
-                    <h1 class="tp-title">Dashboard</h1>
-                    <p class="tp-sub" id="tpGreeting">Memuat ringkasan Anda...</p>
+                    <h1 class="dashboard-title">Dashboard</h1>
+                    <p class="dashboard-subtitle" id="tpGreeting">Memuat ringkasan Anda...</p>
                 </div>
-                <div class="tp-actions">
+                <div class="tg-head-actions">
                     <a href="<?= url('instructor/kurikulum.php') ?>" class="btn btn-primary"><i class="bi bi-journal-text"></i> Buka kurikulum</a>
                 </div>
-            </header>
+            </div>
 
             <div id="tpError"></div>
 
-            <section class="tp-stats" id="tpStats" aria-label="Ringkasan">
-                <div class="tp-skel" style="height: 96px"></div>
-                <div class="tp-skel" style="height: 96px"></div>
-                <div class="tp-skel" style="height: 96px"></div>
-                <div class="tp-skel" style="height: 96px"></div>
+            <section class="dashboard-stats" id="tpStats" aria-label="Ringkasan">
+                <div class="tg-skel" style="height: 148px"></div>
+                <div class="tg-skel" style="height: 148px"></div>
+                <div class="tg-skel" style="height: 148px"></div>
+                <div class="tg-skel" style="height: 148px"></div>
             </section>
 
-            <div class="tp-split">
-                <div>
-                    <section class="tp-section">
-                        <div class="tp-section-head">
-                            <h2 class="tp-section-title">Sesi hari ini</h2>
-                        </div>
-                        <div id="tpToday"></div>
+            <div class="tg-split">
+                <div class="tg-col">
+                    <section aria-labelledby="tpTodayTitle">
+                        <h2 class="tg-h2" id="tpTodayTitle">Sesi hari ini</h2>
+                        <div class="tg-stack" id="tpToday"></div>
                     </section>
 
-                    <section class="tp-section">
-                        <div class="tp-section-head">
-                            <h2 class="tp-section-title">Angkatan saya</h2>
-                            <a class="tp-link" href="<?= url('instructor/angkatan.php') ?>">Lihat semua <i class="bi bi-arrow-right"></i></a>
+                    <section class="dashboard-section" aria-labelledby="tpClassesTitle">
+                        <div class="dashboard-section-header">
+                            <h2 class="dashboard-section-title" id="tpClassesTitle">Angkatan saya</h2>
+                            <a class="tg-link" href="<?= url('instructor/angkatan.php') ?>">Lihat semua <i class="bi bi-arrow-right"></i></a>
                         </div>
                         <div id="tpClasses"></div>
                     </section>
                 </div>
 
-                <aside>
-                    <section class="tp-section">
-                        <div class="tp-section-head">
-                            <h2 class="tp-section-title">Perlu tindakan</h2>
-                        </div>
-                        <div class="tp-stack" id="tpTodo"></div>
-                    </section>
+                <aside class="tg-col" aria-labelledby="tpTodoTitle">
+                    <h2 class="tg-h2" id="tpTodoTitle">Perlu tindakan</h2>
+                    <div class="tg-stack" id="tpTodo"></div>
                 </aside>
             </div>
         </main>
