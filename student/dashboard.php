@@ -21,7 +21,7 @@ layout('app', $page);
                     <h1 class="dashboard-title">Dashboard Siswa</h1>
                     <p class="dashboard-subtitle" id="dashboardGreeting">Selamat datang! Lanjutkan pembelajaranmu.</p>
                 </div>
-                <a class="btn btn-ghost" href="<?= url('index.php') ?>#courses"><i class="bi bi-compass"></i> Jelajahi kursus</a>
+                <a class="btn btn-ghost" href="<?= url('student/explore.php') ?>"><i class="bi bi-compass"></i> Jelajahi kursus</a>
             </div>
 
             <div class="sg-note" id="studentNotice" hidden>

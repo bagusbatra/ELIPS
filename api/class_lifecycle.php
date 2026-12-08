@@ -36,6 +36,56 @@ function elips_ensure_class_close_schema(): void
 }
 
 /**
+ * Perbaikan satu kali untuk angkatan yang tentornya pernah diganti sebelum sesi ikut dipindah
+ * (lihat elips_move_class_sessions_instructor): sesi 'scheduled' yang masih atas nama tentor lama
+ * dipindah ke tentor kelas saat ini. Tentor lama dikenali dari riwayat tentor kelas yang sudah
+ * berakhir. Sesi yang sudah dikonfirmasi/selesai tidak diubah. Penanda disimpan di app_settings
+ * supaya tidak berjalan lagi dan tidak membatalkan tentor pengganti yang dipilih admin sesudahnya.
+ */
+function elips_repair_session_instructors_once(): void
+{
+    static $done = false;
+    if ($done) {
+        return;
+    }
+    $done = true;
+    try {
+        $db = elips_db();
+        $key = 'repair_session_instructors_v1';
+        $mark = $db->prepare('SELECT 1 FROM app_settings WHERE name = ? LIMIT 1');
+        $mark->execute([$key]);
+        if ($mark->fetchColumn()) {
+            return;
+        }
+        $stmt = $db->prepare(
+            "UPDATE class_sessions s
+             JOIN classes c ON c.id = s.class_id
+             SET s.instructor_id = c.instructor_id, s.updated_at = UTC_TIMESTAMP()
+             WHERE s.status = 'scheduled'
+               AND c.instructor_id IS NOT NULL
+               AND s.instructor_id IS NOT NULL
+               AND s.instructor_id <> c.instructor_id
+               AND EXISTS (
+                   SELECT 1 FROM class_instructor_histories h
+                   WHERE h.class_id = c.id AND h.instructor_id = s.instructor_id
+                     AND h.instructor_id <> c.instructor_id AND h.ended_at IS NOT NULL
+               )"
+        );
+        $stmt->execute();
+        $moved = $stmt->rowCount();
+        $db->prepare(
+            "INSERT INTO app_settings (name, value, updated_at) VALUES (?, ?, UTC_TIMESTAMP())
+             ON DUPLICATE KEY UPDATE value = VALUES(value), updated_at = UTC_TIMESTAMP()"
+        )->execute([$key, (string) $moved]);
+        if ($moved > 0) {
+            error_log('[ELIPS] perbaikan tentor sesi: ' . $moved . ' sesi dipindah ke tentor kelas saat ini.');
+        }
+    } catch (Throwable $e) {
+        error_log('[ELIPS] perbaikan tentor sesi dilewati: ' . $e->getMessage());
+    }
+}
+
+/**
  * Samakan status & perkiraan tanggal selesai dengan tanggal hari ini.
  * Murah dan aman dijalankan berulang; kegagalan tidak boleh menghentikan permintaan.
  */
@@ -76,6 +126,7 @@ function elips_sync_class_status(): void
     } catch (Throwable $e) {
         error_log('[ELIPS] sync status angkatan gagal: ' . $e->getMessage());
     }
+    elips_repair_session_instructors_once();
 }
 
 /** Peringatan sebelum angkatan ditutup (tidak memblokir, hanya meminta konfirmasi). */

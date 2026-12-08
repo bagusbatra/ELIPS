@@ -21,7 +21,7 @@ layout('app', $page);
                     <h1 class="dashboard-title">Kursus Saya</h1>
                     <p class="dashboard-subtitle">Semua kursus yang ditugaskan Admin kepada Anda beserta progres belajarnya.</p>
                 </div>
-                <a href="<?= url('index.php') ?>#courses" class="btn btn-primary"><i class="bi bi-compass"></i> Jelajahi kursus</a>
+                <a href="<?= url('student/explore.php') ?>" class="btn btn-primary"><i class="bi bi-compass"></i> Jelajahi kursus</a>
             </div>
 
             <div class="dashboard-stats">

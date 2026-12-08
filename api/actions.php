@@ -1852,7 +1852,10 @@ function elips_action_class_update(array $p): array
 
     $previousInstructor = $class['instructor_id'] === null ? null : (int) $class['instructor_id'];
     if ($instructorId !== ($previousInstructor ?? 0)) {
-        elips_apply_class_instructor($id, $instructorId > 0 ? $instructorId : null, (string) ($data['instructorReason'] ?? 'Pergantian tentor melalui pembaruan kelas.'), $actor);
+        $movedSessions = elips_apply_class_instructor($id, $instructorId > 0 ? $instructorId : null, (string) ($data['instructorReason'] ?? 'Pergantian tentor melalui pembaruan kelas.'), $actor);
+        if ($movedSessions > 0) {
+            elips_audit('assign', 'class', $id, $name, $movedSessions . ' sesi terjadwal dipindahkan ke tentor baru.', $actor);
+        }
     }
 
     elips_audit(
@@ -1867,12 +1870,41 @@ function elips_action_class_update(array $p): array
     return elips_ok('Kelas berhasil diperbarui.', elips_class_public($id));
 }
 
-function elips_apply_class_instructor(int $classId, ?int $instructorId, string $reason, array $actor): void
+/**
+ * Pindahkan sesi yang belum dikonfirmasi dari tentor lama ke tentor baru.
+ *
+ * Sesi menyimpan instructor_id sendiri (disalin dari tentor kelas saat sesi dibuat), dan hak
+ * mengisi presensi dicek terhadap kolom itu (elips_can_manage_session). Tanpa pemindahan ini,
+ * tentor baru tidak bisa mengisi presensi sedangkan tentor lama masih bisa.
+ *
+ * Yang dipindah hanya sesi berstatus scheduled yang masih atas nama tentor lama. Sesi dengan tentor
+ * pengganti yang sengaja dipilih, sesi confirmed/completed (riwayat), dan sesi batal/jadwal ulang
+ * tidak disentuh. Sesi tanpa tentor sendiri (NULL) sudah otomatis mengikuti tentor kelas.
+ *
+ * @return int jumlah sesi yang dipindah
+ */
+function elips_move_class_sessions_instructor(int $classId, ?int $fromId, ?int $toId, array $actor): int
+{
+    if ($fromId === null || $fromId === $toId) {
+        return 0;
+    }
+    $stmt = elips_db()->prepare(
+        "UPDATE class_sessions
+         SET instructor_id = ?, updated_by = ?, updated_at = UTC_TIMESTAMP()
+         WHERE class_id = ? AND status = 'scheduled' AND instructor_id = ?"
+    );
+    $stmt->execute([$toId, (int) $actor['id'], $classId, $fromId]);
+    return $stmt->rowCount();
+}
+
+/** @return int jumlah sesi yang ikut dipindah ke tentor baru */
+function elips_apply_class_instructor(int $classId, ?int $instructorId, string $reason, array $actor): int
 {
     $db = elips_db();
     $class = elips_class_row($classId);
-    if (!$class) return;
+    if (!$class) return 0;
     $today = gmdate('Y-m-d');
+    $previousId = $class['instructor_id'] === null ? null : (int) $class['instructor_id'];
 
     $stmt = $db->prepare(
         'UPDATE class_instructor_histories SET ended_at = ?
@@ -1890,6 +1922,8 @@ function elips_apply_class_instructor(int $classId, ?int $instructorId, string $
         );
         $stmt->execute([$classId, $instructorId, $today, $reason, (int) $actor['id']]);
     }
+
+    return elips_move_class_sessions_instructor($classId, $previousId, $instructorId, $actor);
 }
 
 function elips_action_class_assign_instructor(array $p): array
@@ -1909,8 +1943,9 @@ function elips_action_class_assign_instructor(array $p): array
 
     $db = elips_db();
     $db->beginTransaction();
+    $moved = 0;
     try {
-        elips_apply_class_instructor($id, $instructorId, $reason, $actor);
+        $moved = elips_apply_class_instructor($id, $instructorId, $reason, $actor);
         $db->commit();
     } catch (Throwable $e) {
         $db->rollBack();
@@ -1923,11 +1958,15 @@ function elips_action_class_assign_instructor(array $p): array
         'class',
         $id,
         $class['name'],
-        'Menetapkan "' . ($instructor ? $instructor['name'] : 'Tentor #' . $instructorId) . '" sebagai tentor kelas "' . $class['name'] . '". Alasan: ' . $reason,
+        'Menetapkan "' . ($instructor ? $instructor['name'] : 'Tentor #' . $instructorId) . '" sebagai tentor kelas "' . $class['name'] . '". Alasan: ' . $reason
+            . ' (' . $moved . ' sesi terjadwal dipindahkan ke tentor baru.)',
         $actor
     );
 
-    return elips_ok('Tentor kelas berhasil ditetapkan.', elips_class_public($id));
+    return elips_ok(
+        'Tentor kelas berhasil ditetapkan.' . ($moved > 0 ? ' ' . $moved . ' sesi terjadwal ikut dipindahkan.' : ''),
+        elips_class_public($id)
+    );
 }
 
 function elips_action_class_status(array $p): array

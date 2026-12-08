@@ -95,7 +95,7 @@ document.addEventListener('DOMContentLoaded', function () {
             box.innerHTML = '<div class="sg-hero-empty"><i class="bi bi-journal-x" aria-hidden="true"></i>'
                 + '<div><strong>Belum ada kursus yang bisa dipelajari</strong>'
                 + '<span>' + (activeOverview.length ? 'Kursusmu belum dibuka oleh admin.' : 'Hubungi Admin untuk mendapatkan penugasan kursus, atau jelajahi kursus yang tersedia.') + '</span></div>'
-                + '<a class="btn btn-primary" href="../index.php#courses"><i class="bi bi-compass"></i> Jelajahi kursus</a></div>';
+                + '<a class="btn btn-primary" href="explore.php"><i class="bi bi-compass"></i> Jelajahi kursus</a></div>';
             return;
         }
 
@@ -133,7 +133,7 @@ document.addEventListener('DOMContentLoaded', function () {
         if (!activeOverview.length) {
             box.innerHTML = '<div class="sg-empty"><i class="bi bi-journal-x" aria-hidden="true"></i><strong>Belum ada kursus yang ditugaskan</strong>'
                 + '<span>Hubungi Admin untuk mendapatkan penugasan kursus.</span>'
-                + '<a href="../index.php#courses" class="btn btn-ghost"><i class="bi bi-compass"></i> Jelajahi Kursus</a></div>';
+                + '<a href="explore.php" class="btn btn-ghost"><i class="bi bi-compass"></i> Jelajahi Kursus</a></div>';
             return;
         }
         box.innerHTML = activeOverview.map(function (item) {

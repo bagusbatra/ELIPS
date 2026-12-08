@@ -1,0 +1,115 @@
+/* Direktori: assets/css/student-explore.css */
+/* ============================================================
+   ELIPS LMS - student-explore.css
+   Katalog kursus + panel detail untuk student/explore.php.
+   Dimuat setelah dashboard-glass. Semua aturan dibatasi body.dash-glass; prefiks: sx-
+   ============================================================ */
+body.dash-glass .sx-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 1rem; }
+body.dash-glass .sx-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.875rem; margin-bottom: 0.75rem; }
+body.dash-glass .sx-tools-right { display: flex; flex-wrap: wrap; align-items: center; gap: 0.625rem; }
+body.dash-glass .sx-select .form-input { min-width: 170px; border-radius: 999px; }
+body.dash-glass .sx-main .us-count { margin: 0 0 1rem 0.25rem; }
+body.dash-glass .sx-dim { margin: 0; font-size: 0.8125rem; color: var(--dg-muted); line-height: 1.5; }
+
+body.dash-glass .sx-layout { display: flex; gap: 1.25rem; align-items: flex-start; }
+body.dash-glass .sx-grid { flex: 1; min-width: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 1.125rem; }
+
+/* ---------- Kartu ---------- */
+body.dash-glass .sx-card {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    border-radius: 28px;
+    background: var(--dg-glass);
+    box-shadow: var(--dg-glass-edge), var(--dg-glass-shadow);
+    transition: transform 0.25s var(--dg-ease), box-shadow 0.25s var(--dg-ease);
+}
+body.dash-glass .sx-card:hover { transform: translateY(-3px); box-shadow: var(--dg-glass-edge), 0 14px 32px rgba(154, 70, 7, 0.16); }
+body.dash-glass .sx-card.is-selected { box-shadow: inset 0 0 0 2px var(--dg-orange), var(--dg-glass-shadow); }
+body.dash-glass .sx-cover { position: relative; height: 120px; overflow: hidden; background: linear-gradient(135deg, #ffb35c, #e98c1e); }
+body.dash-glass .sx-cover img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+body.dash-glass .sx-tone-1 { background: linear-gradient(135deg, #7aa7e8, #3b6cc4); }
+body.dash-glass .sx-tone-2 { background: linear-gradient(135deg, #8fd1a6, #2f9e6a); }
+body.dash-glass .sx-tone-3 { background: linear-gradient(135deg, #c3a6ee, #7c4fd6); }
+body.dash-glass .sx-chip { position: absolute; left: 12px; top: 12px; padding: 6px 12px; border-radius: 999px; background: rgba(255, 255, 255, 0.92); font-size: 0.75rem; font-weight: 600; color: var(--dg-ink); }
+body.dash-glass .sx-state { position: absolute; right: 12px; top: 12px; }
+body.dash-glass .sx-body { display: flex; flex-direction: column; gap: 0.5rem; flex: 1; padding: 0.875rem 1rem 1rem; }
+body.dash-glass .sx-title { font-weight: 700; font-size: 1rem; color: var(--dg-ink); }
+body.dash-glass .sx-meta { font-size: 0.8125rem; color: var(--dg-muted); }
+body.dash-glass .sx-price { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.5rem; }
+body.dash-glass .sx-price s { font-size: 0.8125rem; color: var(--dg-muted); }
+body.dash-glass .sx-price b { font-family: 'Bricolage Grotesque', 'Inter', sans-serif; font-size: 1.1875rem; font-weight: 800; color: var(--dg-ink); }
+body.dash-glass .sx-off { padding: 3px 8px; border-radius: 99px; background: #fde4e4; color: #9b1c1c; font-size: 0.75rem; font-weight: 700; }
+body.dash-glass .sx-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: auto; }
+body.dash-glass .sx-actions .btn { min-height: 44px; font-size: 0.875rem; }
+
+/* ---------- Panel detail ---------- */
+body.dash-glass .sx-panel {
+    flex: 0 0 400px;
+    position: sticky;
+    top: 1rem;
+    max-height: calc(100vh - 2rem);
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 0.875rem;
+    padding: 1.375rem;
+    border-radius: 28px;
+    background: var(--dg-glass);
+    box-shadow: var(--dg-glass-edge), var(--dg-glass-shadow);
+    animation: none;
+}
+body.dash-glass .sx-panel[hidden] { display: none; }
+body.dash-glass .sx-panel-top { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
+body.dash-glass .sx-close { margin-left: auto; min-height: 44px; }
+body.dash-glass .sx-panel-title { margin: 0; font-family: 'Bricolage Grotesque', 'Inter', sans-serif; font-size: 1.5rem; font-weight: 800; letter-spacing: -0.015em; line-height: 1.15; color: var(--dg-ink); }
+body.dash-glass .sx-desc { margin: 0; font-size: 0.875rem; line-height: 1.6; color: #4a3a2c; }
+body.dash-glass .sx-sub { margin: 0.25rem 0 0; font-size: 0.9375rem; font-weight: 700; color: var(--dg-ink); }
+body.dash-glass .sx-mods { display: flex; flex-direction: column; }
+body.dash-glass .sx-mod { display: flex; justify-content: space-between; gap: 0.75rem; padding: 0.625rem 0; border-bottom: 1px solid var(--dg-line); font-size: 0.875rem; }
+body.dash-glass .sx-mod span { color: var(--dg-muted); white-space: nowrap; }
+body.dash-glass .sx-classes { display: flex; flex-direction: column; gap: 0.5rem; }
+body.dash-glass .sx-class { display: flex; justify-content: space-between; align-items: flex-start; gap: 0.75rem; padding: 0.75rem 0.875rem; border-radius: 18px; background: #fff; box-shadow: inset 0 0 0 1px var(--dg-line); font-size: 0.875rem; }
+body.dash-glass .sx-cta { display: flex; flex-direction: column; gap: 0.625rem; margin-top: 0.25rem; }
+body.dash-glass .sx-cta > .btn { justify-content: center; min-height: 44px; }
+body.dash-glass .sx-note { display: flex; gap: 0.5rem; align-items: flex-start; padding: 0.875rem 1rem; border-radius: 18px; background: #e3f4ea; color: #14683a; font-size: 0.875rem; line-height: 1.5; }
+
+/* ---------- Formulir pendaftaran ---------- */
+body.dash-glass .sx-form { display: flex; flex-direction: column; gap: 0.75rem; }
+body.dash-glass .sx-field { display: flex; flex-direction: column; gap: 0.25rem; }
+body.dash-glass .sx-label { font-size: 0.8125rem; font-weight: 600; color: var(--dg-ink); }
+body.dash-glass .sx-radio { display: flex; gap: 0.625rem; align-items: flex-start; padding: 0.625rem 0.75rem; border-radius: 16px; background: #fff; box-shadow: inset 0 0 0 1px var(--dg-line); cursor: pointer; min-height: 44px; }
+body.dash-glass .sx-radio input { margin-top: 0.25rem; width: 18px; height: 18px; accent-color: var(--dg-orange); }
+body.dash-glass .sx-radio small { display: block; color: var(--dg-muted); }
+body.dash-glass .sx-radio.is-full { opacity: 0.5; cursor: not-allowed; }
+body.dash-glass .sx-hp { position: absolute; left: -9999px; width: 1px; height: 1px; opacity: 0; }
+body.dash-glass .sx-error { margin: 0; padding: 0.625rem 0.875rem; border-radius: 14px; background: #fde4e4; color: #9b1c1c; font-size: 0.8125rem; }
+body.dash-glass .sx-error[hidden] { display: none; }
+
+body.dash-glass .sx-empty { grid-column: 1 / -1; display: flex; flex-direction: column; align-items: center; gap: 0.375rem; padding: 2.5rem 1rem; border-radius: 28px; background: var(--dg-glass); box-shadow: var(--dg-glass-edge), var(--dg-glass-shadow); text-align: center; color: var(--dg-muted); }
+body.dash-glass .sx-empty i { font-size: 2.25rem; color: var(--dg-orange); opacity: 0.6; }
+body.dash-glass .sx-empty strong { color: var(--dg-ink); }
+
+body.dash-glass .sx-backdrop { display: none; }
+
+/* Layar sempit: panel menjadi lembar geser dari kanan */
+@media (max-width: 1100px) {
+    body.dash-glass .sx-panel {
+        position: fixed;
+        top: 0;
+        right: 0;
+        bottom: 0;
+        z-index: 90;
+        width: min(440px, 100%);
+        max-height: none;
+        border-radius: 28px 0 0 28px;
+        background: #fffaf4;
+    }
+    body.dash-glass .sx-backdrop:not([hidden]) { display: block; position: fixed; inset: 0; z-index: 89; background: rgba(42, 23, 8, 0.45); }
+}
+@media (max-width: 640px) {
+    body.dash-glass .sx-grid { grid-template-columns: minmax(0, 1fr); }
+    body.dash-glass .sx-tools-right { width: 100%; }
+    body.dash-glass .sx-tools-right .us-search { max-width: none; flex-basis: 100%; }
+    body.dash-glass .sx-panel { border-radius: 0; }
+}

@@ -30,7 +30,7 @@ $__glass = strpos((string) ($page['body_class'] ?? ''), 'dash-glass') !== false;
             <i class="bi bi-journal-bookmark"></i>
             <span>Kursus Saya</span>
         </a>
-        <a href="<?= url('index.php') ?>#courses" class="dashboard-nav-link">
+        <a href="<?= url('student/explore.php') ?>" class="dashboard-nav-link<?= nav_active('student/explore.php') ?>">
             <i class="bi bi-compass"></i>
             <span>Jelajahi Kursus</span>
         </a>

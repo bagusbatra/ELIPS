@@ -6,62 +6,74 @@ $page = [
     'roles' => ['peserta'],
     'title' => 'Sertifikat Saya - ELIPS LMS',
     'area' => 'student',
+    'css' => ['dashboard-glass', 'student-certificates'],
     'scripts' => ['@crud', 'ui'],
     'sidebar' => 'student',
+    'navbar' => 'none',
+    'body_class' => 'dash-glass',
+    'head_extra' => '<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@700;800&display=swap" rel="stylesheet">',
 ];
 layout('app', $page);
 ?>
-        <main class="dashboard-main">
+        <main class="dashboard-main sct-main">
             <div class="dashboard-header">
                 <h1 class="dashboard-title">Sertifikat Saya</h1>
                 <p class="dashboard-subtitle">Pantau status e-sertifikat Anda. Sertifikat terbit dapat dilihat dan diverifikasi secara publik.</p>
             </div>
 
-            <div id="certLockNotice" style="display: none; align-items: flex-start; gap: 0.75rem; padding: 1rem 1.25rem; margin-bottom: 1.5rem; background: #fffbeb; border: 1px solid #fde68a; border-radius: var(--radius-lg); color: #92400e;">
-                <i class="bi bi-lock-fill" style="font-size: 1.25rem; margin-top: 0.125rem;"></i>
-                <span>Sertifikat untuk program yang tagihannya belum lunas terkunci. Selesaikan pembayaran di Dashboard agar sertifikat dapat diterbitkan dan dibuka.</span>
-            </div>
-
             <div class="dashboard-stats">
                 <div class="stat-card">
-                    <div class="stat-card-icon green">
-                        <i class="bi bi-patch-check"></i>
-                    </div>
+                    <div class="stat-card-icon green"><i class="bi bi-patch-check"></i></div>
                     <div class="stat-card-info">
                         <div class="stat-card-value" id="statPublished">0</div>
                         <div class="stat-card-label">Sertifikat Terbit</div>
                     </div>
                 </div>
                 <div class="stat-card">
-                    <div class="stat-card-icon blue">
-                        <i class="bi bi-collection"></i>
-                    </div>
+                    <div class="stat-card-icon orange"><i class="bi bi-graph-up"></i></div>
                     <div class="stat-card-info">
-                        <div class="stat-card-value" id="statTotal">0</div>
-                        <div class="stat-card-label">Total Sertifikat</div>
+                        <div class="stat-card-value" id="statAverage">-</div>
+                        <div class="stat-card-label">Rata-rata Nilai</div>
+                    </div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-card-icon blue"><i class="bi bi-clock-history"></i></div>
+                    <div class="stat-card-info">
+                        <div class="stat-card-value" id="statJp">0</div>
+                        <div class="stat-card-label">Total JP</div>
+                    </div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-card-icon purple"><i class="bi bi-lock"></i></div>
+                    <div class="stat-card-info">
+                        <div class="stat-card-value" id="statLocked">0</div>
+                        <div class="stat-card-label">Terkunci</div>
                     </div>
                 </div>
             </div>
 
-            <div class="dashboard-section" id="publishedSection" style="display: none;">
-                <div class="dashboard-section-header">
-                    <h2 class="dashboard-section-title">Sertifikat Terbit</h2>
-                    <span class="badge badge-success"><i class="bi bi-patch-check-fill"></i> Publish</span>
-                </div>
-                <div class="dashboard-section-body">
-                    <div id="publishedList" class="cert-grid"></div>
-                </div>
+            <div id="certLockNotice" class="sct-lock" role="status" style="display: none;">
+                <i class="bi bi-lock-fill"></i>
+                <span class="sct-lock-text">Sertifikat untuk program yang tagihannya belum lunas terkunci: <strong id="certLockCourses"></strong>. Selesaikan pembayaran di Dashboard agar sertifikat dapat diterbitkan dan dibuka.</span>
+                <a href="<?= url('student/dashboard.php') ?>#billingSection" class="btn btn-ghost"><i class="bi bi-receipt"></i> Buka tagihan</a>
             </div>
+
+            <section id="certHero" class="sct-hero" style="display: none;" aria-label="Sertifikat terbaru"></section>
+
+            <section id="certOthersSection" class="sct-others-wrap" style="display: none;">
+                <h2 class="sct-sec-title">Sertifikat lainnya</h2>
+                <div id="certOthers" class="sct-others"></div>
+            </section>
 
             <div id="certificatesEmpty" class="dashboard-section" style="display: none;">
-                <div class="dashboard-section-body" style="text-align: center; padding: 3rem;">
-                    <i class="bi bi-award" style="font-size: 3rem; margin-bottom: 1rem; display: block; opacity: 0.5;"></i>
-                    <p style="margin-bottom: 0.5rem; font-weight: 600; color: var(--text-primary);">Belum ada sertifikat</p>
-                    <p style="font-size: 0.875rem;">Sertifikat akan muncul setelah instruktur memberi nilai dan Admin menyetujui penerbitannya.</p>
-                    <p id="studentAccountInfo" style="font-size: 0.8125rem; color: var(--text-secondary); margin-top: 0.75rem;"></p>
-                    <p style="font-size: 0.8125rem; color: var(--text-secondary);">Jika Admin baru saja menyetujui sertifikat, muat ulang halaman ini.</p>
-                    <div style="display: flex; gap: 0.5rem; justify-content: center; flex-wrap: wrap; margin-top: 1rem;">
-                        <button type="button" class="btn btn-outline" onclick="window.location.reload()">
+                <div class="dashboard-section-body sct-empty">
+                    <i class="bi bi-award"></i>
+                    <p class="sct-empty-title">Belum ada sertifikat</p>
+                    <p>Sertifikat akan muncul setelah instruktur memberi nilai dan Admin menyetujui penerbitannya.</p>
+                    <p id="studentAccountInfo" class="sct-empty-note"></p>
+                    <p class="sct-empty-note">Jika Admin baru saja menyetujui sertifikat, muat ulang halaman ini.</p>
+                    <div class="sct-empty-actions">
+                        <button type="button" class="btn btn-ghost" onclick="window.location.reload()">
                             <i class="bi bi-arrow-clockwise"></i>
                             Muat Ulang
                         </button>
