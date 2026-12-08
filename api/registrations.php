@@ -93,6 +93,7 @@ function elips_action_course_classes(array $p): array
     if (!$course || ($course['status'] ?? '') !== 'published') {
         return elips_fail('Pelatihan tidak ditemukan.');
     }
+    elips_backfill_class_branches();
     $stmt = elips_db()->prepare(
         "SELECT cl.id, cl.code, cl.name, cl.period_start, cl.period_end, cl.location, cl.schedule_note,
                 b.name AS branch_name, b.city AS branch_city

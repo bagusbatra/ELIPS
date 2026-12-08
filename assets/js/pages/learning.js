@@ -1,3 +1,4 @@
+// Direktori: assets/js/pages/learning.js
 // ELIPS LMS - skrip halaman learning.php
 // Diekstrak dari inline <script>; URL relatif terhadap halaman.
 let activeCourse = null;
@@ -369,12 +370,30 @@ function materialSidebarHtml(item) {
         '</a>';
 }
 
-function appendSidebarModule(container, title, itemsHtml, isOpen) {
+/**
+ * Status modul untuk garis waktu sidebar: selesai / sedang dipelajari / terkunci / belum dimulai.
+ * lessons: item dengan properti completed dan locked.
+ */
+function moduleMeta(lessons) {
+    const total = lessons.length;
+    const done = lessons.filter(function (l) { return !!l.completed; }).length;
+    const open = lessons.filter(function (l) { return canBypassLock || !l.locked; }).length;
+    let status = 'new';
+    if (total > 0 && done === total) status = 'done';
+    else if (open === 0 && !canBypassLock) status = 'locked';
+    else if (done > 0) status = 'current';
+    const labels = { done: 'Selesai', current: 'Sedang dipelajari', locked: 'Terkunci', 'new': 'Belum dimulai' };
+    return { status: status, label: labels[status], done: done, total: total };
+}
+
+function appendSidebarModule(container, title, itemsHtml, isOpen, meta) {
     const moduleEl = document.createElement('div');
-    moduleEl.className = 'learning-module';
+    // Modul kurikulum membawa status (garis waktu); bagian lain (materi tambahan, tugas, nilai) tidak.
+    moduleEl.className = 'learning-module' + (meta ? ' is-' + meta.status + (meta.last ? ' is-last' : '') : ' is-extra');
     moduleEl.innerHTML =
         '<div class="learning-module-header">' +
         '<span class="learning-module-name">' + ELIPS.escapeHtml(title) + '</span>' +
+        (meta ? '<span class="learning-module-status" title="' + meta.done + ' dari ' + meta.total + ' pelajaran">' + meta.label + '</span>' : '') +
         '<i class="bi bi-chevron-down"></i>' +
         '</div>' +
         '<div class="learning-lesson-list" style="display: ' + (isOpen ? 'flex' : 'none') + ';">' + itemsHtml + '</div>';
@@ -415,7 +434,9 @@ function renderSidebar() {
             const isOpen = activeModuleId
                 ? Number(item.id) === activeModuleId
                 : (!activeMaterialId && moduleIndex === 0);
-            appendSidebarModule(container, item.title, item.lessons.map(lessonSidebarHtml).join(''), isOpen);
+            const meta = moduleMeta(item.lessons);
+            meta.last = moduleIndex === modules.length - 1;
+            appendSidebarModule(container, item.title, item.lessons.map(lessonSidebarHtml).join(''), isOpen, meta);
         });
 
         if (classroom.materials.length > 0) {
@@ -457,7 +478,9 @@ function renderSidebar() {
             };
         });
         const isModuleOpen = activeModuleId ? item.module.id === activeModuleId : moduleIndex === 0;
-        appendSidebarModule(container, item.module.title, lessons.map(lessonSidebarHtml).join(''), isModuleOpen);
+        const meta = moduleMeta(lessons);
+        meta.last = moduleIndex === structure.length - 1;
+        appendSidebarModule(container, item.module.title, lessons.map(lessonSidebarHtml).join(''), isModuleOpen, meta);
     });
     if (activeEnrollment) {
         appendSidebarModule(container, 'Hasil Belajar', transcriptSidebarHtml(), transcriptMode);
@@ -1092,8 +1115,26 @@ function renderLesson(lessonId) {
     } else if (approvalRequired) {
         completionButton = '<button class="btn btn-outline" disabled title="Menunggu konfirmasi instruktur"><i class="bi bi-hourglass-split"></i> Menunggu Konfirmasi Instruktur</button>';
     } else {
-        completionButton = '<button id="markCompleteBtn" class="btn btn-primary" onclick="markComplete()"><i class="bi bi-check-circle"></i> Tandai Selesai</button>';
+        completionButton = '<button id="markCompleteBtn" class="btn btn-primary" onclick="markComplete()"><i class="bi bi-check-circle"></i> Tandai Selesai' + (next ? ' dan Lanjut' : '') + '</button>';
     }
+
+    // Kartu "Selanjutnya": pelajaran berikutnya + tombol navigasi dan penyelesaian.
+    const nextHint = !next ? 'Ini pelajaran terakhir di kursus ini.'
+        : (completed || nextUnlocked ? 'Terbuka. Kamu bisa membukanya kapan saja.' : 'Terbuka setelah pelajaran ini ditandai selesai.');
+    const nextCard =
+        '<section class="learning-next">' +
+        '<div class="learning-next-info">' +
+        '<span class="learning-next-eyebrow">' + (next ? 'SELANJUTNYA' : 'TERAKHIR') + '</span>' +
+        (next ? '<strong>' + ELIPS.escapeHtml(next.lesson.title) + '</strong>' +
+            '<span>' + ELIPS.escapeHtml(next.module.title) + ' &bull; ' + typeLabel(next.lesson.type) + '</span>' : '') +
+        '<span>' + nextHint + '</span>' +
+        '</div>' +
+        '<div class="learning-next-actions">' +
+        (prev ? '<button class="btn btn-ghost" onclick="selectLesson(' + prev.lesson.id + ', event)"><i class="bi bi-arrow-left"></i> Sebelumnya</button>' : '') +
+        (next && nextUnlocked ? '<button class="btn btn-ghost" onclick="selectLesson(' + next.lesson.id + ', event)">Buka Selanjutnya <i class="bi bi-arrow-right"></i></button>' : '') +
+        completionButton +
+        '</div>' +
+        '</section>';
 
     container.innerHTML =
         '<article class="learning-article">' +
@@ -1106,14 +1147,8 @@ function renderLesson(lessonId) {
         media +
         completionNotice +
         '</div>' +
-        '<div class="learning-actions">' +
-        '<div class="learning-nav">' +
-        (prev ? '<button class="btn btn-ghost" onclick="selectLesson(' + prev.lesson.id + ', event)"><i class="bi bi-arrow-left"></i> Sebelumnya</button>' : '') +
-        (next ? '<button class="btn btn-ghost" ' + (nextUnlocked ? '' : 'disabled title="Selesaikan pelajaran ini terlebih dahulu"') + ' onclick="selectLesson(' + next.lesson.id + ', event)">Selanjutnya <i class="bi bi-arrow-right"></i></button>' : '') +
-        '</div>' +
-        completionButton +
-        '</div>' +
-        '</article>';
+        '</article>' +
+        nextCard;
 }
 
 function renderMaterial(materialId) {
@@ -1267,4 +1302,3 @@ function toEmbedUrl(url) {
     if (vimeoMatch) return 'https://player.vimeo.com/video/' + vimeoMatch[1];
     return '';
 }
-

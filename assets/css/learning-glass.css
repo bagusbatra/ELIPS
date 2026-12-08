@@ -1,0 +1,226 @@
+/* Direktori: assets/css/learning-glass.css */
+/* ============================================================
+   ELIPS LMS - learning-glass.css
+   Tema kaca untuk learning.php ("Perjalanan belajar").
+   Semua aturan dibatasi body.lg-glass. Dimuat setelah style.css.
+   ============================================================ */
+body.lg-glass {
+    --lg-ink: #2a1708;
+    --lg-muted: #6b5646;
+    --lg-orange: #e98c1e;
+    --lg-deep: #8a4205;
+    --lg-tint: #fdecd5;
+    --lg-line: #f0e3d3;
+    --lg-glass: rgba(255, 255, 255, 0.82);
+    --lg-edge: inset 0 0 0 1px rgba(255, 255, 255, 0.9);
+    --lg-shadow: 0 8px 24px rgba(154, 70, 7, 0.1);
+    --lg-top: 84px;
+    background: #fffaf4;
+    color: var(--lg-ink);
+    min-height: 100vh;
+}
+body.lg-glass::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background:
+        radial-gradient(circle 420px at 8% 6%, rgba(233, 140, 30, 0.34), rgba(233, 140, 30, 0) 100%),
+        radial-gradient(circle 460px at 94% 50%, rgba(255, 179, 92, 0.34), rgba(255, 179, 92, 0) 100%);
+}
+
+/* ---------- Bar atas (kapsul) ---------- */
+body.lg-glass .learning-header {
+    margin: 12px 12px 0;
+    border: 0;
+    border-radius: 999px;
+    background: var(--lg-glass);
+    box-shadow: var(--lg-edge), var(--lg-shadow);
+}
+body.lg-glass .learning-header-container { height: 60px; padding: 0 1.5rem; }
+body.lg-glass .learning-back { min-height: 44px; font-weight: 600; color: var(--lg-muted); }
+body.lg-glass .learning-back:hover { color: var(--lg-deep); }
+body.lg-glass .learning-course-title { font-family: 'Bricolage Grotesque', 'Inter', sans-serif; font-weight: 800; font-size: 1.1875rem; letter-spacing: -0.01em; color: var(--lg-ink); }
+body.lg-glass .learning-progress-text { font-weight: 600; color: var(--lg-ink); }
+body.lg-glass .learning-progress-bar { width: 160px; height: 8px; border-radius: 99px; background: var(--lg-line); }
+body.lg-glass .learning-progress-fill { border-radius: 99px; background: var(--lg-orange); transition: width 0.4s ease; }
+
+/* ---------- Tata letak ---------- */
+body.lg-glass .learning-layout {
+    grid-template-columns: 340px minmax(0, 1fr);
+    gap: 16px;
+    height: calc(100vh - var(--lg-top));
+    padding: 12px;
+    background: transparent;
+}
+body.lg-glass .learning-sidebar {
+    border: 0;
+    border-radius: 24px;
+    background: var(--lg-glass);
+    box-shadow: var(--lg-edge), var(--lg-shadow);
+}
+body.lg-glass .learning-sidebar-header { padding: 1.125rem 1.25rem 0.5rem; border: 0; }
+body.lg-glass .learning-sidebar-title { font-family: 'Bricolage Grotesque', 'Inter', sans-serif; font-size: 1.125rem; font-weight: 800; color: var(--lg-ink); }
+body.lg-glass .learning-modules { padding: 0.25rem 0.75rem 1rem; }
+body.lg-glass .learning-main { padding: 0.25rem 0.5rem 1.5rem 0; }
+
+/* ---------- Garis waktu modul ---------- */
+body.lg-glass .learning-module { position: relative; border: 0; }
+body.lg-glass .learning-module:not(.is-extra) { padding-left: 26px; }
+body.lg-glass .learning-module:not(.is-extra)::before {
+    content: "";
+    position: absolute;
+    left: 8px;
+    top: 22px;
+    bottom: -4px;
+    width: 3px;
+    border-radius: 3px;
+    background: var(--lg-line);
+}
+body.lg-glass .learning-module.is-done::before { background: var(--lg-orange); }
+body.lg-glass .learning-module.is-last::before { display: none; }
+body.lg-glass .learning-module:not(.is-extra) .learning-module-header::before {
+    content: "";
+    position: absolute;
+    left: 2px;
+    top: 14px;
+    width: 15px;
+    height: 15px;
+    border-radius: 50%;
+    border: 3px solid #e9c9a0;
+    background: #fff;
+    box-sizing: border-box;
+}
+body.lg-glass .learning-module.is-done .learning-module-header::before { border-color: #2f9e6a; background: #2f9e6a; }
+body.lg-glass .learning-module.is-current .learning-module-header::before { border-color: var(--lg-orange); }
+body.lg-glass .learning-module.is-locked .learning-module-header::before { border-color: #d9c9b6; background: #f7efe5; }
+body.lg-glass .learning-module-header {
+    gap: 0.5rem;
+    padding: 0.625rem 0.5rem;
+    background: transparent;
+    border-radius: 14px;
+}
+body.lg-glass .learning-module-header:hover { background: rgba(253, 236, 213, 0.5); }
+body.lg-glass .learning-module-name { font-size: 0.875rem; font-weight: 700; color: var(--lg-ink); }
+body.lg-glass .learning-module-status {
+    flex: none;
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: #efe8df;
+    color: var(--lg-muted);
+    font-size: 0.75rem;
+    font-weight: 600;
+    white-space: nowrap;
+}
+body.lg-glass .learning-module.is-done .learning-module-status { background: #e3f4ea; color: #14683a; }
+body.lg-glass .learning-module.is-current .learning-module-status { background: var(--lg-tint); color: var(--lg-deep); }
+body.lg-glass .learning-module-header > .bi { color: var(--lg-muted); font-size: 0.8125rem; }
+body.lg-glass .learning-module.is-extra { margin-top: 0.25rem; }
+body.lg-glass .learning-module.is-extra .learning-module-header { padding-left: 0.5rem; }
+body.lg-glass .learning-module.is-extra .learning-module-name { font-size: 0.75rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--lg-deep); }
+
+/* ---------- Butir pelajaran ---------- */
+body.lg-glass .learning-lesson {
+    min-height: 44px;
+    padding: 0.5rem 0.75rem;
+    border: 0;
+    border-radius: 16px;
+    color: var(--lg-muted);
+    font-weight: 500;
+}
+body.lg-glass .learning-lesson:hover { background: rgba(253, 236, 213, 0.5); color: var(--lg-ink); }
+body.lg-glass .learning-lesson.active {
+    padding-left: 0.75rem;
+    border: 0;
+    background: var(--lg-tint);
+    color: var(--lg-ink);
+    font-weight: 600;
+    box-shadow: inset 0 0 0 1.5px var(--lg-orange);
+}
+body.lg-glass .learning-lesson.locked { opacity: 0.55; }
+body.lg-glass .learning-lesson-type { padding: 3px 9px; border-radius: 99px; background: #f7efe5; color: var(--lg-muted); font-weight: 600; font-size: 0.6875rem; }
+body.lg-glass .lesson-completed { color: #2f9e6a; }
+
+/* ---------- Artikel ---------- */
+body.lg-glass .learning-article {
+    border: 0;
+    border-radius: 28px;
+    background: var(--lg-glass);
+    box-shadow: var(--lg-edge), var(--lg-shadow);
+}
+body.lg-glass .learning-article-header { padding: 1.75rem 2.25rem 0.5rem; border: 0; }
+body.lg-glass .learning-article-breadcrumb { font-size: 0.8125rem; font-weight: 600; color: var(--lg-deep); }
+body.lg-glass .learning-article-title { font-family: 'Bricolage Grotesque', 'Inter', sans-serif; font-weight: 800; font-size: 2.125rem; letter-spacing: -0.02em; line-height: 1.1; color: var(--lg-ink); }
+body.lg-glass .learning-article-body { padding: 1rem 2.25rem 2rem; }
+body.lg-glass .learning-article-body p,
+body.lg-glass .learning-article-body li { color: #4a3a2c; line-height: 1.7; }
+body.lg-glass .learning-article-body h2 { font-family: 'Bricolage Grotesque', 'Inter', sans-serif; font-weight: 800; color: var(--lg-ink); }
+body.lg-glass .learning-video { border-radius: 24px; background: linear-gradient(135deg, #3b2410, #8a4205); }
+
+/* ---------- Kartu "Selanjutnya" ---------- */
+body.lg-glass .learning-next {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 1rem 1.5rem;
+    margin-top: 1rem;
+    padding: 1.25rem 1.5rem;
+    border-radius: 28px;
+    background: var(--lg-glass);
+    box-shadow: var(--lg-edge), var(--lg-shadow);
+}
+body.lg-glass .learning-next-info { flex: 1 1 240px; min-width: 0; display: flex; flex-direction: column; gap: 0.125rem; }
+body.lg-glass .learning-next-eyebrow { font-size: 0.75rem; font-weight: 700; letter-spacing: 0.08em; color: var(--lg-deep); }
+body.lg-glass .learning-next-info strong { font-family: 'Bricolage Grotesque', 'Inter', sans-serif; font-size: 1.1875rem; font-weight: 800; color: var(--lg-ink); }
+body.lg-glass .learning-next-info span:not(.learning-next-eyebrow) { font-size: 0.8125rem; color: var(--lg-muted); }
+body.lg-glass .learning-next-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.625rem; }
+
+/* ---------- Aksi di bawah artikel lain (materi, tugas, ujian) ---------- */
+body.lg-glass .learning-actions { padding: 1.25rem 2.25rem; border-top: 1px solid var(--lg-line); background: transparent; }
+
+/* ---------- Tombol ---------- */
+body.lg-glass .learning-main .btn,
+body.lg-glass .learning-header .btn {
+    min-height: 44px;
+    padding: 0 1.125rem;
+    border-radius: 999px;
+    font-weight: 600;
+}
+body.lg-glass .learning-main .btn-primary {
+    border: 1.5px solid var(--lg-orange);
+    background: var(--lg-orange);
+    color: var(--lg-ink);
+    box-shadow: 0 8px 20px rgba(233, 140, 30, 0.32);
+}
+body.lg-glass .learning-main .btn-primary:hover:not(:disabled) { background: #f09a33; }
+body.lg-glass .learning-main .btn-primary:disabled { opacity: 0.75; box-shadow: none; }
+body.lg-glass .learning-main .btn-ghost,
+body.lg-glass .learning-main .btn-outline {
+    border: 1.5px solid var(--lg-ink);
+    background: #fff;
+    color: var(--lg-ink);
+}
+body.lg-glass .learning-main .btn-ghost:hover:not(:disabled),
+body.lg-glass .learning-main .btn-outline:hover:not(:disabled) { background: var(--lg-tint); }
+body.lg-glass .learning-main .btn:disabled { cursor: not-allowed; opacity: 0.5; }
+body.lg-glass .learning-sidebar-toggle { background: var(--lg-orange); color: var(--lg-ink); box-shadow: 0 8px 20px rgba(233, 140, 30, 0.4); }
+
+/* ---------- Layar kecil ---------- */
+@media (max-width: 968px) {
+    body.lg-glass .learning-layout { grid-template-columns: minmax(0, 1fr); padding: 8px; }
+    body.lg-glass .learning-sidebar { top: var(--lg-top); left: -360px; width: 340px; height: calc(100vh - var(--lg-top) - 12px); border-radius: 0 24px 24px 0; }
+    body.lg-glass .learning-sidebar.active { left: 0; }
+    body.lg-glass .learning-main { padding: 0.25rem 0 1.5rem; }
+    body.lg-glass .learning-article-header { padding: 1.25rem 1.25rem 0.5rem; }
+    body.lg-glass .learning-article-body { padding: 0.75rem 1.25rem 1.5rem; }
+    body.lg-glass .learning-actions { padding: 1rem 1.25rem; }
+}
+@media (max-width: 640px) {
+    body.lg-glass .learning-header { border-radius: 28px; }
+    body.lg-glass .learning-header-container { padding: 0 1rem; }
+    body.lg-glass .learning-article-title { font-size: 1.625rem; }
+    body.lg-glass .learning-progress-bar { width: 90px; }
+    body.lg-glass .learning-next { padding: 1rem; border-radius: 24px; }
+    body.lg-glass .learning-next-actions { width: 100%; }
+}

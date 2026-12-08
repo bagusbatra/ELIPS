@@ -1,5 +1,7 @@
-// ELIPS LMS - skrip halaman student/dashboard.php
-// Diekstrak dari inline <script>; URL relatif terhadap halaman.
+// Direktori: assets/js/pages/student/dashboard.js
+// ELIPS LMS - skrip halaman student/dashboard.php (tampilan glass)
+// Susunan: kartu "Lanjutkan belajar", empat statistik, daftar kursus, rekap kehadiran,
+// dan kolom tagihan (diisi pages/student/billing.js lewat #billingSection).
 document.addEventListener('DOMContentLoaded', function () {
     // Pastikan hanya akun peserta yang dapat membuka halaman ini.
     const sessionUser = ELIPS.getSessionUser();
@@ -14,15 +16,16 @@ document.addEventListener('DOMContentLoaded', function () {
         return;
     }
 
+    const esc = ELIPS.escapeHtml;
     document.getElementById('studentName').textContent = student.name;
     document.getElementById('studentAvatar').textContent = (student.name || 'S').substring(0, 2).toUpperCase();
     document.getElementById('dashboardGreeting').textContent = 'Selamat datang, ' + student.name + '! Lanjutkan pembelajaranmu.';
 
-    const tbody = document.getElementById('studentCoursesBody');
     const overview = ELIPS.getStudentCourseOverview(student.id);
     const activeOverview = overview.filter(function (item) { return item.enrollment.status === 'active'; });
     const publishedCerts = ELIPS.getPublishedCertificatesByStudent(student.id);
     const awaitingGrade = activeOverview.filter(function (item) { return item.state === 'awaiting-grade'; });
+    const recap = ELIPS.getMyAttendanceRecap();
 
     const stateMap = {
         'locked': { label: 'Belum Dibuka', className: 'badge-warning', icon: 'bi-lock-fill' },
@@ -32,88 +35,157 @@ document.addEventListener('DOMContentLoaded', function () {
         'learning': { label: 'Sedang Belajar', className: 'badge-warning', icon: 'bi-play-circle' },
         'not-started': { label: 'Belum Dimulai', className: 'badge-primary', icon: 'bi-circle' }
     };
+    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
 
-    tbody.innerHTML = '';
-
-    if (activeOverview.length === 0) {
-        tbody.innerHTML = [
-            '<tr><td colspan="5" style="text-align: center; padding: 2.5rem 1rem; color: var(--text-secondary);">',
-            '  <i class="bi bi-journal-x" style="display: block; font-size: 2.5rem; opacity: .45; margin-bottom: .75rem;"></i>',
-            '  <div style="font-weight: 600; color: var(--text-primary); margin-bottom: .25rem;">Belum ada kursus yang ditugaskan</div>',
-            '  <div style="font-size: .875rem; margin-bottom: 1rem;">Hubungi Admin untuk mendapatkan penugasan kursus.</div>',
-            '  <a href="../index.php#courses" class="btn btn-outline"><i class="bi bi-compass"></i> Jelajahi Kursus</a>',
-            '</td></tr>'
-        ].join('');
+    function formatDate(value) {
+        const parts = String(value || '').split('-');
+        if (parts.length !== 3) return value || '-';
+        return Number(parts[2]) + ' ' + (months[Number(parts[1]) - 1] || parts[1]) + ' ' + parts[0];
     }
 
-    activeOverview.forEach(function (item) {
-        const course = item.course;
-        const progress = item.progress;
-        const grade = item.grade;
-        const certificate = item.certificate;
-        const state = stateMap[item.state] || stateMap['not-started'];
-        const modules = ELIPS.getModulesByCourse(course.id).length;
-        const canLearn = course.status === 'published';
-        const gradeText = grade
-            ? ELIPS.escapeHtml(grade.score) + ' (' + ELIPS.escapeHtml(grade.grade) + ')'
-            : '-';
+    // ---------- Kursus berikutnya & pelajaran berikutnya ----------
 
-        let action = '';
-        if (!canLearn) {
-            action = '<span class="badge badge-warning"><i class="bi bi-lock-fill"></i> Belum Dibuka</span>';
-        } else {
-            const learnLabel = item.isComplete ? 'Lihat Materi' : (progress.completed > 0 ? 'Lanjutkan' : 'Mulai');
-            const learnIcon = item.isComplete ? 'bi-journal-check' : 'bi-play-fill';
-            action = '<div style="display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap;">' +
-                '<a href="../learning.php?id=' + course.id + '" class="btn btn-primary" style="padding: 0.5rem 0.875rem; font-size: 0.875rem;"><i class="bi ' + learnIcon + '"></i> ' + learnLabel + '</a>' +
-                (certificate && certificate.status === 'publish'
-                    ? '<a href="../certificate-view.php?no=' + encodeURIComponent(certificate.certificateNumber) + '" class="btn btn-ghost" style="padding: 0.5rem 0.75rem; font-size: 0.875rem;" title="Lihat Sertifikat"><i class="bi bi-award"></i></a>'
-                    : '') +
-                '</div>';
+    /** Pelajaran pertama yang belum selesai: {module, lesson, moduleNo} atau null. */
+    function nextLesson(courseId) {
+        const modules = ELIPS.getModulesByCourse(courseId);
+        for (let m = 0; m < modules.length; m++) {
+            const lessons = ELIPS.getLessonsByModule(modules[m].id);
+            for (let l = 0; l < lessons.length; l++) {
+                if (!ELIPS.isLessonCompleted(student.id, courseId, lessons[l].id)) {
+                    return { module: modules[m], lesson: lessons[l], moduleNo: m + 1 };
+                }
+            }
+        }
+        return null;
+    }
+
+    /** Pertemuan terdekat (hari ini atau sesudahnya) pada kelas kursus ini, dari rekap kehadiran. */
+    function nextSession(courseTitle) {
+        if (!recap.ok) return null;
+        const today = new Date().toISOString().slice(0, 10);
+        let best = null;
+        ((recap.data && recap.data.classes) || []).forEach(function (cls) {
+            if (cls.courseTitle !== courseTitle) return;
+            const st = cls.students && cls.students[0];
+            ((st && st.sessions) || []).forEach(function (s) {
+                const open = s.sessionStatus === 'scheduled' || s.sessionStatus === 'confirmed';
+                if (open && s.sessionDate >= today && (!best || s.sessionDate < best.sessionDate)) best = s;
+            });
+        });
+        return best;
+    }
+
+    function classAttendance(courseTitle) {
+        if (!recap.ok) return null;
+        const classes = ((recap.data && recap.data.classes) || []).filter(function (c) { return c.courseTitle === courseTitle; });
+        const st = classes[0] && classes[0].students && classes[0].students[0];
+        return st ? Number(st.percentage) || 0 : null;
+    }
+
+    // ---------- Kartu "Lanjutkan belajar" ----------
+
+    function renderHero() {
+        const box = document.getElementById('sgHero');
+        const playable = activeOverview.filter(function (i) {
+            return i.course.status === 'published' && (i.state === 'learning' || i.state === 'not-started');
+        });
+        const item = playable[0] || activeOverview.filter(function (i) { return i.course.status === 'published'; })[0];
+
+        if (!item) {
+            box.innerHTML = '<div class="sg-hero-empty"><i class="bi bi-journal-x" aria-hidden="true"></i>'
+                + '<div><strong>Belum ada kursus yang bisa dipelajari</strong>'
+                + '<span>' + (activeOverview.length ? 'Kursusmu belum dibuka oleh admin.' : 'Hubungi Admin untuk mendapatkan penugasan kursus, atau jelajahi kursus yang tersedia.') + '</span></div>'
+                + '<a class="btn btn-primary" href="../index.php#courses"><i class="bi bi-compass"></i> Jelajahi kursus</a></div>';
+            return;
         }
 
-        const tr = document.createElement('tr');
-        tr.innerHTML = [
-            '<td>',
-            '  <div class="table-course">',
-            '    <div class="table-course-img"></div>',
-            '    <div class="table-course-info">',
-            '      <div class="table-course-title">' + ELIPS.escapeHtml(course.title) + '</div>',
-            '      <div class="table-course-meta">' + ELIPS.escapeHtml(course.category || 'Kursus') + ' &bull; ' + modules + ' Modul &bull; ' + progress.total + ' Pelajaran</div>',
-            '    </div>',
-            '  </div>',
-            '</td>',
-            '<td>',
-            '  <div class="progress-inline">',
-            '    <div class="progress-inline-bar"><div class="progress-inline-fill" style="width: ' + progress.percentage + '%;' + (progress.percentage >= 100 ? ' background: var(--success);' : '') + '"></div></div>',
-            '    <span class="progress-inline-text">' + progress.percentage + '%</span>',
-            '  </div>',
-            '  <small style="color: var(--text-secondary);">' + progress.completed + '/' + progress.total + ' pelajaran</small>',
-            '</td>',
-            '<td><span>' + gradeText + '</span></td>',
-            '<td><span class="badge ' + state.className + '"><i class="bi ' + state.icon + '"></i> ' + state.label + '</span></td>',
-            '<td>' + action + '</td>'
-        ].join('');
-        tbody.appendChild(tr);
-    });
+        const course = item.course;
+        const pct = item.progress.percentage;
+        const finished = item.isComplete;
+        const next = finished ? null : nextLesson(course.id);
+        const label = finished ? 'Lihat Materi' : (item.progress.completed > 0 ? 'Lanjutkan belajar' : 'Mulai belajar');
+        const eyebrow = finished ? 'SEMUA MATERI SELESAI' : (item.progress.completed > 0 ? 'LANJUTKAN DARI SINI' : 'MULAI DARI SINI');
 
-    const completedLessons = activeOverview.reduce(function (sum, item) { return sum + item.progress.completed; }, 0);
-    const progressSum = activeOverview.reduce(function (sum, item) { return sum + item.progress.percentage; }, 0);
+        let where = item.progress.completed + ' dari ' + item.progress.total + ' pelajaran selesai';
+        if (next) where = 'Modul ' + next.moduleNo + ' · ' + next.lesson.title + ' · ' + where;
 
-    document.getElementById('statCourses').textContent = activeOverview.length;
-    document.getElementById('statLessons').textContent = completedLessons;
-    document.getElementById('statProgress').textContent = activeOverview.length > 0 ? Math.round(progressSum / activeOverview.length) + '%' : '0%';
-    document.getElementById('statCertificates').textContent = publishedCerts.length;
-    renderStudentAttendance();
+        const session = nextSession(course.title);
+        const att = classAttendance(course.title);
+        const chips = [];
+        if (session) chips.push('Pertemuan berikutnya ' + formatDate(session.sessionDate));
+        if (att !== null) chips.push('Kehadiran ' + att + '%');
+        chips.push(item.grade ? 'Nilai ' + item.grade.score + ' (' + item.grade.grade + ')' : 'Nilai belum ada');
 
-    const notices = [];
-    if (awaitingGrade.length > 0) {
-        notices.push(awaitingGrade.length + ' kursus sudah selesai dan menunggu penilaian instruktur.');
+        box.innerHTML = '<div class="sg-ring" style="--p:' + pct + '" role="img" aria-label="Progres ' + pct + ' persen"><b>' + pct + '%</b></div>'
+            + '<div class="sg-hero-body">'
+            + '<span class="sg-eyebrow">' + eyebrow + '</span>'
+            + '<h2 class="sg-hero-title">' + esc(course.title) + '</h2>'
+            + '<p class="sg-dim">' + esc(where) + '</p>'
+            + '<div class="sg-hero-actions"><a class="btn btn-primary" href="../learning.php?id=' + course.id + '"><i class="bi ' + (finished ? 'bi-journal-check' : 'bi-play-fill') + '"></i> ' + label + '</a></div>'
+            + '</div>'
+            + '<div class="sg-chips">' + chips.map(function (c) { return '<span>' + esc(c) + '</span>'; }).join('') + '</div>';
     }
-    if (notices.length > 0) {
-        document.getElementById('studentNoticeText').textContent = notices.join(' ');
-        document.getElementById('studentNotice').style.display = 'flex';
+
+    // ---------- Daftar kursus ----------
+
+    function renderCourses() {
+        const box = document.getElementById('studentCourses');
+        if (!activeOverview.length) {
+            box.innerHTML = '<div class="sg-empty"><i class="bi bi-journal-x" aria-hidden="true"></i><strong>Belum ada kursus yang ditugaskan</strong>'
+                + '<span>Hubungi Admin untuk mendapatkan penugasan kursus.</span>'
+                + '<a href="../index.php#courses" class="btn btn-ghost"><i class="bi bi-compass"></i> Jelajahi Kursus</a></div>';
+            return;
+        }
+        box.innerHTML = activeOverview.map(function (item) {
+            const course = item.course;
+            const progress = item.progress;
+            const state = stateMap[item.state] || stateMap['not-started'];
+            const modules = ELIPS.getModulesByCourse(course.id).length;
+            const canLearn = course.status === 'published';
+            const certificate = item.certificate;
+            const gradeText = item.grade ? ' · Nilai ' + esc(item.grade.score) + ' (' + esc(item.grade.grade) + ')' : '';
+            let action;
+            if (!canLearn) {
+                action = '<span class="badge badge-warning"><i class="bi bi-lock-fill"></i> Belum Dibuka</span>';
+            } else {
+                const learnLabel = item.isComplete ? 'Lihat Materi' : (progress.completed > 0 ? 'Lanjutkan' : 'Mulai');
+                action = '<div class="sg-actions"><a href="../learning.php?id=' + course.id + '" class="btn ' + (item.isComplete ? 'btn-ghost' : 'btn-primary') + '">'
+                    + '<i class="bi ' + (item.isComplete ? 'bi-journal-check' : 'bi-play-fill') + '"></i> ' + learnLabel + '</a>'
+                    + (certificate && certificate.status === 'publish'
+                        ? '<a href="../certificate-view.php?no=' + encodeURIComponent(certificate.certificateNumber) + '" class="btn btn-ghost" title="Lihat Sertifikat" aria-label="Lihat Sertifikat"><i class="bi bi-award"></i></a>'
+                        : '') + '</div>';
+            }
+            return '<article class="sg-course">'
+                + '<div class="sg-course-top"><span class="sg-thumb" aria-hidden="true"></span><div class="sg-course-info">'
+                + '<div class="sg-course-title">' + esc(course.title) + '</div>'
+                + '<div class="sg-dim">' + esc(course.category || 'Kursus') + ' · ' + modules + ' modul · ' + progress.total + ' pelajaran' + gradeText + '</div></div></div>'
+                + '<div class="sg-bar' + (progress.percentage >= 100 ? ' sg-bar--done' : '') + '"><span style="width:' + progress.percentage + '%"></span></div>'
+                + '<div class="sg-course-foot"><span class="sg-dim">' + progress.percentage + '% · ' + progress.completed + '/' + progress.total + ' pelajaran</span>'
+                + '<span class="badge ' + state.className + '"><i class="bi ' + state.icon + '"></i> ' + state.label + '</span></div>'
+                + action + '</article>';
+        }).join('');
     }
+
+    // ---------- Statistik & pemberitahuan ----------
+
+    function renderStats() {
+        const completedLessons = activeOverview.reduce(function (sum, item) { return sum + item.progress.completed; }, 0);
+        const progressSum = activeOverview.reduce(function (sum, item) { return sum + item.progress.percentage; }, 0);
+        document.getElementById('statCourses').textContent = activeOverview.length;
+        document.getElementById('statLessons').textContent = completedLessons;
+        document.getElementById('statProgress').textContent = activeOverview.length > 0 ? Math.round(progressSum / activeOverview.length) + '%' : '0%';
+        document.getElementById('statCertificates').textContent = publishedCerts.length;
+        if (awaitingGrade.length > 0) {
+            document.getElementById('studentNoticeText').textContent =
+                awaitingGrade.length + ' kursus sudah selesai dan menunggu penilaian tentor.';
+            document.getElementById('studentNotice').hidden = false;
+        }
+    }
+
+    renderHero();
+    renderCourses();
+    renderStats();
+    renderStudentAttendance(recap);
 
     // Segarkan data saat Admin/Instruktur mengubah nilai atau sertifikat
     // dari tab lain, atau saat halaman dipulihkan dari cache browser.
@@ -131,22 +203,17 @@ document.addEventListener('DOMContentLoaded', function () {
     });
 });
 
-function renderStudentAttendance() {
+function renderStudentAttendance(result) {
     const body = document.getElementById('attendanceRecapBody');
-    const result = ELIPS.getMyAttendanceRecap();
     if (!result.ok) {
-        body.innerHTML = '<p style="color: var(--text-secondary);">' + ELIPS.escapeHtml(result.message || 'Rekap kehadiran belum tersedia.') + '</p>';
+        body.innerHTML = '<p class="sg-dim">' + ELIPS.escapeHtml(result.message || 'Rekap kehadiran belum tersedia.') + '</p>';
         return;
     }
 
     const classes = (result.data && result.data.classes) || [];
     if (classes.length === 0) {
-        body.innerHTML = [
-            '<div style="text-align: center; padding: 1.5rem 1rem; color: var(--text-secondary);">',
-            '  <i class="bi bi-calendar-x" style="display: block; font-size: 2rem; opacity: .45; margin-bottom: .5rem;"></i>',
-            '  Belum ada kelas dengan jadwal presensi untuk akun Anda.',
-            '</div>'
-        ].join('');
+        body.innerHTML = '<div class="sg-empty"><i class="bi bi-calendar-x" aria-hidden="true"></i>'
+            + '<span>Belum ada kelas dengan jadwal presensi untuk akun Anda.</span></div>';
         document.getElementById('statAttendance').textContent = '0%';
         return;
     }
@@ -160,6 +227,7 @@ function renderStudentAttendance() {
         rescheduled: 'Dijadwalkan Ulang', cancelled: 'Dibatalkan', no_show: 'Tidak Hadir'
     };
     const months = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+    const esc = ELIPS.escapeHtml;
 
     function formatDate(value) {
         const parts = String(value || '').split('-');
@@ -173,62 +241,45 @@ function renderStudentAttendance() {
         if (!student) return '';
         const percentage = Number(student.percentage) || 0;
         totalPercentage += percentage;
-        const badgeClass = percentage >= 75 ? 'badge-success' : (percentage >= 50 ? 'badge-warning' : 'badge');
+        const badgeClass = percentage >= 75 ? 'badge-success' : (percentage >= 50 ? 'badge-warning' : 'badge-danger');
         const sessions = student.sessions || [];
         const rows = sessions.length === 0
-            ? '<tr><td colspan="5" style="text-align: center; color: var(--text-secondary);">Belum ada sesi pertemuan.</td></tr>'
+            ? '<tr><td colspan="5" class="sg-dim" style="text-align:center">Belum ada sesi pertemuan.</td></tr>'
             : sessions.map(function (detail) {
                 const counted = (recap.policy.countedStatuses || []).indexOf(detail.sessionStatus) !== -1;
                 const status = detail.status ? (attendanceLabels[detail.status] || detail.status) : 'Belum diisi';
                 const statusClass = detail.status === 'present' ? 'badge-success'
                     : (detail.status === 'late' || detail.status === 'permission' || detail.status === 'sick') ? 'badge-warning'
-                    : 'badge';
+                    : 'badge-muted';
                 return '<tr>' +
-                    '<td>Pertemuan ' + ELIPS.escapeHtml(detail.sessionNumber) + '</td>' +
-                    '<td>' + ELIPS.escapeHtml(formatDate(detail.sessionDate)) + '</td>' +
-                    '<td>' + ELIPS.escapeHtml(sessionLabels[detail.sessionStatus] || detail.sessionStatus) + '</td>' +
-                    '<td><span class="badge ' + statusClass + '">' + ELIPS.escapeHtml(status) + '</span></td>' +
-                    '<td>' + (counted ? (Number(detail.actualJp) || Number(detail.plannedJp) || 0) + ' JP' : '<span style="color: var(--text-secondary);">Tidak dihitung</span>') + '</td>' +
+                    '<td>Pertemuan ' + esc(detail.sessionNumber) + '</td>' +
+                    '<td>' + esc(formatDate(detail.sessionDate)) + '</td>' +
+                    '<td>' + esc(sessionLabels[detail.sessionStatus] || detail.sessionStatus) + '</td>' +
+                    '<td><span class="badge ' + statusClass + '">' + esc(status) + '</span></td>' +
+                    '<td>' + (counted ? (Number(detail.actualJp) || Number(detail.plannedJp) || 0) + ' JP' : '<span class="sg-dim">Tidak dihitung</span>') + '</td>' +
                     '</tr>';
             }).join('');
 
-        return '<div style="border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 1.25rem; margin-bottom: 1rem;">' +
-            '<div style="display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; flex-wrap: wrap; margin-bottom: 0.75rem;">' +
-            '  <div>' +
-            '    <div style="font-weight: 600;">' + ELIPS.escapeHtml(recap.className) + '</div>' +
-            '    <div class="table-course-meta">' + ELIPS.escapeHtml(recap.classCode) + ' • ' + ELIPS.escapeHtml(recap.courseTitle) + '</div>' +
-            '  </div>' +
-            '  <div style="text-align: right;">' +
-            '    <span class="badge ' + badgeClass + '">' + percentage + '% kehadiran</span>' +
-            '    <div class="table-course-meta">' + (Number(student.presentJp) || 0) + ' / ' + (Number(student.requiredJp) || 0) + ' JP wajib</div>' +
-            '  </div>' +
-            '</div>' +
-            '<div class="progress-inline" style="margin-bottom: 0.75rem;">' +
-            '  <div class="progress-inline-bar"><div class="progress-inline-fill" style="width: ' + Math.min(100, percentage) + '%;' + (percentage >= 75 ? ' background: var(--success);' : '') + '"></div></div>' +
-            '  <span class="progress-inline-text">' + percentage + '%</span>' +
-            '</div>' +
-            '<div class="table-course-meta" style="margin-bottom: 0.75rem;">Hadir ' + (Number(student.present) || 0) +
-            ' • Terlambat ' + (Number(student.late) || 0) +
-            ' • Izin ' + (Number(student.permission) || 0) +
-            ' • Sakit ' + (Number(student.sick) || 0) +
-            ' • Alpa ' + (Number(student.absent) || 0) +
-            ' • Dispensasi ' + (Number(student.excused) || 0) + '</div>' +
-            '<details>' +
-            '  <summary style="cursor: pointer; font-size: 0.875rem; color: var(--primary);">Lihat detail per pertemuan</summary>' +
-            '  <div style="overflow-x: auto; margin-top: 0.5rem;">' +
-            '    <table class="dashboard-table">' +
-            '      <thead><tr><th>Pertemuan</th><th>Tanggal</th><th>Status Sesi</th><th>Presensi</th><th>Bobot</th></tr></thead>' +
-            '      <tbody>' + rows + '</tbody>' +
-            '    </table>' +
-            '  </div>' +
-            '</details>' +
-            '</div>';
+        return '<article class="sg-att">' +
+            '<div class="sg-att-top"><div><div class="sg-course-title">' + esc(recap.className) + '</div>' +
+            '<div class="sg-dim">' + esc(recap.classCode) + ' · ' + esc(recap.courseTitle) + '</div></div>' +
+            '<div class="sg-att-pct"><span class="badge ' + badgeClass + '">' + percentage + '% kehadiran</span>' +
+            '<div class="sg-dim">' + (Number(student.presentJp) || 0) + ' / ' + (Number(student.requiredJp) || 0) + ' JP wajib</div></div></div>' +
+            '<div class="sg-bar' + (percentage >= 75 ? ' sg-bar--done' : '') + '"><span style="width:' + Math.min(100, percentage) + '%"></span></div>' +
+            '<div class="sg-dim">Hadir ' + (Number(student.present) || 0) +
+            ' · Terlambat ' + (Number(student.late) || 0) +
+            ' · Izin ' + (Number(student.permission) || 0) +
+            ' · Sakit ' + (Number(student.sick) || 0) +
+            ' · Alpa ' + (Number(student.absent) || 0) +
+            ' · Dispensasi ' + (Number(student.excused) || 0) + '</div>' +
+            '<details class="sg-details"><summary>Lihat detail per pertemuan</summary>' +
+            '<div class="sg-tablewrap"><table class="dashboard-table"><thead><tr><th>Pertemuan</th><th>Tanggal</th><th>Status Sesi</th><th>Presensi</th><th>Bobot</th></tr></thead>' +
+            '<tbody>' + rows + '</tbody></table></div></details>' +
+            '</article>';
     }).join('');
 
     body.innerHTML = html;
-    document.getElementById('statAttendance').textContent = classes.length > 0
-        ? Math.round(totalPercentage / classes.length) + '%'
-        : '0%';
+    document.getElementById('statAttendance').textContent = Math.round(totalPercentage / classes.length) + '%';
     const policy = classes[0].policy || {};
     if (policy.presentStatuses) {
         document.getElementById('attendancePolicyBadge').textContent =
@@ -237,4 +288,3 @@ function renderStudentAttendance() {
             }).join(' + ');
     }
 }
-

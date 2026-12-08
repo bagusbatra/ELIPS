@@ -1,10 +1,13 @@
 <?php
+// Direktori: learning.php
 require_once __DIR__ . '/includes/bootstrap.php';
 $page = [
     'page_script' => 'learning',
     'roles' => ['admin', 'instruktur', 'peserta'],
     'title' => 'Belajar - ELIPS LMS',
-    'body_class' => 'learning-body',
+    'body_class' => 'learning-body lg-glass',
+    'css' => ['learning-glass'],
+    'head_extra' => '<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@700;800&display=swap" rel="stylesheet">',
     'scripts' => ['@crud', 'crud-academic', 'crud-tasks', 'ui'],
 ];
 layout('page', $page);
@@ -32,7 +35,7 @@ layout('page', $page);
     <div class="learning-layout" id="learningLayout">
         <aside class="learning-sidebar" id="learningSidebar">
             <div class="learning-sidebar-header">
-                <h3 class="learning-sidebar-title">Daftar Materi</h3>
+                <h3 class="learning-sidebar-title">Perjalanan belajar</h3>
             </div>
             <div class="learning-modules" id="learningModules"></div>
         </aside>

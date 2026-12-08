@@ -574,6 +574,182 @@ function elips_branch_row(int $id): ?array
     return $row ?: null;
 }
 
+// ---------- Cabang dari teks lokasi ----------
+//
+// Kursus dan angkatan menyimpan lokasi sebagai teks bebas (courses.location,
+// classes.location), sedangkan keuangan, jadwal, dan laporan mengelompokkan
+// per cabang lewat classes.branch_id. Fungsi di bawah menjembatani keduanya
+// tanpa mengubah skema: teks lokasi dicocokkan ke tabel branches.
+
+/** Kata umum yang tidak membedakan satu cabang dari cabang lain. */
+function elips_branch_stopwords(): array
+{
+    return ['cabang', 'lokasi', 'kantor', 'di', 'elips', 'academy', 'akademi', 'lkp', 'kelas', 'tatap', 'muka', 'offline', 'gedung'];
+}
+
+/** @return string[] token huruf/angka kecil dari sebuah teks. */
+function elips_branch_tokens(string $text): array
+{
+    $text = mb_strtolower($text, 'UTF-8');
+    $text = preg_replace('/[^\p{L}\p{N}]+/u', ' ', $text) ?? '';
+    $text = trim($text);
+    return $text === '' ? [] : array_values(array_unique(preg_split('/\s+/u', $text) ?: []));
+}
+
+/**
+ * Cabang yang cocok dengan teks lokasi, atau null bila tidak ada atau ambigu.
+ * Urutan pencocokan: nama cabang persis, kode cabang, kata pembeda nama cabang
+ * (mis. "Candi" untuk "Elips Academy Candi") yang seluruhnya ada di lokasi,
+ * lalu kota bila hanya satu cabang di kota itu. Lokasi seperti "Online" tidak cocok.
+ *
+ * @param array<int,array<string,mixed>>|null $branches baris branches (id, code, name, city, status); null = baca dari DB
+ */
+function elips_branch_id_from_location(string $location, ?array $branches = null): ?int
+{
+    $locTokens = elips_branch_tokens($location);
+    if (!$locTokens) {
+        return null;
+    }
+    if ($branches === null) {
+        $branches = elips_db()->query('SELECT id, code, name, city, status FROM branches')->fetchAll();
+    }
+    $stop = elips_branch_stopwords();
+    $locKey = implode(' ', $locTokens);
+    $locSet = array_flip($locTokens);
+
+    // Pilih satu cabang dari kandidat; bila banyak, utamakan yang aktif, lalu tolak bila masih ambigu.
+    $pick = static function (array $hits): ?int {
+        if (count($hits) === 1) {
+            return (int) $hits[0]['id'];
+        }
+        $active = array_values(array_filter($hits, static fn (array $b): bool => ($b['status'] ?? 'active') === 'active'));
+        return count($active) === 1 ? (int) $active[0]['id'] : null;
+    };
+
+    // 1) Nama cabang persis.
+    $hits = [];
+    foreach ($branches as $b) {
+        if (implode(' ', elips_branch_tokens((string) $b['name'])) === $locKey) {
+            $hits[] = $b;
+        }
+    }
+    if ($hits) {
+        return $pick($hits);
+    }
+
+    // 2) Kode cabang persis (mis. "CBG-SBY").
+    foreach ($branches as $b) {
+        $codeKey = implode(' ', elips_branch_tokens((string) ($b['code'] ?? '')));
+        if ($codeKey !== '' && $codeKey === $locKey) {
+            $hits[] = $b;
+        }
+    }
+    if ($hits) {
+        return $pick($hits);
+    }
+
+    // 3) Seluruh kata pembeda nama cabang ada di lokasi; menangkan yang paling spesifik.
+    $best = 0;
+    foreach ($branches as $b) {
+        $distinct = array_values(array_diff(elips_branch_tokens((string) $b['name']), $stop));
+        if (!$distinct) {
+            continue;
+        }
+        foreach ($distinct as $tok) {
+            if (!isset($locSet[$tok])) {
+                continue 2;
+            }
+        }
+        $score = count($distinct);
+        if ($score > $best) {
+            $best = $score;
+            $hits = [$b];
+        } elseif ($score === $best) {
+            $hits[] = $b;
+        }
+    }
+    if ($hits) {
+        return $pick($hits);
+    }
+
+    // 4) Kota (kata pembeda kota ada di lokasi), hanya bila tepat satu cabang di kota itu.
+    foreach ($branches as $b) {
+        $city = array_values(array_diff(elips_branch_tokens((string) ($b['city'] ?? '')), $stop));
+        if (!$city) {
+            continue;
+        }
+        foreach ($city as $tok) {
+            if (!isset($locSet[$tok])) {
+                continue 2;
+            }
+        }
+        $hits[] = $b;
+    }
+    return $hits ? $pick($hits) : null;
+}
+
+/**
+ * Cabang untuk angkatan: dari lokasi angkatan, lalu dari lokasi kursusnya.
+ * Bila kedua lokasi kosong dan hanya ada satu cabang aktif, angkatan dianggap dibuka di cabang itu.
+ * Lokasi yang diisi tetapi tidak cocok (mis. "Online") tidak diberi cabang.
+ */
+function elips_branch_id_for_class(string $classLocation, string $courseLocation = '', ?array $branches = null): ?int
+{
+    if ($branches === null) {
+        $branches = elips_db()->query('SELECT id, code, name, city, status FROM branches')->fetchAll();
+    }
+    $id = elips_branch_id_from_location($classLocation, $branches);
+    $id = $id ?? elips_branch_id_from_location($courseLocation, $branches);
+    if ($id !== null) {
+        return $id;
+    }
+    if (trim($classLocation) === '' && trim($courseLocation) === '') {
+        $active = array_values(array_filter($branches, static fn (array $b): bool => ($b['status'] ?? 'active') === 'active'));
+        if (count($active) === 1) {
+            return (int) $active[0]['id'];
+        }
+    }
+    return null;
+}
+
+/**
+ * Isi classes.branch_id yang masih kosong dari teks lokasi angkatan/kursusnya.
+ * Hanya mengisi yang NULL dan cocok pasti; tidak pernah menimpa cabang yang sudah ada.
+ * Aman dipanggil berulang (sekali per permintaan). Mengembalikan jumlah angkatan yang diperbarui.
+ */
+function elips_backfill_class_branches(): int
+{
+    static $done = false;
+    if ($done) {
+        return 0;
+    }
+    $done = true;
+    $db = elips_db();
+    $rows = $db->query(
+        "SELECT cl.id, cl.location, co.location AS course_location
+         FROM classes cl
+         JOIN courses co ON co.id = cl.course_id
+         WHERE cl.branch_id IS NULL"
+    )->fetchAll();
+    if (!$rows) {
+        return 0;
+    }
+    $branches = $db->query('SELECT id, code, name, city, status FROM branches')->fetchAll();
+    if (!$branches) {
+        return 0;
+    }
+    $update = $db->prepare('UPDATE classes SET branch_id = ? WHERE id = ? AND branch_id IS NULL');
+    $count = 0;
+    foreach ($rows as $r) {
+        $branchId = elips_branch_id_for_class((string) $r['location'], (string) $r['course_location'], $branches);
+        if ($branchId !== null) {
+            $update->execute([$branchId, (int) $r['id']]);
+            $count += $update->rowCount();
+        }
+    }
+    return $count;
+}
+
 function elips_class_row(int $id): ?array
 {
     $stmt = elips_db()->prepare('SELECT * FROM classes WHERE id = ? LIMIT 1');

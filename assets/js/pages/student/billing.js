@@ -86,7 +86,7 @@
     function ensureModal() {
         if (document.getElementById('billModal')) return;
         var wrap = document.createElement('div');
-        wrap.className = 'attendance-modal';
+        wrap.className = 'attendance-modal' + (document.body.classList.contains('dash-glass') ? ' dg-modal' : '');
         wrap.id = 'billModal';
         wrap.style.display = 'none';
         wrap.innerHTML = '<div class="attendance-modal-card" style="max-width:480px">'

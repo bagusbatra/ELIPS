@@ -106,6 +106,7 @@
                     </div>
                     <div class="cpb-field"><label for="angFrom">Jam mulai</label><input id="angFrom" type="time" class="form-input"></div>
                     <div class="cpb-field"><label for="angTo">Jam selesai</label><input id="angTo" type="time" class="form-input"></div>
+                    <div class="cpb-field cpb-span2"><label for="angBranch">Cabang</label><select id="angBranch" class="form-input"></select></div>
                     <div class="cpb-field cpb-span2"><label for="angLocation">Lokasi</label><input id="angLocation" class="form-input"></div>
                 </div>
                 <div class="cpb-modal-actions">

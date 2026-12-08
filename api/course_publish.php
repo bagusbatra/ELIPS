@@ -251,6 +251,10 @@ function elips_cp_payload(int $courseId): array
         'angkatan' => $classes,
         'suggest' => ['name' => $name, 'defaults' => $defaults],
         'tentors' => $tentors,
+        'branches' => array_map(
+            static fn (array $b): array => ['id' => (int) $b['id'], 'name' => (string) $b['name'], 'city' => (string) $b['city']],
+            $db->query("SELECT id, name, city FROM branches WHERE status = 'active' ORDER BY name")->fetchAll()
+        ),
         'copySources' => $copy,
     ];
 }
@@ -650,6 +654,16 @@ function elips_action_cp_angkatan_create(array $p): array
 
     $periodEnd = $dates ? end($dates) : elips_normalize_date($p['periodEnd'] ?? null);
 
+    if ((int) ($p['branchId'] ?? 0) > 0) {
+        $branch = elips_branch_row((int) $p['branchId']);
+        if (!$branch) {
+            return elips_fail('Cabang tidak ditemukan.');
+        }
+        if ($branch['status'] !== 'active') {
+            return elips_fail('Cabang harus berstatus aktif.');
+        }
+    }
+
     elips_ensure_class_close_schema();
     $db->beginTransaction();
     try {
@@ -657,11 +671,27 @@ function elips_action_cp_angkatan_create(array $p): array
             "INSERT INTO classes
              (code, name, course_id, curriculum_version_id, branch_id, instructor_id, period_start, period_end, quota,
               location, room, schedule_note, planned_jp, status, legacy_import, notes, created_by, updated_by)
-             VALUES (?, ?, ?, ?, NULL, ?, ?, ?, ?, ?, ?, '', ?, ?, 0, '', ?, ?)"
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '', ?, ?, 0, '', ?, ?)"
         );
+        // Cabang mengikuti lokasi angkatan (atau lokasi kursus bila kosong), supaya tagihan,
+        // jadwal, dan laporan masuk ke cabang yang membuka kelas ini.
+        $classLocation = trim((string) ($p['location'] ?? ''));
+        $branchId = null;
+        if (($p['branchId'] ?? '') === 'none') {
+            // Dipilih sengaja: online / tanpa cabang. Lokasi diberi teks "Online" supaya
+            // angkatan ini tidak ikut diisi cabang otomatis di kemudian hari.
+            $branchId = null;
+            if ($classLocation === '') {
+                $classLocation = 'Online';
+            }
+        } elseif ((int) ($p['branchId'] ?? 0) > 0) {
+            $branchId = (int) $p['branchId'];
+        } else {
+            $branchId = elips_branch_id_for_class($classLocation, (string) ($course['location'] ?? ''));
+        }
         $stmt->execute([
-            $code, $name, $courseId, $versionId, $instructorId, $periodStart, $periodEnd, $quota,
-            trim((string) ($p['location'] ?? '')), trim((string) ($p['room'] ?? '')),
+            $code, $name, $courseId, $versionId, $branchId, $instructorId, $periodStart, $periodEnd, $quota,
+            $classLocation, trim((string) ($p['room'] ?? '')),
             $generate ? round($jp * count($lessons), 2) : 0, 'open',
             (int) $actor['id'], (int) $actor['id'],
         ]);

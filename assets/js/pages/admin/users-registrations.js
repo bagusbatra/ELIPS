@@ -1,520 +1,446 @@
-// Direktori: assets/js/pages/admin/shifts.js
-// ELIPS LMS - skrip halaman admin/shifts.php (Jadwal Shift per cabang)
-// Satu panggilan shift.board memuat cabang, shift, dan staf untuk rentang pekan/bulan.
-// Karyawan tidak terikat cabang: admin menempatkan siapa pun di cabang mana pun per tanggal.
-// Aturan: tiap tanggal di tiap cabang wajib punya minimal satu Pagi dan satu Sore (malam).
-document.addEventListener('DOMContentLoaded', function () {
-    ELIPS.requireRole('admin');
-    var user = ELIPS.getSessionUser();
-    if (!user || user.role !== 'admin') return;
+// Direktori: assets/js/pages/admin/users-registrations.js
+// ============================================================
+// ELIPS LMS - tab "Pendaftar" di Kelola Pengguna (admin/users.php)
+// Calon siswa dari formulir pendaftaran publik. Admin mengirim link aktivasi
+// (WhatsApp manual); akun siswa baru dibuat setelah siswa mengaktifkannya,
+// jadi pendaftar baru muncul di tab ini, bukan di tab Siswa.
+// Menyediakan window.ElipsRegistrations (summary, setStatus) untuk antrean
+// "Perlu tindakan" di users.js dan memicu event 'registrations:updated'.
+// Logika bisnis tetap di server; file ini hanya tampilan.
+// ============================================================
+(function (window) {
+    'use strict';
 
-    var $ = function (id) { return document.getElementById(id); };
-    var esc = function (v) { return ELIPS.escapeHtml(v === null || v === undefined ? '' : String(v)); };
+    var ELIPS = window.ELIPS;
+    var LINK_DAYS = 7; // masa berlaku link aktivasi (api/activation.php)
 
-    var DAYS = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
-    var DAY3 = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
-    var MONTHS = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
-    var MON3 = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
-    var TYPE = {
-        pagi: { label: 'Pagi', time: '08:00–16:00', letter: 'P' },
-        sore: { label: 'Sore', time: '16:00–00:00', letter: 'S' },
-        custom: { label: 'Custom', time: 'jam diatur', letter: 'C' }
+    var STATUS_META = {
+        baru: { label: 'Baru', className: 'reg-badge-baru' },
+        dihubungi: { label: 'Dihubungi', className: 'badge-primary' },
+        menunggu: { label: 'Menunggu aktivasi', className: 'reg-badge-menunggu' },
+        terdaftar: { label: 'Terdaftar', className: 'badge-success' },
+        batal: { label: 'Batal', className: 'reg-badge-batal' }
+    };
+    var STATUS_ORDER = ['all', 'baru', 'dihubungi', 'menunggu', 'terdaftar', 'batal'];
+
+    var registrations = [];
+    var loaded = false;
+    var statusFilter = 'all';
+    var selected = {};
+    var currentCancel = null;
+    var currentLink = null;
+
+    function $(id) { return document.getElementById(id); }
+    function esc(value) { return ELIPS.escapeHtml(value === null || value === undefined ? '' : String(value)); }
+
+    function normalize(row) {
+        row = row || {};
+        return {
+            id: Number(row.id || row.registrationId) || 0,
+            courseId: Number(row.courseId || row.course_id) || 0,
+            courseTitle: row.courseTitle || row.course_title || '',
+            classId: row.classId ? Number(row.classId) : null,
+            className: row.className || '',
+            amountDue: Number(row.amountDue) || 0,
+            activationSentAt: row.activationSentAt || null,
+            name: row.name || row.nama || '',
+            birthPlace: row.birthPlace || row.tempatLahir || '',
+            birthDate: row.birthDate || row.tanggalLahir || '',
+            address: row.address || row.alamat || '',
+            phone: row.phone || '',
+            email: row.email || '',
+            status: row.status || 'baru',
+            studentId: row.studentId ? Number(row.studentId) : null,
+            studentName: row.studentName || '',
+            createdAt: row.createdAt || row.created_at || ''
+        };
+    }
+
+    function findById(id) {
+        return registrations.filter(function (r) { return r.id === Number(id); })[0] || null;
+    }
+
+    function canBulk(row) { return row.status === 'baru' || row.status === 'dihubungi'; }
+
+    /** Link 'menunggu' yang sudah lewat masa berlakunya (perlu dikirim ulang). */
+    function isStale(row) {
+        if (row.status !== 'menunggu' || !row.activationSentAt) return false;
+        var sent = new Date(String(row.activationSentAt).replace(' ', 'T') + (/[zZ]|[+-]\d\d:?\d\d$/.test(row.activationSentAt) ? '' : 'Z'));
+        if (isNaN(sent.getTime())) return false;
+        return Date.now() - sent.getTime() > LINK_DAYS * 86400000;
+    }
+
+    function summary() {
+        var baru = 0, stale = 0;
+        registrations.forEach(function (r) {
+            if (r.status === 'baru') baru += 1;
+            if (isStale(r)) stale += 1;
+        });
+        return { baru: baru, stale: stale, total: registrations.length };
+    }
+
+    function notify() {
+        document.dispatchEvent(new CustomEvent('registrations:updated'));
+    }
+
+    // ---------- Pemuatan ----------
+
+    function load() {
+        if (!ELIPS.api || !ELIPS.api.enabled) {
+            registrations = [];
+            ELIPS.toast('Mode server wajib untuk menu ini.');
+            return;
+        }
+        var result = ELIPS.api.call('course.registration.list', {});
+        if (!result || !result.ok) {
+            ELIPS.toast((result && result.message) || 'Gagal memuat data pendaftaran.');
+            return;
+        }
+        registrations = (result.data || []).map(normalize);
+        loaded = true;
+        var alive = {};
+        registrations.forEach(function (r) { alive[r.id] = true; });
+        Object.keys(selected).forEach(function (id) { if (!alive[id]) delete selected[id]; });
+    }
+
+    // ---------- Tampilan ----------
+
+    function statusBadge(status) {
+        var meta = STATUS_META[status] || STATUS_META.baru;
+        return '<span class="badge ' + meta.className + '">' + esc(meta.label) + '</span>';
+    }
+
+    function renderChips() {
+        var box = $('regStatusChips');
+        if (!box) return;
+        var counts = { all: registrations.length };
+        registrations.forEach(function (r) { counts[r.status] = (counts[r.status] || 0) + 1; });
+        box.innerHTML = STATUS_ORDER.map(function (key) {
+            var label = key === 'all' ? 'Semua' : STATUS_META[key].label;
+            return '<button type="button" class="us-chip' + (statusFilter === key ? ' is-active' : '') + '" data-status="' + key + '" aria-pressed="' + (statusFilter === key) + '">'
+                + esc(label) + ' <span class="us-chip-n">' + (counts[key] || 0) + '</span></button>';
+        }).join('');
+    }
+
+    function renderBadge() {
+        var badge = $('usRegNewCount');
+        if (!badge) return;
+        var n = summary().baru;
+        badge.textContent = n;
+        badge.hidden = n === 0;
+    }
+
+    function populateCourseFilter() {
+        var select = $('filterRegCourse');
+        if (!select) return;
+        var previous = select.value;
+        var seen = {};
+        var html = '<option value="all">Semua Pelatihan</option>';
+        var keys = [];
+        registrations.forEach(function (r) {
+            var key = String(r.courseId || r.courseTitle || '0');
+            if (seen[key]) return;
+            seen[key] = true;
+            keys.push(key);
+            html += '<option value="' + esc(key) + '">' + esc(r.courseTitle || ('Pelatihan #' + key)) + '</option>';
+        });
+        select.innerHTML = html;
+        select.value = keys.indexOf(previous) !== -1 ? previous : 'all';
+    }
+
+    function filtered() {
+        var course = $('filterRegCourse') ? $('filterRegCourse').value : 'all';
+        var search = $('searchRegistrations') ? $('searchRegistrations').value.trim().toLowerCase() : '';
+        return registrations.filter(function (r) {
+            if (course !== 'all' && String(r.courseId || r.courseTitle || '0') !== course) return false;
+            if (statusFilter !== 'all' && r.status !== statusFilter) return false;
+            if (!search) return true;
+            return [r.name, r.email, r.phone, r.courseTitle].join(' ').toLowerCase().indexOf(search) !== -1;
+        });
+    }
+
+    function rowHtml(r) {
+        var act = '<button class="btn btn-ghost us-act" type="button" aria-label="Detail pendaftar" title="Detail" onclick="openRegDetail(' + r.id + ')"><i class="bi bi-eye"></i></button>';
+        if (r.status === 'terdaftar') {
+            act += '<span class="table-course-meta">Akun aktif · siswa #' + esc(r.studentId || '-') + '</span>';
+        } else if (r.status === 'batal') {
+            act += '<span class="table-course-meta">Dibatalkan</span>';
+        } else if (r.status === 'menunggu') {
+            act += '<button class="btn btn-primary us-act-text" type="button" onclick="sendRegActivation(' + r.id + ')"><i class="bi bi-arrow-repeat"></i> Kirim ulang</button>'
+                + '<button class="btn btn-ghost us-act us-act-danger" type="button" aria-label="Batalkan pendaftaran" title="Batalkan" onclick="openRegCancelModal(' + r.id + ')"><i class="bi bi-x-circle"></i></button>';
+        } else {
+            act += '<button class="btn btn-primary us-act-text" type="button" onclick="sendRegActivation(' + r.id + ')"><i class="bi bi-send"></i> Kirim link</button>'
+                + '<button class="btn btn-ghost us-act us-act-danger" type="button" aria-label="Batalkan pendaftaran" title="Batalkan" onclick="openRegCancelModal(' + r.id + ')"><i class="bi bi-x-circle"></i></button>';
+        }
+        var check = canBulk(r)
+            ? '<input type="checkbox" data-reg-check="' + r.id + '" aria-label="Pilih ' + esc(r.name) + '"' + (selected[r.id] ? ' checked' : '') + '>'
+            : '';
+        var sent = r.status === 'menunggu' && r.activationSentAt
+            ? '<div class="table-course-meta">Link dikirim ' + esc(ELIPS.formatDate(r.activationSentAt)) + (isStale(r) ? ' · kedaluwarsa' : '') + '</div>' : '';
+        return '<tr>'
+            + '<td class="us-col-check">' + check + '</td>'
+            + '<td><strong class="table-course-title">' + esc(r.name) + '</strong><div class="table-course-meta">' + esc(r.email) + '</div><div class="table-course-meta">' + esc(r.phone) + '</div></td>'
+            + '<td>' + esc(r.courseTitle || ('Pelatihan #' + r.courseId)) + '<div class="table-course-meta">' + esc(r.className ? 'Kelas: ' + r.className : 'Kelas belum dipilih') + '</div></td>'
+            + '<td>' + statusBadge(r.status) + sent + '</td>'
+            + '<td>' + esc(ELIPS.formatDate(r.createdAt)) + '</td>'
+            + '<td><div class="us-actions">' + act + '</div></td>'
+            + '</tr>';
+    }
+
+    function renderBulk(rows) {
+        var ids = Object.keys(selected);
+        var bar = $('regBulkBar');
+        if (bar) {
+            bar.hidden = ids.length === 0;
+            $('regBulkCount').textContent = ids.length + ' pendaftar dipilih';
+        }
+        var all = $('regCheckAll');
+        if (all) {
+            var eligible = rows.filter(canBulk);
+            var picked = eligible.filter(function (r) { return selected[r.id]; }).length;
+            all.checked = eligible.length > 0 && picked === eligible.length;
+            all.indeterminate = picked > 0 && picked < eligible.length;
+            all.disabled = eligible.length === 0;
+        }
+    }
+
+    function renderRegistrations() {
+        renderChips();
+        renderBadge();
+        populateCourseFilter();
+        var rows = filtered();
+        var tbody = $('registrationsTable');
+        var count = $('usRegCount');
+        if (count) count.textContent = rows.length + ' dari ' + registrations.length + ' pendaftar';
+        if (tbody) {
+            tbody.innerHTML = rows.length
+                ? rows.map(rowHtml).join('')
+                : '<tr><td colspan="6" class="us-empty-cell">' + (registrations.length ? 'Tidak ada pendaftar yang cocok dengan filter.' : 'Belum ada pendaftar.') + '</td></tr>';
+        }
+        renderBulk(rows);
+        notify();
+    }
+
+    function refresh() {
+        load();
+        renderRegistrations();
+    }
+
+    // ---------- Modal ----------
+
+    function showModal(id) { var m = $(id); if (m) m.style.display = 'flex'; }
+    function hideModal(id) { var m = $(id); if (m) m.style.display = 'none'; }
+
+    function detailItem(label, value, full) {
+        return '<div class="reg-detail-item' + (full ? ' is-full' : '') + '"><span class="reg-detail-label">' + esc(label) + '</span><div class="reg-detail-value">' + esc(value || '-') + '</div></div>';
+    }
+
+    window.openRegDetail = function (id) {
+        var r = findById(id);
+        if (!r) return;
+        $('regDetailTitle').textContent = r.name;
+        $('regDetailSubtitle').textContent = r.courseTitle || '-';
+        var status = STATUS_META[r.status] || STATUS_META.baru;
+        var html = '<div class="reg-detail-grid">'
+            + detailItem('Status', status.label)
+            + detailItem('Pelatihan', r.courseTitle || ('Pelatihan #' + r.courseId))
+            + detailItem('Kelas', r.className || 'Belum dipilih')
+            + detailItem('Tagihan', r.amountDue > 0 ? 'Rp ' + r.amountDue.toLocaleString('id-ID') : 'Gratis')
+            + detailItem('Nama', r.name)
+            + detailItem('No Telpon/WhatsApp', r.phone)
+            + detailItem('Tempat Lahir', r.birthPlace)
+            + detailItem('Tanggal Lahir', ELIPS.formatDate(r.birthDate))
+            + detailItem('Email Aktif', r.email)
+            + detailItem('Dikirim', ELIPS.formatDate(r.createdAt))
+            + detailItem('Alamat Lengkap', r.address, true)
+            + (r.studentId ? detailItem('Akun Siswa', (r.studentName || 'Siswa') + ' (#' + r.studentId + ')', true) : '')
+            + '</div>';
+        $('regDetailBody').innerHTML = html;
+        showModal('regDetailModal');
+    };
+    window.closeRegDetailModal = function () { hideModal('regDetailModal'); };
+
+    function copyText(text, done) {
+        function fallback() {
+            var input = $('regLinkInput');
+            input.focus();
+            input.select();
+            try { document.execCommand('copy'); } catch (err) { /* abaikan */ }
+            done();
+        }
+        if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done, fallback);
+        else fallback();
+    }
+
+    function showLinkModal(row, data) {
+        currentLink = data;
+        var hasLink = !!data.link;
+        $('regLinkTitle').textContent = hasLink ? 'Link Aktivasi' : 'Siswa Sudah Punya Akun';
+        $('regLinkSubtitle').textContent = row.name + ' — ' + (row.courseTitle || '');
+        $('regLinkInfo').innerHTML = hasLink
+            ? 'Kirim link ini ke WhatsApp <strong>' + esc(row.phone) + '</strong>. Berlaku ' + LINK_DAYS + ' hari dan hanya bisa dipakai sekali. Kursi kelas <strong>' + esc(row.className) + '</strong> ditahan untuk siswa ini.'
+            : 'Email ini sudah memiliki akun aktif, jadi tidak ada akun baru. Siswa sudah didaftarkan ke kelas <strong>' + esc(row.className) + '</strong> dan tagihannya dibuat. Beri tahu siswa lewat WhatsApp.';
+        $('regLinkGroup').hidden = !hasLink;
+        $('regLinkInput').value = data.link || '';
+        var wa = $('regLinkWa');
+        wa.href = data.waUrl || '#';
+        wa.hidden = !data.waUrl;
+        $('regLinkCopy').hidden = !hasLink;
+        showModal('regLinkModal');
+    }
+
+    window.sendRegActivation = function (id) {
+        var row = findById(id);
+        if (!row) return;
+        if (row.status === 'menunggu' && !window.confirm('Buat link aktivasi baru? Link lama tidak akan berlaku lagi.')) return;
+        var result = ELIPS.api.call('registration.sendActivation', { id: row.id });
+        if (!result || !result.ok) {
+            ELIPS.toast((result && result.message) || 'Gagal membuat link aktivasi.');
+            return;
+        }
+        refresh();
+        showLinkModal(row, result.data || {});
     };
 
-    var state = { range: 'week', anchor: '', branch: 0, sort: 'need', onlyGaps: false, sel: null };
-    var data = null;
-    var cells = {};
-    var userDay = {};
-    var staffById = {};
-    var branchById = {};
-    var modal = null;
+    window.closeRegLinkModal = function () {
+        hideModal('regLinkModal');
+        $('regLinkInput').value = '';
+        currentLink = null;
+    };
 
-    // ---------- tanggal ----------
-    function parseDate(s) { var p = String(s).split('-'); return new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2])); }
-    function fmtDate(d) {
-        var m = d.getMonth() + 1, day = d.getDate();
-        return d.getFullYear() + '-' + (m < 10 ? '0' : '') + m + '-' + (day < 10 ? '0' : '') + day;
-    }
-    function addDays(s, n) { var d = parseDate(s); d.setDate(d.getDate() + n); return fmtDate(d); }
-    function mondayOf(s) { var d = parseDate(s); var dow = (d.getDay() + 6) % 7; d.setDate(d.getDate() - dow); return fmtDate(d); }
-    function monthStart(s) { var d = parseDate(s); return fmtDate(new Date(d.getFullYear(), d.getMonth(), 1)); }
-    function monthEnd(s) { var d = parseDate(s); return fmtDate(new Date(d.getFullYear(), d.getMonth() + 1, 0)); }
-    function daysIn(s) { var d = parseDate(s); return new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate(); }
-    function shortDate(s) { var d = parseDate(s); return d.getDate() + ' ' + MON3[d.getMonth()]; }
-    function longDate(s) { var d = parseDate(s); return DAYS[d.getDay()] + ', ' + d.getDate() + ' ' + MONTHS[d.getMonth()] + ' ' + d.getFullYear(); }
-    function isWeekend(s) { var g = parseDate(s).getDay(); return g === 0 || g === 6; }
-    function todayStr() { return (data && data.today) || fmtDate(new Date()); }
+    window.openRegCancelModal = function (id) {
+        var row = findById(id);
+        if (!row) return;
+        currentCancel = row;
+        $('regCancelInfo').innerHTML = 'Batalkan pendaftaran <strong>' + esc(row.name) + '</strong> untuk ' + esc(row.courseTitle) + '?';
+        $('regCancelReason').value = '';
+        $('regCancelError').hidden = true;
+        showModal('regCancelModal');
+        $('regCancelReason').focus();
+    };
+    window.closeRegCancelModal = function () { hideModal('regCancelModal'); currentCancel = null; };
 
-    function currentRange() {
-        if (state.range === 'month') return { from: monthStart(state.anchor), to: monthEnd(state.anchor) };
-        var from = mondayOf(state.anchor);
-        return { from: from, to: addDays(from, 6) };
-    }
+    window.refreshRegistrations = refresh;
+    window.renderRegistrations = renderRegistrations;
 
-    // ---------- API ----------
-    function call(action, payload, quiet) {
-        var res = ELIPS.api.call(action, payload);
-        if (!res || !res.ok) {
-            if (!quiet) ELIPS.toast((res && res.message) || 'Gagal memproses permintaan.', 'error');
-            return null;
-        }
-        return res;
-    }
+    // ---------- Kirim massal ----------
+    // Link hanya tampil sekali, jadi hasilnya ditampilkan sebagai daftar tombol WhatsApp.
 
-    // ---------- pemetaan data ----------
-    function index() {
-        cells = {}; userDay = {}; staffById = {}; branchById = {};
-        data.staff.forEach(function (s) { staffById[s.id] = s; });
-        data.branches.forEach(function (b) { branchById[b.id] = b; });
-        data.shifts.forEach(function (s) {
-            var k = s.branchId + '|' + s.date;
-            if (!cells[k]) cells[k] = { pagi: [], sore: [], custom: [] };
-            (cells[k][s.type] || cells[k].custom).push(s);
-            userDay[s.userId + '|' + s.date] = s;
+    function bulkSend() {
+        var ids = Object.keys(selected).map(Number).filter(function (id) { var r = findById(id); return r && canBulk(r); });
+        if (!ids.length) return;
+        if (!window.confirm('Buat link aktivasi untuk ' + ids.length + ' pendaftar? Link hanya tampil sekali di layar berikutnya.')) return;
+        var ok = [], failed = [];
+        ids.forEach(function (id) {
+            var row = findById(id);
+            var result = ELIPS.api.call('registration.sendActivation', { id: id });
+            if (result && result.ok) ok.push({ row: row, data: result.data || {} });
+            else failed.push({ row: row, message: (result && result.message) || 'Gagal.' });
         });
-    }
-    function cellOf(bid, date) { return cells[bid + '|' + date] || { pagi: [], sore: [], custom: [] }; }
-    function statusOf(bid, date) {
-        var c = cellOf(bid, date);
-        var p = c.pagi.length >= data.rule.pagi, s = c.sore.length >= data.rule.sore;
-        return p && s ? 'ok' : (p || s ? 'partial' : 'empty');
-    }
-    var STATUS_LABEL = { ok: 'Lengkap', partial: 'Kurang satu', empty: 'Kosong' };
-    function cap(t) { t = String(t || ''); return t.charAt(0).toUpperCase() + t.slice(1); }
-    function firstName(n) { return String(n || '').trim().split(/\s+/)[0] || '-'; }
-    function initials(n) {
-        var p = String(n || '').trim().split(/\s+/);
-        return ((p[0] || '').charAt(0) + (p.length > 1 ? p[p.length - 1].charAt(0) : '')).toUpperCase() || '?';
-    }
-    function namesShort(list) {
-        if (!list.length) return '';
-        return firstName(list[0].userName) + (list.length > 1 ? ' +' + (list.length - 1) : '');
-    }
+        selected = {};
+        refresh();
 
-    // ---------- muat ----------
-    function load(keepPanel) {
-        var r = currentRange();
-        var res = call('shift.board', { from: r.from, to: r.to });
-        if (!res) {
-            $('shBoard').innerHTML = '<p class="sh-error"><i class="bi bi-exclamation-triangle"></i> Jadwal belum dapat dimuat. Coba muat ulang.</p>';
-            return;
-        }
-        data = res.data;
-        index();
-        if (state.sel && (state.sel.date < data.from || state.sel.date > data.to)) state.sel = null;
-        renderAll(keepPanel);
-    }
-
-    function renderAll() {
-        renderBar();
-        renderStats();
-        renderBoard();
-        renderDay();
-    }
-
-    // ---------- bilah atas ----------
-    function renderBar() {
-        var r = currentRange();
-        if (state.range === 'month') {
-            var d = parseDate(r.from);
-            $('shTitle').textContent = MONTHS[d.getMonth()] + ' ' + d.getFullYear();
-            $('shSub').textContent = shortDate(r.from) + ' – ' + shortDate(r.to);
-            $('shCopyLabel').textContent = 'Salin bulan lalu';
-        } else {
-            $('shTitle').textContent = shortDate(r.from) + ' – ' + shortDate(r.to) + ' ' + parseDate(r.to).getFullYear();
-            $('shSub').textContent = 'Senin – Minggu';
-            $('shCopyLabel').textContent = 'Salin pekan lalu';
-        }
-        Array.prototype.forEach.call($('shRange').querySelectorAll('.us-tab'), function (b) {
-            var on = b.getAttribute('data-range') === state.range;
-            b.classList.toggle('is-active', on);
-            b.setAttribute('aria-selected', on ? 'true' : 'false');
+        var html = '<p>' + ok.length + ' link dibuat' + (failed.length ? ', ' + failed.length + ' gagal' : '') + '. Kirim tiap link lewat WhatsApp sekarang; link tidak ditampilkan lagi setelah layar ini ditutup.</p><ul class="reg-bulk-result">';
+        ok.forEach(function (x) {
+            html += '<li><strong>' + esc(x.row.name) + '</strong> '
+                + (x.data.waUrl ? '<a class="btn btn-primary us-act-text" href="' + esc(x.data.waUrl) + '" target="_blank" rel="noopener noreferrer"><i class="bi bi-whatsapp"></i> Kirim</a>' : '<span class="table-course-meta">Sudah punya akun, tidak ada link.</span>')
+                + '</li>';
         });
-        var sel = $('shBranch');
-        var keep = String(state.branch);
-        var html = '<option value="0">Semua cabang</option>';
-        data.branches.forEach(function (b) { html += '<option value="' + b.id + '">' + esc(b.name) + '</option>'; });
-        sel.innerHTML = html;
-        sel.value = keep;
-        if (sel.value !== keep) { state.branch = 0; sel.value = '0'; }
+        failed.forEach(function (x) {
+            html += '<li><strong>' + esc(x.row.name) + '</strong> <span class="table-course-meta">' + esc(x.message) + '</span></li>';
+        });
+        html += '</ul>';
+        currentLink = null;
+        $('regLinkTitle').textContent = 'Hasil Kirim Massal';
+        $('regLinkSubtitle').textContent = '';
+        $('regLinkInfo').innerHTML = html;
+        $('regLinkGroup').hidden = true;
+        $('regLinkInput').value = '';
+        $('regLinkWa').hidden = true;
+        $('regLinkCopy').hidden = true;
+        showModal('regLinkModal');
     }
 
-    function visibleBranches() {
-        var list = data.branches.filter(function (b) { return !state.branch || b.id === state.branch; });
-        var rows = list.map(function (b) { return { b: b, sum: data.summary[String(b.id)] || { complete: 0, partial: 0, empty: 0, days: data.dates.length } }; });
-        if (state.onlyGaps) rows = rows.filter(function (x) { return x.sum.partial + x.sum.empty > 0; });
-        rows.sort(function (a, c) {
-            if (state.sort === 'need') {
-                var na = a.sum.partial + a.sum.empty, nc = c.sum.partial + c.sum.empty;
-                if (na !== nc) return nc - na;
-            }
-            return a.b.name.localeCompare(c.b.name, 'id');
-        });
-        return rows;
-    }
+    // ---------- CSV ----------
 
-    // ---------- ringkasan ----------
-    function renderStats() {
-        var all = data.branches.filter(function (b) { return !state.branch || b.id === state.branch; });
-        var complete = 0, partial = 0, empty = 0, cellsN = 0;
-        all.forEach(function (b) {
-            var s = data.summary[String(b.id)];
-            if (!s) return;
-            complete += s.complete; partial += s.partial; empty += s.empty; cellsN += s.days;
-        });
-        var need = partial + empty;
-        var by = { pagi: 0, sore: 0, custom: 0 };
-        var shownShifts = data.shifts.filter(function (s) { return !state.branch || s.branchId === state.branch; });
-        shownShifts.forEach(function (s) { by[s.type] = (by[s.type] || 0) + 1; });
-        var pct = cellsN ? Math.round(complete * 100 / cellsN) : 0;
-        $('shStats').innerHTML =
-            stat('', 'ok', 'bi-building', 'Cabang aktif', data.branches.length, state.branch ? '1 ditampilkan' : 'semua ditampilkan') +
-            stat('', 'ok', 'bi-calendar-check', 'Tanggal lengkap', complete + '/' + cellsN, pct + '% terpenuhi') +
-            stat('shGapStat' + (state.onlyGaps ? ' is-active' : ''), need ? 'bad' : 'ok', 'bi-exclamation-triangle', 'Perlu diisi', need,
-                need ? empty + ' kosong · ' + partial + ' kurang satu' : 'semua terpenuhi', true) +
-            stat('', 'info', 'bi-people', 'Total shift', shownShifts.length, 'Pagi ' + by.pagi + ' · Sore ' + by.sore + ' · Custom ' + by.custom);
-    }
-    function stat(cls, tone, icon, label, value, sub, button) {
-        var tag = button ? 'button type="button"' : 'div';
-        var close = button ? 'button' : 'div';
-        return '<' + tag + ' class="us-stat sh-stat ' + cls + '"' + (button ? ' id="shGapBtn" aria-pressed="' + (state.onlyGaps ? 'true' : 'false') + '"' : '') + '>' +
-            '<span class="us-stat-icon" data-tone="sh-' + tone + '"><i class="bi ' + icon + '"></i></span>' +
-            '<span class="us-stat-body"><span class="us-stat-label">' + esc(label) + '</span>' +
-            '<span class="us-stat-value">' + esc(value) + '</span><span class="us-stat-sub">' + esc(sub) + '</span></span></' + close + '>';
-    }
+    window.exportRegistrationsCsv = function () {
+        var rows = filtered();
+        if (!rows.length) { ELIPS.toast('Tidak ada data untuk diekspor.'); return; }
+        window.ElipsCsv.download('pendaftar-' + window.ElipsCsv.today() + '.csv',
+            ['Nama', 'Email', 'Telepon', 'Pelatihan', 'Kelas', 'Status', 'Tagihan', 'Tanggal daftar', 'Link dikirim'],
+            rows.map(function (r) {
+                return [r.name, r.email, r.phone, r.courseTitle, r.className, (STATUS_META[r.status] || STATUS_META.baru).label,
+                    r.amountDue, r.createdAt, r.activationSentAt || ''];
+            }));
+        ELIPS.toast(rows.length + ' pendaftar diekspor.');
+    };
 
-    // ---------- papan ----------
-    function renderBoard() {
-        var rows = visibleBranches();
-        var dates = data.dates;
-        var today = todayStr();
-        var month = state.range === 'month';
-        $('shCount').textContent = rows.length + ' cabang';
-        if (!data.branches.length) {
-            $('shBoard').innerHTML = '<p class="sh-empty-board"><i class="bi bi-building"></i> Belum ada cabang aktif. Tambahkan cabang di menu Cabang terlebih dahulu.</p>';
-            return;
-        }
-        var html = '<div class="sh-grid ' + (month ? 'is-month' : 'is-week') + '" style="--cols:' + dates.length + '" role="grid">';
-        html += '<div class="sh-head sh-corner">Cabang</div>';
-        dates.forEach(function (d) {
-            var dt = parseDate(d);
-            html += '<div class="sh-head' + (d === today ? ' is-today' : '') + (isWeekend(d) ? ' is-weekend' : '') + '">' +
-                '<span>' + (month ? DAY3[dt.getDay()].charAt(0) : DAY3[dt.getDay()]) + '</span><b>' + dt.getDate() + '</b></div>';
+    // ---------- API untuk users.js ----------
+
+    window.ElipsRegistrations = {
+        summary: summary,
+        setStatus: function (status) {
+            statusFilter = STATUS_META[status] ? status : 'all';
+            if (loaded) renderRegistrations();
+        },
+        refresh: refresh
+    };
+
+    // ---------- Inisialisasi ----------
+
+    document.addEventListener('DOMContentLoaded', function () {
+        if (!ELIPS.requireRole('admin')) return;
+        if (!$('usRegPanel')) return;
+
+        $('regStatusChips').addEventListener('click', function (e) {
+            var btn = e.target.closest('[data-status]');
+            if (!btn) return;
+            statusFilter = btn.getAttribute('data-status');
+            renderRegistrations();
         });
-        rows.forEach(function (x) {
-            var b = x.b, s = x.sum;
-            var done = s.complete, pct = s.days ? Math.round(done * 100 / s.days) : 0;
-            var tone = s.empty ? 'empty' : (s.partial ? 'partial' : 'ok');
-            html += '<div class="sh-branch is-' + tone + '"><b>' + esc(b.name) + '</b><small>' + esc(b.city || '') + (b.city ? ' · ' : '') + done + '/' + s.days + ' lengkap</small>' +
-                '<i class="sh-meter"><u style="width:' + pct + '%"></u></i></div>';
-            dates.forEach(function (d) { html += cellHtml(b.id, d, today, month); });
+        $('registrationsTable').addEventListener('change', function (e) {
+            var id = e.target.getAttribute('data-reg-check');
+            if (!id) return;
+            if (e.target.checked) selected[id] = true; else delete selected[id];
+            renderBulk(filtered());
         });
-        // Shift lama yang belum punya cabang (dibuat sebelum fitur cabang).
-        if (data.summary['0'] && !state.branch && !state.onlyGaps) {
-            html += '<div class="sh-branch is-legacy"><b>Tanpa cabang</b><small>data lama · perlu ditempatkan</small></div>';
-            dates.forEach(function (d) {
-                var c = cellOf(0, d), n = c.pagi.length + c.sore.length + c.custom.length;
-                var sel = state.sel && state.sel.branchId === 0 && state.sel.date === d;
-                html += n
-                    ? '<button type="button" class="sh-cell is-legacy' + (sel ? ' is-sel' : '') + '" data-b="0" data-d="' + d + '"><b>' + n + '</b><small>shift</small></button>'
-                    : '<span class="sh-cell is-blank" aria-hidden="true"></span>';
+        $('regCheckAll').addEventListener('change', function (e) {
+            filtered().filter(canBulk).forEach(function (r) {
+                if (e.target.checked) selected[r.id] = true; else delete selected[r.id];
             });
-        }
-        html += '</div>';
-        if (!rows.length) {
-            html = '<p class="sh-empty-board"><i class="bi bi-check2-circle"></i> Semua cabang sudah terpenuhi pada rentang ini.</p>';
-        }
-        $('shBoard').innerHTML = html;
-    }
-
-    function cellHtml(bid, d, today, month) {
-        var st = statusOf(bid, d), c = cellOf(bid, d);
-        var sel = state.sel && state.sel.branchId === bid && state.sel.date === d;
-        var cls = 'sh-cell is-' + st + (sel ? ' is-sel' : '') + (d === today ? ' is-today' : '');
-        var label = (branchById[bid] ? branchById[bid].name : '') + ', ' + longDate(d) + ': ' + STATUS_LABEL[st] +
-            '. Pagi ' + c.pagi.length + ', Sore ' + c.sore.length + (c.custom.length ? ', Custom ' + c.custom.length : '');
-        if (month) {
-            var icon = st === 'ok' ? 'bi-check2' : (st === 'partial' ? 'bi-exclamation-lg' : 'bi-x-lg');
-            return '<button type="button" class="' + cls + '" data-b="' + bid + '" data-d="' + d + '" aria-label="' + esc(label) + '" title="' + esc(STATUS_LABEL[st]) + '"><i class="bi ' + icon + '"></i></button>';
-        }
-        function line(type) {
-            var list = c[type];
-            return list.length
-                ? '<span class="sh-line is-' + type + '"><b>' + TYPE[type].letter + '</b>' + esc(namesShort(list)) + '</span>'
-                : '<span class="sh-line is-miss"><b>' + TYPE[type].letter + '</b>belum diisi</span>';
-        }
-        return '<button type="button" class="' + cls + '" data-b="' + bid + '" data-d="' + d + '" aria-label="' + esc(label) + '">' +
-            line('pagi') + line('sore') + (c.custom.length ? '<em>+' + c.custom.length + ' custom</em>' : '') + '</button>';
-    }
-
-    // ---------- panel hari ----------
-    function renderDay() {
-        var box = $('shDay');
-        if (!state.sel) { box.hidden = true; box.innerHTML = ''; return; }
-        var bid = state.sel.branchId, d = state.sel.date;
-        box.hidden = false;
-        if (bid === 0) { renderLegacyDay(box, d); return; }
-        var b = branchById[bid];
-        if (!b) { box.hidden = true; return; }
-        var c = cellOf(bid, d), st = statusOf(bid, d);
-        var html = '<div class="sh-day-head"><div><h2 class="dashboard-section-title">' + esc(b.name) + '</h2>' +
-            '<p class="us-count">' + esc(longDate(d)) + (b.manager ? ' · manajer: ' + esc(b.manager) : '') + '</p></div>' +
-            '<span class="sh-pill is-' + st + '">' + STATUS_LABEL[st] + '</span>' +
-            '<div class="sh-day-actions"><button type="button" class="btn btn-outline" data-act="copyday"><i class="bi bi-copy"></i> Salin dari kemarin</button>' +
-            '<button type="button" class="btn btn-ghost" data-act="close"><i class="bi bi-x-lg"></i> Tutup</button></div></div>';
-        html += '<div class="sh-slots">' + slotHtml('pagi', c.pagi) + slotHtml('sore', c.sore) + '</div>';
-        html += '<div class="sh-others"><div class="sh-others-head"><b>Shift Custom</b><small>opsional, tidak dihitung sebagai Pagi atau Sore</small>' +
-            '<button type="button" class="btn btn-ghost" data-act="add" data-type="custom"><i class="bi bi-plus-lg"></i> Tambah karyawan</button></div>';
-        html += c.custom.length ? c.custom.map(personHtml).join('') : '<p class="sh-none">Tidak ada shift custom.</p>';
-        html += '</div>';
-        box.innerHTML = html;
-        if (state.scrollToDay) {
-            state.scrollToDay = false;
-            if (box.scrollIntoView) box.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-        }
-    }
-
-    function slotHtml(type, list) {
-        var t = TYPE[type], miss = !list.length;
-        var h = '<div class="sh-slot is-' + type + (miss ? ' is-miss' : '') + '">' +
-            '<div class="sh-slot-head"><span class="sh-slot-tag">' + t.label + (type === 'sore' ? ' · malam' : '') + '</span><small>' + t.time + ' · wajib minimal 1</small></div>';
-        h += miss
-            ? '<p class="sh-need"><i class="bi bi-exclamation-circle"></i> Belum ada karyawan ' + t.label + '. Wajib diisi.</p>'
-            : list.map(personHtml).join('');
-        h += '<button type="button" class="btn ' + (miss ? 'btn-primary' : 'btn-outline') + ' sh-add" data-act="add" data-type="' + type + '">' +
-            '<i class="bi bi-plus-lg"></i> ' + (miss ? 'Pilih karyawan ' + t.label : 'Tambah karyawan') + '</button></div>';
-        return h;
-    }
-
-    function personHtml(s) {
-        var st = staffById[s.userId];
-        var meta = (st && st.division ? cap(st.division) : '') + (s.type === 'custom' ? ((st && st.division ? ' · ' : '') + s.start + '–' + s.end) : '') +
-            (s.note ? ((st && st.division) || s.type === 'custom' ? ' · ' : '') + s.note : '');
-        return '<div class="sh-person"><span class="sh-av" aria-hidden="true">' + esc(initials(s.userName)) + '</span>' +
-            '<div class="sh-person-text"><b>' + esc(s.userName) + '</b>' + (meta ? '<small>' + esc(meta) + '</small>' : '') + '</div>' +
-            '<div class="sh-person-btns"><button type="button" class="btn btn-ghost" data-act="edit" data-id="' + s.id + '">Ubah</button>' +
-            '<button type="button" class="btn btn-ghost sh-del" data-act="del" data-id="' + s.id + '" aria-label="Hapus shift ' + esc(s.userName) + '"><i class="bi bi-trash"></i></button></div></div>';
-    }
-
-    function renderLegacyDay(box, d) {
-        var c = cellOf(0, d), list = c.pagi.concat(c.sore, c.custom);
-        var opts = '<option value="">Tempatkan ke cabang…</option>' + data.branches.map(function (b) { return '<option value="' + b.id + '">' + esc(b.name) + '</option>'; }).join('');
-        var html = '<div class="sh-day-head"><div><h2 class="dashboard-section-title">Tanpa cabang</h2><p class="us-count">' + esc(longDate(d)) +
-            ' · shift lama dari sebelum fitur cabang. Tempatkan ke cabang agar dihitung.</p></div>' +
-            '<div class="sh-day-actions"><button type="button" class="btn btn-ghost" data-act="close"><i class="bi bi-x-lg"></i> Tutup</button></div></div><div class="sh-others">';
-        html += list.map(function (s) {
-            return '<div class="sh-person"><span class="sh-av" aria-hidden="true">' + esc(initials(s.userName)) + '</span>' +
-                '<div class="sh-person-text"><b>' + esc(s.userName) + '</b><small>' + TYPE[s.type].label + ' · ' + s.start + '–' + s.end + '</small></div>' +
-                '<div class="sh-person-btns"><select class="form-input" data-place="' + s.id + '" aria-label="Cabang untuk ' + esc(s.userName) + '">' + opts + '</select></div></div>';
-        }).join('');
-        html += '</div>';
-        box.innerHTML = html;
-    }
-
-    // ---------- modal ----------
-    function showError(msg) { var e = $('shError'); e.textContent = msg || ''; e.hidden = !msg; }
-    function openModal(opts) {
-        modal = opts;
-        showError('');
-        var edit = opts.mode === 'edit';
-        var b = branchById[opts.branchId];
-        $('shModalTitle').textContent = edit ? 'Ubah shift' : 'Tambah karyawan';
-        $('shModalSub').textContent = (b ? b.name : 'Cabang') + ' · ' + longDate(opts.date);
-        var sel = $('shUser');
-        if (edit) {
-            sel.innerHTML = '<option value="' + opts.shift.userId + '">' + esc(opts.shift.userName) + '</option>';
-            sel.disabled = true;
-            $('shType').value = opts.shift.type;
-            $('shStart').value = opts.shift.start;
-            $('shEnd').value = opts.shift.end === '00:00' && opts.shift.type !== 'custom' ? '00:00' : opts.shift.end;
-            $('shNote').value = opts.shift.note || '';
-        } else {
-            sel.disabled = false;
-            sel.innerHTML = userOptions(opts.branchId, opts.date);
-            $('shType').value = opts.type || 'pagi';
-            $('shStart').value = '09:00';
-            $('shEnd').value = '17:00';
-            $('shNote').value = '';
-        }
-        syncTimes();
-        syncUserNote();
-        $('shModal').hidden = false;
-        (edit ? $('shType') : sel).focus();
-    }
-    function closeModal() { $('shModal').hidden = true; modal = null; }
-    function syncTimes() { $('shTimes').hidden = $('shType').value !== 'custom'; }
-
-    function userOptions(bid, date) {
-        var free = [], other = [], here = [];
-        data.staff.forEach(function (s) {
-            var cur = userDay[s.id + '|' + date];
-            var label = s.name + (s.division ? ' · ' + cap(s.division) : '');
-            if (!cur) free.push('<option value="' + s.id + '">' + esc(label) + '</option>');
-            else if (cur.branchId === bid) here.push('<option value="' + s.id + '" disabled>' + esc(label + ' · sudah di cabang ini (' + TYPE[cur.type].label + ')') + '</option>');
-            else other.push('<option value="' + s.id + '">' + esc(label + ' · sekarang di ' + (branchById[cur.branchId] ? branchById[cur.branchId].name : 'tanpa cabang') + ' (' + TYPE[cur.type].label + ')') + '</option>');
+            renderRegistrations();
         });
-        var h = '<option value="">Pilih karyawan…</option>';
-        if (free.length) h += '<optgroup label="Tersedia pada tanggal ini">' + free.join('') + '</optgroup>';
-        if (other.length) h += '<optgroup label="Dijadwalkan di cabang lain (akan dipindahkan)">' + other.join('') + '</optgroup>';
-        if (here.length) h += '<optgroup label="Sudah di cabang ini">' + here.join('') + '</optgroup>';
-        return h;
-    }
-    function syncUserNote() {
-        var note = $('shUserNote');
-        if (!modal || modal.mode === 'edit') { note.hidden = true; return; }
-        var uid = Number($('shUser').value || 0);
-        var cur = uid ? userDay[uid + '|' + modal.date] : null;
-        if (cur && cur.branchId !== modal.branchId) {
-            note.hidden = false;
-            note.textContent = 'Karyawan ini akan dipindahkan dari ' + (branchById[cur.branchId] ? branchById[cur.branchId].name : 'tanpa cabang') + ' ke cabang ini pada tanggal tersebut.';
-        } else {
-            note.hidden = true;
-        }
-    }
+        $('regBulkSend').addEventListener('click', bulkSend);
+        $('regBulkClear').addEventListener('click', function () { selected = {}; renderRegistrations(); });
 
-    function saveModal() {
-        if (!modal) return;
-        var type = $('shType').value;
-        var payload = {
-            userId: Number($('shUser').value || 0),
-            shiftDate: modal.date,
-            shiftType: type,
-            note: $('shNote').value.trim(),
-            branchId: modal.branchId
-        };
-        if (modal.mode === 'edit') payload.id = modal.shift.id;
-        else {
-            if (!payload.userId) { showError('Pilih karyawan terlebih dahulu.'); return; }
-            var cur = userDay[payload.userId + '|' + modal.date];
-            if (cur) payload.id = cur.id; // memindahkan shift yang sudah ada pada tanggal itu
-        }
-        if (type === 'custom') {
-            payload.startTime = $('shStart').value;
-            payload.endTime = $('shEnd').value;
-            if (!payload.startTime || !payload.endTime) { showError('Jam mulai dan selesai wajib diisi.'); return; }
-        }
-        var res = ELIPS.api.call('staffShift.save', payload);
-        if (!res || !res.ok) {
-            showError((res && res.message) || 'Shift gagal disimpan.');
-            return;
-        }
-        closeModal();
-        ELIPS.toast(res.message || 'Shift disimpan.', 'success');
-        load();
-    }
-
-    // ---------- aksi ----------
-    function doCopy(from, to, days, branchId, text) {
-        if (text && !window.confirm(text)) return;
-        var payload = { from: from, to: to, days: days };
-        if (branchId) payload.branchId = branchId;
-        var res = call('shift.copy', payload);
-        if (!res) return;
-        var d = res.data || {};
-        var msg = res.message + (d.skipped ? ' ' + d.skipped + ' dilewati karena staf sudah punya shift.' : '');
-        ELIPS.toast(msg, d.copied ? 'success' : 'info');
-        load();
-    }
-    function copyRange() {
-        var r = currentRange();
-        var scope = state.branch && branchById[state.branch] ? ' untuk ' + branchById[state.branch].name : ' untuk semua cabang';
-        if (state.range === 'month') {
-            var prev = monthStart(addDays(r.from, -1));
-            var days = Math.min(daysIn(prev), daysIn(r.from));
-            doCopy(prev, r.from, days, state.branch, 'Salin shift bulan lalu ke bulan ini' + scope + '? Karyawan yang sudah punya shift pada tanggal tujuan dilewati.');
-        } else {
-            doCopy(addDays(r.from, -7), r.from, 7, state.branch, 'Salin shift pekan lalu ke pekan ini' + scope + '? Karyawan yang sudah punya shift pada tanggal tujuan dilewati.');
-        }
-    }
-    function selectCell(bid, d) {
-        state.sel = { branchId: bid, date: d };
-        state.scrollToDay = true;
-        renderBoard();
-        renderDay();
-    }
-    function findShift(id) {
-        for (var i = 0; i < data.shifts.length; i++) if (data.shifts[i].id === id) return data.shifts[i];
-        return null;
-    }
-
-    function onBoardClick(e) {
-        var cell = e.target.closest('.sh-cell[data-b]');
-        if (cell) selectCell(Number(cell.getAttribute('data-b')), cell.getAttribute('data-d'));
-    }
-    function onDayClick(e) {
-        var btn = e.target.closest('[data-act]');
-        if (!btn || !state.sel) return;
-        var act = btn.getAttribute('data-act');
-        var bid = state.sel.branchId, d = state.sel.date;
-        if (act === 'close') { state.sel = null; renderBoard(); renderDay(); return; }
-        if (act === 'add') { openModal({ mode: 'add', branchId: bid, date: d, type: btn.getAttribute('data-type') }); return; }
-        if (act === 'edit') {
-            var s = findShift(Number(btn.getAttribute('data-id')));
-            if (s) openModal({ mode: 'edit', branchId: bid, date: d, shift: s });
-            return;
-        }
-        if (act === 'del') {
-            var sh = findShift(Number(btn.getAttribute('data-id')));
-            if (!sh) return;
-            if (!window.confirm('Hapus shift ' + TYPE[sh.type].label + ' milik ' + sh.userName + ' pada ' + longDate(d) + '?')) return;
-            var res = call('staffShift.delete', { id: sh.id });
-            if (res) { ELIPS.toast('Shift dihapus.', 'success'); load(); }
-            return;
-        }
-        if (act === 'copyday') doCopy(addDays(d, -1), d, 1, bid, null);
-    }
-    function onDayChange(e) {
-        var sel = e.target.closest('select[data-place]');
-        if (!sel || !sel.value) return;
-        var s = findShift(Number(sel.getAttribute('data-place')));
-        if (!s) return;
-        var payload = { id: s.id, userId: s.userId, shiftDate: s.date, shiftType: s.type, note: s.note, branchId: Number(sel.value) };
-        if (s.type === 'custom') { payload.startTime = s.start; payload.endTime = s.end; }
-        var res = call('staffShift.save', payload);
-        if (res) { ELIPS.toast('Shift ditempatkan.', 'success'); load(); }
-    }
-
-    function shift(dir) {
-        state.anchor = state.range === 'month'
-            ? fmtDate(new Date(parseDate(state.anchor).getFullYear(), parseDate(state.anchor).getMonth() + dir, 1))
-            : addDays(state.anchor, 7 * dir);
-        load();
-    }
-
-    function bind() {
-        $('shPrev').addEventListener('click', function () { shift(-1); });
-        $('shNext').addEventListener('click', function () { shift(1); });
-        $('shToday').addEventListener('click', function () { state.anchor = fmtDate(new Date()); load(); });
-        $('shReload').addEventListener('click', function () { load(); });
-        $('shCopy').addEventListener('click', copyRange);
-        $('shRange').addEventListener('click', function (e) {
-            var b = e.target.closest('.us-tab');
-            if (!b) return;
-            state.range = b.getAttribute('data-range');
-            if (state.range === 'month') state.anchor = monthStart(state.sel ? state.sel.date : state.anchor);
-            load();
+        $('regLinkCopy').addEventListener('click', function () {
+            if (!currentLink || !currentLink.link) return;
+            copyText(currentLink.link, function () { ELIPS.toast('Link disalin.'); });
         });
-        $('shBranch').addEventListener('change', function () { state.branch = Number(this.value) || 0; renderStats(); renderBoard(); });
-        $('shSort').addEventListener('change', function () { state.sort = this.value; renderBoard(); });
-        $('shStats').addEventListener('click', function (e) {
-            if (!e.target.closest('#shGapBtn')) return;
-            state.onlyGaps = !state.onlyGaps;
-            renderStats();
-            renderBoard();
+        $('regCancelForm').addEventListener('submit', function (e) {
+            e.preventDefault();
+            if (!currentCancel) return;
+            var error = $('regCancelError');
+            var result = ELIPS.api.call('registration.cancel', { id: currentCancel.id, reason: $('regCancelReason').value.trim() });
+            if (!result || !result.ok) {
+                error.textContent = (result && result.message) || 'Gagal membatalkan pendaftaran.';
+                error.hidden = false;
+                return;
+            }
+            closeRegCancelModal();
+            ELIPS.toast(result.message);
+            refresh();
         });
-        $('shBoard').addEventListener('click', onBoardClick);
-        $('shDay').addEventListener('click', onDayClick);
-        $('shDay').addEventListener('change', onDayChange);
-        $('shType').addEventListener('change', syncTimes);
-        $('shUser').addEventListener('change', syncUserNote);
-        $('shModalSave').addEventListener('click', saveModal);
-        $('shModalClose').addEventListener('click', closeModal);
-        $('shModalCancel').addEventListener('click', closeModal);
-        $('shModal').addEventListener('click', function (e) { if (e.target === this) closeModal(); });
-        document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !$('shModal').hidden) closeModal(); });
-    }
 
-    state.anchor = fmtDate(new Date());
-    bind();
-    load();
-});
+        var closers = { regDetailModal: window.closeRegDetailModal, regLinkModal: window.closeRegLinkModal, regCancelModal: window.closeRegCancelModal };
+        Object.keys(closers).forEach(function (id) {
+            $(id).addEventListener('click', function (e) { if (e.target === $(id)) closers[id](); });
+        });
+        document.addEventListener('keydown', function (e) {
+            if (e.key !== 'Escape') return;
+            Object.keys(closers).forEach(function (id) { if ($(id).style.display === 'flex') closers[id](); });
+        });
+
+        refresh();
+    });
+})(window);

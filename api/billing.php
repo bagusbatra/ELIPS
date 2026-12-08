@@ -454,6 +454,7 @@ function elips_action_payment_invoices(array $p): array
 {
     elips_require_finance_access();
     elips_migrate_activation_schema();
+    elips_backfill_class_branches();
 
     $where = [];
     $params = [];
@@ -527,12 +528,15 @@ function elips_action_payment_target_save(array $p): array
 /**
  * Ringkasan per cabang: total tagihan, terbayar, sisa (semua tagihan) dan uang masuk
  * pada bulan yang dipilih (pembayaran terverifikasi menurut tanggal bayar) terhadap target.
+ * Cabang tagihan = cabang angkatan (invoices.class_id -> classes.branch_id); angkatan lama yang
+ * cabangnya masih kosong diisi dari teks lokasinya dulu (elips_backfill_class_branches).
  * Tagihan tanpa kelas/cabang dikelompokkan sebagai "Tanpa cabang" (id 0).
  */
 function elips_action_payment_summary(array $p): array
 {
     elips_require_finance_access();
     elips_migrate_activation_schema();
+    elips_backfill_class_branches();
     $month = (string) ($p['month'] ?? '');
     if (!preg_match('/^\d{4}-(0[1-9]|1[0-2])$/', $month)) {
         $month = date('Y-m');
@@ -649,6 +653,7 @@ function elips_action_payment_invoice(array $p): array
 {
     elips_require_finance_access();
     elips_migrate_activation_schema();
+    elips_backfill_class_branches();
     $row = elips_invoice_fetch((int) ($p['invoiceId'] ?? 0));
     if (!$row) {
         return elips_fail('Tagihan tidak ditemukan.');

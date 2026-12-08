@@ -621,6 +621,13 @@
         $('angFrom').value = d.startTime;
         $('angTo').value = d.endTime;
         $('angLocation').value = d.location;
+        var branches = server.branches || [];
+        $('angBranch').innerHTML = (branches.length === 1 ? '' : '<option value="">-- Pilih cabang --</option>')
+            + branches.map(function (b) {
+                return '<option value="' + b.id + '">' + esc(b.name + (b.city ? ' — ' + b.city : '')) + '</option>';
+            }).join('')
+            + '<option value="none">Online / tanpa cabang</option>';
+        $('angBranch').value = branches.length === 1 ? String(branches[0].id) : '';
         $('angTentor').innerHTML = (server.course.instructorId ? '' : '<option value="">-- Pilih tentor --</option>') + server.tentors.map(function (t) {
             return '<option value="' + t.id + '"' + (t.id === server.course.instructorId ? ' selected' : '') + '>' + esc(t.name) + '</option>';
         }).join('');
@@ -655,6 +662,11 @@
         err.hidden = true;
         var days = Object.keys(selectedDays).filter(function (k) { return selectedDays[k]; }).map(Number);
         var btn = $('angSubmit');
+        if (($('angBranch').value === '') && (server.branches || []).length) {
+            err.textContent = 'Pilih cabang tempat angkatan ini dibuka, atau "Online / tanpa cabang".';
+            err.hidden = false;
+            return;
+        }
         btn.disabled = true;
         call('cp.angkatan.create', {
             courseId: courseId,
@@ -667,6 +679,7 @@
             endTime: $('angTo').value,
             jp: 2,
             location: $('angLocation').value,
+            branchId: $('angBranch').value,
             room: '',
             generateSessions: true
         }).then(function (body) {

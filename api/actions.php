@@ -1681,6 +1681,10 @@ function elips_action_class_create(array $p): array
         $branch = elips_branch_row($branchId);
         if (!$branch) return elips_fail('Cabang tidak ditemukan.');
         if ($branch['status'] !== 'active') return elips_fail('Cabang harus berstatus aktif.');
+    } else {
+        // Cabang tidak dipilih: ikuti teks lokasi (kelas, lalu kursus) bila cocok dengan satu cabang.
+        $courseLocation = (string) ($course['location'] ?? '');
+        $branchId = (int) elips_branch_id_for_class(trim((string) ($p['location'] ?? '')), $courseLocation);
     }
 
     $periodStart = elips_normalize_date($p['periodStart'] ?? null);
@@ -1817,6 +1821,11 @@ function elips_action_class_update(array $p): array
         $branch = elips_branch_row($branchId);
         if (!$branch) return elips_fail('Cabang tidak ditemukan.');
         if ($branch['status'] !== 'active') return elips_fail('Cabang harus berstatus aktif.');
+    } else {
+        // Tanpa cabang: ikuti teks lokasi (kelas, lalu kursus) bila cocok dengan satu cabang.
+        $locationNow = array_key_exists('location', $data) ? trim((string) $data['location']) : (string) $class['location'];
+        $courseRow = elips_course_row((int) $class['course_id']);
+        $branchId = (int) elips_branch_id_for_class($locationNow, (string) ($courseRow['location'] ?? ''));
     }
 
     $db = elips_db();

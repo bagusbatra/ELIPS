@@ -1,6 +1,7 @@
-// ELIPS LMS - skrip halaman student/courses.php
-// Diekstrak dari inline <script>; URL relatif terhadap halaman.
+// Direktori: assets/js/pages/student/courses.js
+// ELIPS LMS - skrip halaman student/courses.php (kartu kursus, tema glass)
 let studentOverview = [];
+let courseFilter = 'all';
 
 const stateMap = {
     'locked': { label: 'Belum Dibuka', className: 'badge-warning', icon: 'bi-lock-fill', group: 'active' },
@@ -10,6 +11,18 @@ const stateMap = {
     'learning': { label: 'Sedang Belajar', className: 'badge-warning', icon: 'bi-play-circle', group: 'active' },
     'not-started': { label: 'Belum Dimulai', className: 'badge-primary', icon: 'bi-circle', group: 'active' }
 };
+
+/** Kelompok filter sebuah kursus: active / completed / inactive. */
+function courseGroup(item) {
+    if (item.enrollment.status !== 'active') return 'inactive';
+    return (stateMap[item.state] || stateMap['not-started']).group;
+}
+
+/** Warna sampul stabil per kursus (0-3); kursus dihentikan memakai abu-abu (4). */
+function coverTone(item) {
+    if (item.enrollment.status !== 'active') return 4;
+    return Math.abs(Number(item.course.id) || 0) % 4;
+}
 
 document.addEventListener('DOMContentLoaded', function () {
     const sessionUser = ELIPS.getSessionUser();
@@ -38,24 +51,33 @@ document.addEventListener('DOMContentLoaded', function () {
     document.getElementById('statCompletedLessons').textContent = completedLessons;
     document.getElementById('statCertificates').textContent = publishedCerts.length;
 
+    const counts = { all: studentOverview.length, active: 0, completed: 0, inactive: 0 };
+    studentOverview.forEach(function (item) { counts[courseGroup(item)] += 1; });
+    document.getElementById('courseTabAll').textContent = counts.all;
+    document.getElementById('courseTabActive').textContent = counts.active;
+    document.getElementById('courseTabCompleted').textContent = counts.completed;
+    document.getElementById('courseTabInactive').textContent = counts.inactive;
+
+    document.querySelectorAll('#courseTabs .us-tab').forEach(function (tab) {
+        tab.addEventListener('click', function () {
+            courseFilter = tab.getAttribute('data-filter') || 'all';
+            document.querySelectorAll('#courseTabs .us-tab').forEach(function (other) {
+                other.classList.toggle('is-active', other === tab);
+            });
+            renderCourseRows();
+        });
+    });
+
     renderCourseRows();
 });
 
 function renderCourseRows() {
-    const tbody = document.getElementById('studentCoursesBody');
-    const filter = document.getElementById('courseFilter').value;
+    const box = document.getElementById('studentCourses');
     const search = document.getElementById('courseSearch').value.trim().toLowerCase();
 
     const filtered = studentOverview.filter(function (item) {
         const course = item.course;
-        const isActive = item.enrollment.status === 'active';
-        const state = stateMap[item.state] || stateMap['not-started'];
-        const group = isActive ? state.group : 'inactive';
-
-        if (filter === 'active' && group !== 'active') return false;
-        if (filter === 'completed' && group !== 'completed') return false;
-        if (filter === 'inactive' && group !== 'inactive') return false;
-
+        if (courseFilter !== 'all' && courseGroup(item) !== courseFilter) return false;
         if (search) {
             const haystack = (course.title + ' ' + (course.instructorName || '') + ' ' + (course.category || '')).toLowerCase();
             if (haystack.indexOf(search) === -1) return false;
@@ -63,14 +85,14 @@ function renderCourseRows() {
         return true;
     });
 
-    tbody.innerHTML = '';
-
     if (filtered.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="6" style="text-align: center; padding: 2rem; color: var(--text-secondary);">Tidak ada kursus yang sesuai dengan filter.</td></tr>';
+        box.innerHTML = '<div class="scs-empty"><i class="bi bi-journal-x" aria-hidden="true"></i>' +
+            '<strong>' + (studentOverview.length === 0 ? 'Belum ada kursus yang ditugaskan' : 'Tidak ada kursus yang sesuai')+ '</strong>' +
+            '<span>' + (studentOverview.length === 0 ? 'Hubungi Admin untuk mendapatkan penugasan kursus.' : 'Ubah filter atau kata pencarian.') + '</span></div>';
         return;
     }
 
-    filtered.forEach(function (item) {
+    box.innerHTML = filtered.map(function (item) {
         const course = item.course;
         const progress = item.progress;
         const grade = item.grade;
@@ -78,55 +100,36 @@ function renderCourseRows() {
         const isActive = item.enrollment.status === 'active';
         const state = stateMap[item.state] || stateMap['not-started'];
         const modules = ELIPS.getModulesByCourse(course.id).length;
-        const gradeText = grade
-            ? ELIPS.escapeHtml(grade.score) + ' (' + ELIPS.escapeHtml(grade.grade) + ')'
-            : '-';
-        const statusClass = isActive ? state.className : '';
-        const statusStyle = isActive ? '' : ' style="background: #fee2e2; color: #991b1b;"';
+        const gradeText = grade ? ELIPS.escapeHtml(grade.score) + ' (' + ELIPS.escapeHtml(grade.grade) + ')' : 'belum ada';
+        const statusClass = isActive ? state.className : 'badge-danger';
         const statusIcon = isActive ? state.icon : 'bi-slash-circle';
         const statusLabel = isActive ? state.label : 'Dihentikan';
+        const done = progress.percentage >= 100;
 
-        let action = '';
+        let action;
         if (!isActive) {
-            action = '<span class="badge" style="background: #fee2e2; color: #991b1b;"><i class="bi bi-slash-circle"></i> Akses ditutup</span>';
+            action = '<span class="badge badge-danger"><i class="bi bi-slash-circle"></i> Akses ditutup</span>';
         } else if (course.status !== 'published') {
             action = '<span class="badge badge-warning"><i class="bi bi-lock-fill"></i> Belum Dibuka</span>';
         } else {
             const learnLabel = item.isComplete ? 'Lihat Materi' : (progress.completed > 0 ? 'Lanjutkan' : 'Mulai');
             const learnIcon = item.isComplete ? 'bi-journal-check' : 'bi-play-fill';
-            action = '<div style="display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap;">' +
-                '<a href="../learning.php?id=' + course.id + '" class="btn btn-primary" style="padding: 0.5rem 0.875rem; font-size: 0.875rem;"><i class="bi ' + learnIcon + '"></i> ' + learnLabel + '</a>' +
-                '<a href="../course-detail.php?id=' + course.id + '" class="btn btn-ghost" style="padding: 0.5rem 0.75rem; font-size: 0.875rem;" title="Detail Kursus"><i class="bi bi-info-circle"></i></a>' +
+            action = '<a href="../learning.php?id=' + course.id + '" class="btn ' + (item.isComplete ? 'btn-ghost' : 'btn-primary') + '"><i class="bi ' + learnIcon + '"></i> ' + learnLabel + '</a>' +
+                '<a href="../course-detail.php?id=' + course.id + '" class="btn btn-ghost" title="Detail Kursus" aria-label="Detail Kursus"><i class="bi bi-info-circle"></i></a>' +
                 (certificate && certificate.status === 'publish'
-                    ? '<a href="../certificate-view.php?no=' + encodeURIComponent(certificate.certificateNumber) + '" class="btn btn-ghost" style="padding: 0.5rem 0.75rem; font-size: 0.875rem;" title="Lihat Sertifikat"><i class="bi bi-award"></i></a>'
-                    : '') +
-                '</div>';
+                    ? '<a href="../certificate-view.php?no=' + encodeURIComponent(certificate.certificateNumber) + '" class="btn btn-ghost" title="Lihat Sertifikat" aria-label="Lihat Sertifikat"><i class="bi bi-award"></i></a>'
+                    : '');
         }
 
-        const tr = document.createElement('tr');
-        tr.innerHTML = [
-            '<td>',
-            '  <div class="table-course">',
-            '    <div class="table-course-img"></div>',
-            '    <div class="table-course-info">',
-            '      <div class="table-course-title">' + ELIPS.escapeHtml(course.title) + '</div>',
-            '      <div class="table-course-meta">' + ELIPS.escapeHtml(course.category || 'Kursus') + ' &bull; ' + modules + ' Modul &bull; ' + progress.total + ' Pelajaran</div>',
-            '    </div>',
-            '  </div>',
-            '</td>',
-            '<td><span>' + ELIPS.escapeHtml(course.instructorName || '-') + '</span></td>',
-            '<td>',
-            '  <div class="progress-inline">',
-            '    <div class="progress-inline-bar"><div class="progress-inline-fill" style="width: ' + progress.percentage + '%;' + (progress.percentage >= 100 ? ' background: var(--success);' : '') + '"></div></div>',
-            '    <span class="progress-inline-text">' + progress.percentage + '%</span>',
-            '  </div>',
-            '  <small style="color: var(--text-secondary);">' + progress.completed + '/' + progress.total + ' pelajaran</small>',
-            '</td>',
-            '<td><span>' + gradeText + '</span></td>',
-            '<td><span class="badge ' + statusClass + '"' + statusStyle + '><i class="bi ' + statusIcon + '"></i> ' + statusLabel + '</span></td>',
-            '<td>' + action + '</td>'
-        ].join('');
-        tbody.appendChild(tr);
-    });
+        return '<article class="scs-card">' +
+            '<div class="scs-cover scs-tone-' + coverTone(item) + '"><span class="badge ' + statusClass + '"><i class="bi ' + statusIcon + '"></i> ' + statusLabel + '</span></div>' +
+            '<div class="scs-body">' +
+            '<div><div class="scs-title">' + ELIPS.escapeHtml(course.title) + '</div>' +
+            '<div class="scs-meta">' + ELIPS.escapeHtml(course.category || 'Kursus') + ' &bull; ' + modules + ' modul &bull; ' + progress.total + ' pelajaran</div>' +
+            '<div class="scs-meta">Instruktur: ' + ELIPS.escapeHtml(course.instructorName || '-') + '</div></div>' +
+            '<div class="scs-bar' + (done ? ' scs-bar--done' : '') + '"><span style="width:' + progress.percentage + '%"></span></div>' +
+            '<div class="scs-foot"><span>' + progress.percentage + '% &bull; ' + progress.completed + '/' + progress.total + ' pelajaran</span><span>Nilai: ' + gradeText + '</span></div>' +
+            '<div class="scs-actions">' + action + '</div>' +
+            '</div></article>';
+    }).join('');
 }
-

@@ -1,14 +1,27 @@
-<aside class="dashboard-sidebar">
+<?php
+// Direktori: partials/sidebar/student.php
+// Mode "dash-glass": panel kaca melayang seperti sidebar admin dan tentor (brand, kartu
+// pengguna, tautan, kaki berisi Profil dan Keluar). Halaman siswa lain yang belum pindah
+// tema tetap memakai tampilan lama.
+$__glass = strpos((string) ($page['body_class'] ?? ''), 'dash-glass') !== false;
+?>
+<aside class="dashboard-sidebar" id="dashboardSidebar">
+<?php if ($__glass): ?>
+    <a href="<?= url('student/dashboard.php') ?>" class="dashboard-brand">
+        <?= brand_icon('<i class="bi bi-mortarboard-fill"></i>', 30) ?>
+        <span><?= e(brand_name()) ?></span>
+    </a>
+<?php endif; ?>
     <div class="dashboard-sidebar-header">
         <div class="dashboard-user">
             <div class="dashboard-avatar" id="studentAvatar">BS</div>
             <div class="dashboard-user-info">
                 <div class="dashboard-user-name" id="studentName">Budi Santoso</div>
-                <div class="dashboard-user-role">Peserta</div>
+                <div class="dashboard-user-role"><?= $__glass ? 'Siswa' : 'Peserta' ?></div>
             </div>
         </div>
     </div>
-    <nav class="dashboard-nav">
+    <nav class="dashboard-nav" aria-label="Menu siswa">
         <a href="<?= url('student/dashboard.php') ?>" class="dashboard-nav-link<?= nav_active('student/dashboard.php') ?>">
             <i class="bi bi-speedometer2"></i>
             <span>Dashboard</span>
@@ -25,9 +38,17 @@
             <i class="bi bi-award"></i>
             <span>Sertifikat Saya</span>
         </a>
+<?php if (!$__glass): ?>
         <a href="<?= url('student/profile.php') ?>" class="dashboard-nav-link<?= nav_active('student/profile.php') ?>">
             <i class="bi bi-person"></i>
             <span>Profil Saya</span>
         </a>
+<?php endif; ?>
     </nav>
+<?php if ($__glass): ?>
+    <div class="dashboard-sidebar-foot">
+        <a href="<?= url('student/profile.php') ?>" class="dashboard-nav-link<?= nav_active('student/profile.php') ?>"><i class="bi bi-person-circle"></i><span>Profil Saya</span></a>
+        <a href="<?= url('index.php') ?>" class="dashboard-nav-link dashboard-nav-logout" data-logout><i class="bi bi-box-arrow-right"></i><span>Keluar</span></a>
+    </div>
+<?php endif; ?>
 </aside>
