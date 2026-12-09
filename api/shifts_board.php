@@ -21,18 +21,22 @@ function elips_ensure_shift_branch_schema(): void
         return;
     }
     $db = elips_db();
+    // Tabel staff_shifts berada di database presensi bila ELIPS_PRESENSI_DB diisi.
     $has = (int) $db->query(
         "SELECT COUNT(*) FROM information_schema.COLUMNS
-         WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'staff_shifts' AND COLUMN_NAME = 'branch_id'"
+         WHERE TABLE_SCHEMA = " . elips_presensi_schema_sql() . " AND TABLE_NAME = 'staff_shifts' AND COLUMN_NAME = 'branch_id'"
     )->fetchColumn();
     if ($has === 0) {
-        $db->exec('ALTER TABLE staff_shifts ADD COLUMN `branch_id` INT UNSIGNED NULL AFTER `user_id`');
+        $db->exec('ALTER TABLE ' . elips_pt('staff_shifts') . ' ADD COLUMN `branch_id` INT UNSIGNED NULL AFTER `user_id`');
         try {
-            $db->exec('ALTER TABLE staff_shifts ADD KEY `idx_staff_shifts_branch` (`branch_id`, `shift_date`)');
-            $db->exec(
-                'ALTER TABLE staff_shifts ADD CONSTRAINT `fk_staff_shifts_branch`
-                 FOREIGN KEY (`branch_id`) REFERENCES `branches` (`id`) ON DELETE SET NULL'
-            );
+            $db->exec('ALTER TABLE ' . elips_pt('staff_shifts') . ' ADD KEY `idx_staff_shifts_branch` (`branch_id`, `shift_date`)');
+            // Foreign key hanya bila satu database; lintas database dijaga kode.
+            if (!elips_presensi_enabled()) {
+                $db->exec(
+                    'ALTER TABLE ' . elips_pt('staff_shifts') . ' ADD CONSTRAINT `fk_staff_shifts_branch`
+                     FOREIGN KEY (`branch_id`) REFERENCES `branches` (`id`) ON DELETE SET NULL'
+                );
+            }
         } catch (Throwable $e) {
             error_log('[ELIPS] shift cabang: indeks/FK gagal: ' . $e->getMessage());
         }
@@ -110,7 +114,7 @@ function elips_action_shift_board(array $p): array
     $bq = $db->prepare(
         "SELECT id, code, name, city, manager, status FROM branches
          WHERE status = 'active'
-            OR id IN (SELECT DISTINCT branch_id FROM staff_shifts
+            OR id IN (SELECT DISTINCT branch_id FROM " . elips_pt('staff_shifts') . "
                       WHERE branch_id IS NOT NULL AND shift_date BETWEEN ? AND ?)
          ORDER BY name ASC, id ASC"
     );
@@ -130,7 +134,7 @@ function elips_action_shift_board(array $p): array
     $stmt = $db->prepare(
         'SELECT ss.id, ss.user_id, ss.branch_id, ss.shift_date, ss.shift_type, ss.start_time, ss.end_time, ss.note,
                 u.name AS user_name
-         FROM staff_shifts ss
+         FROM ' . elips_pt('staff_shifts') . ' ss
          LEFT JOIN users u ON u.id = ss.user_id
          WHERE ss.shift_date BETWEEN ? AND ?
          ORDER BY ss.shift_date ASC, u.name ASC, ss.id ASC'
@@ -214,6 +218,9 @@ function elips_action_shift_board(array $p): array
 function elips_action_shift_copy(array $p): array
 {
     $actor = elips_require_admin();
+    if ($frozen = elips_presensi_freeze_error()) {
+        return $frozen;
+    }
     elips_ensure_shift_branch_schema();
     $db = elips_db();
 
@@ -242,7 +249,7 @@ function elips_action_shift_copy(array $p): array
     $dstEnd = (new DateTimeImmutable($to, $utc))->modify('+' . ($days - 1) . ' days')->format('Y-m-d');
 
     $sql = "SELECT ss.user_id, ss.branch_id, ss.shift_date, ss.shift_type, ss.start_time, ss.end_time, ss.note
-            FROM staff_shifts ss JOIN users u ON u.id = ss.user_id
+            FROM " . elips_pt('staff_shifts') . " ss JOIN users u ON u.id = ss.user_id
             WHERE ss.shift_date BETWEEN ? AND ? AND u.status = 'aktif'";
     $args = [$from, $srcEnd];
     if ($branchId !== null) {
@@ -256,14 +263,14 @@ function elips_action_shift_copy(array $p): array
 
     // Pasangan (staf, tanggal) yang sudah terisi di rentang tujuan dilewati.
     $busy = [];
-    $dst = $db->prepare('SELECT user_id, shift_date FROM staff_shifts WHERE shift_date BETWEEN ? AND ?');
+    $dst = $db->prepare('SELECT user_id, shift_date FROM ' . elips_pt('staff_shifts') . ' WHERE shift_date BETWEEN ? AND ?');
     $dst->execute([$to, $dstEnd]);
     foreach ($dst->fetchAll() as $r) {
         $busy[(int) $r['user_id'] . '|' . elips_date_only($r['shift_date'])] = true;
     }
 
     $ins = $db->prepare(
-        'INSERT INTO staff_shifts
+        'INSERT INTO ' . elips_pt('staff_shifts') . '
             (user_id, branch_id, shift_date, shift_type, start_time, end_time, note, created_by, created_at)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, UTC_TIMESTAMP())'
     );

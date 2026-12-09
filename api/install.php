@@ -24,6 +24,9 @@ try {
     if ($fresh) {
         $server = elips_db(false);
         $server->exec('DROP DATABASE IF EXISTS `' . $dbConfig['name'] . '`');
+        if (elips_presensi_enabled()) {
+            $server->exec('DROP DATABASE IF EXISTS `' . elips_presensi_db_name() . '`');
+        }
         echo "Database lama dihapus.\n";
     }
 
@@ -45,6 +48,14 @@ try {
         $server->exec($statement);
     }
     echo "Skema database siap.\n";
+
+    // Database presensi (absensi karyawan) bila ELIPS_PRESENSI_DB diisi. Idempoten.
+    // Migrasi kolom absensi di bawah tetap berjalan pada tabel di database utama agar
+    // tabel lama (cadangan rollback) selalu mutakhir selama masa pengamatan.
+    if (elips_presensi_enabled()) {
+        $presensiName = elips_presensi_install_schema($server);
+        echo 'Skema database presensi siap: ' . $presensiName . ".\n";
+    }
 
     // Migrasi alur pendaftaran & aktivasi akun (idempoten, untuk database lama).
     require_once __DIR__ . '/helpers.php';

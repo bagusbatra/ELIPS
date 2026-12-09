@@ -12,6 +12,18 @@ declare(strict_types=1);
 // ============================================================
 
 const T_DB = 'elips_lms_test';
+// ELIPS_TEST_PRESENSI=1 menjalankan seluruh suite dengan tabel absensi karyawan di database
+// terpisah (elips_lms_test_presensi); tanpa itu tabel tetap di database utama (mode lama).
+const T_PRES = 'elips_lms_test_presensi';
+$presMode = getenv('ELIPS_TEST_PRESENSI') === '1';
+$presSchema = $presMode ? T_PRES : T_DB;
+/** Nama tabel absensi karyawan untuk SQL langsung di tes ini (mengikuti mode). */
+function pt(string $table): string
+{
+    global $presMode;
+    return $presMode ? '`' . T_PRES . '`.`' . $table . '`' : '`' . $table . '`';
+}
+$pt = 'pt'; // untuk interpolasi "{$pt('staff_shifts')}"
 $root = dirname(__DIR__);
 $passed = 0;
 $failed = [];
@@ -76,6 +88,11 @@ final class Client
 
 function start_server(string $root, int $port, array $env): array
 {
+    if ($busy = @fsockopen('127.0.0.1', $port, $e0, $es0, 0.2)) {
+        fclose($busy);
+        fwrite(STDERR, "Port $port sudah dipakai (sisa server uji sebelumnya?). Hentikan prosesnya lalu ulangi.\n");
+        exit(2);
+    }
     $cmd = [PHP_BINARY, '-S', "127.0.0.1:$port", '-t', $root];
     $proc = proc_open($cmd, [1 => ['file', sys_get_temp_dir() . "/elips-test-$port.log", 'w'], 2 => ['redirect', 1]], $pipes, $root, array_merge(getenv(), $env));
     for ($i = 0; $i < 50; $i++) {
@@ -119,6 +136,9 @@ $env = [
     'ELIPS_DB_NAME' => T_DB,
     'ELIPS_ENV' => 'development',
 ];
+if ($presMode) {
+    $env['ELIPS_PRESENSI_DB'] = T_PRES;
+}
 echo "== Menyiapkan database uji ($env[ELIPS_DB_NAME])\n";
 [$code, $out] = cli($root, 'install.php', ['--fresh', '--force'], $env);
 if ($code !== 0 || strpos($out, 'Instalasi selesai') === false) {
@@ -246,7 +266,7 @@ $loc = ['latitude' => -7.4478, 'longitude' => 112.7183, 'accuracyM' => 20];
 // shift hari ini mulai 1 jam lalu -> absen masuk sekarang = terlambat
 $tz = new DateTimeZone('Asia/Jakarta');
 $nowJkt = new DateTimeImmutable('now', $tz);
-$pdo->prepare("INSERT INTO staff_shifts (user_id, shift_date, shift_type, start_time, end_time) VALUES (?,?,'custom',?,?)")
+$pdo->prepare("INSERT INTO {$pt('staff_shifts')} (user_id, shift_date, shift_type, start_time, end_time) VALUES (?,?,'custom',?,?)")
     ->execute([$empId, $nowJkt->format('Y-m-d'), $nowJkt->modify('-1 hour')->format('H:i:s'), $nowJkt->modify('+7 hours')->format('H:i:s')]);
 
 $res = $emp->api('staffAttendance.create', ['kind' => 'in'] + $loc);
@@ -292,7 +312,7 @@ t('karyawan tidak bisa membuka rekap semua orang', empty($res['ok']));
 // alpa: shift kemarin tanpa absen
 $yday = $nowJkt->modify('-1 day')->format('Y-m-d');
 $opsId = (int) $pdo->query("SELECT id FROM users WHERE email='agus.karyawan@example.com'")->fetchColumn();
-$pdo->prepare("INSERT INTO staff_shifts (user_id, shift_date, shift_type, start_time, end_time) VALUES (?,?,'pagi','08:00:00','16:00:00')")->execute([$opsId, $yday]);
+$pdo->prepare("INSERT INTO {$pt('staff_shifts')} (user_id, shift_date, shift_type, start_time, end_time) VALUES (?,?,'pagi','08:00:00','16:00:00')")->execute([$opsId, $yday]);
 $sum = $clients['admin']->api('staffAttendance.summary', ['from' => $yday, 'to' => $yday, 'userId' => $opsId]);
 t('shift tanpa absen dihitung alpa', ($sum['data']['rows'][0]['absentDays'] ?? 0) === 1, json_encode($sum['data']['rows'][0] ?? null));
 [$cc, $co] = cli($root, 'cron-attendance.php', ['--month=' . $nowJkt->format('Y-m')], $env);
@@ -1893,7 +1913,7 @@ $pdo->exec("DELETE FROM marketing_leads WHERE id = $rpLeadId");
 
 // Laporan tahan terhadap database yang belum membuat tabel/kolom malas
 $pdo->exec('SET FOREIGN_KEY_CHECKS = 0');
-$pdo->exec('DROP TABLE IF EXISTS user_last_login, staff_leave_requests, staff_overtime_requests');
+$pdo->exec('DROP TABLE IF EXISTS user_last_login, ' . pt('staff_leave_requests') . ', ' . pt('staff_overtime_requests'));
 $pdo->exec('SET FOREIGN_KEY_CHECKS = 1');
 $colIssued = (int) $pdo->query("SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'certificates' AND COLUMN_NAME = 'issued_at'")->fetchColumn();
 if ($colIssued) { $pdo->exec('ALTER TABLE certificates DROP COLUMN issued_at'); }
@@ -1910,7 +1930,7 @@ $pdo->exec('RENAME TABLE mf_tmp_uji TO marketing_followups');
 // ---- Jadwal Shift per cabang (shift.board, shift.copy, staffShift dengan cabang) ----
 $shD = '2031-03-03'; // Senin; rentang uji jauh di masa depan agar tidak bentrok dengan data lain
 $shD2 = '2031-03-04';
-$pdo->exec("DELETE FROM staff_shifts WHERE shift_date BETWEEN '2031-02-01' AND '2031-04-30'");
+$pdo->exec("DELETE FROM {$pt('staff_shifts')} WHERE shift_date BETWEEN '2031-02-01' AND '2031-04-30'");
 $res = $cpAdmin->api('shift.board', ['from' => '2031-03-03', 'to' => '2031-03-09']);
 $bd = $res['data'] ?? [];
 t('papan shift tersedia untuk admin tanpa snapshot', !empty($res['ok']) && !isset($res['snapshot']) && count($bd['dates'] ?? []) === 7, $res['message'] ?? '');
@@ -1980,14 +2000,14 @@ t('staffShift.list memuat nama cabang dan filter cabang', !empty($ls['ok']) && c
 // salin shift
 $rcp = $cpAdmin->api('shift.copy', ['from' => $shD, 'to' => $shD2, 'days' => 1, 'branchId' => $b1]);
 t('salin satu hari: 3 shift disalin, tanpa snapshot', !empty($rcp['ok']) && ($rcp['data']['copied'] ?? 0) === 3 && ($rcp['data']['skipped'] ?? -1) === 0 && !isset($rcp['snapshot']), json_encode($rcp['data'] ?? $rcp));
-$cnt = (int) $pdo->query("SELECT COUNT(*) FROM staff_shifts WHERE shift_date = '$shD2' AND branch_id = $b1")->fetchColumn();
-$cust = $pdo->query("SELECT start_time, end_time FROM staff_shifts WHERE shift_date = '$shD2' AND shift_type = 'custom'")->fetch();
+$cnt = (int) $pdo->query("SELECT COUNT(*) FROM {$pt('staff_shifts')} WHERE shift_date = '$shD2' AND branch_id = $b1")->fetchColumn();
+$cust = $pdo->query("SELECT start_time, end_time FROM {$pt('staff_shifts')} WHERE shift_date = '$shD2' AND shift_type = 'custom'")->fetch();
 t('salinan di database: cabang dan jam custom ikut', $cnt === 3 && substr((string) ($cust['start_time'] ?? ''), 0, 5) === '10:00' && substr((string) ($cust['end_time'] ?? ''), 0, 5) === '18:00');
 $rcp2 = $cpAdmin->api('shift.copy', ['from' => $shD, 'to' => $shD2, 'days' => 1, 'branchId' => $b1]);
 t('salin ulang: semuanya dilewati karena sudah terisi', !empty($rcp2['ok']) && ($rcp2['data']['copied'] ?? -1) === 0 && ($rcp2['data']['skipped'] ?? 0) === 3);
 $rcp3 = $cpAdmin->api('shift.copy', ['from' => $shD, 'to' => '2031-03-10', 'days' => 7]);
 t('salin pekan (semua cabang): hari 1 dan 2 tersalin', !empty($rcp3['ok']) && ($rcp3['data']['copied'] ?? 0) === 6, json_encode($rcp3['data'] ?? $rcp));
-$dayOk = (int) $pdo->query("SELECT COUNT(*) FROM staff_shifts WHERE shift_date = '2031-03-11'")->fetchColumn();
+$dayOk = (int) $pdo->query("SELECT COUNT(*) FROM {$pt('staff_shifts')} WHERE shift_date = '2031-03-11'")->fetchColumn();
 t('salin pekan menjaga selisih hari (Selasa ke Selasa)', $dayOk === 3, "$dayOk");
 t('salin menolak tanggal sama', empty($cpAdmin->api('shift.copy', ['from' => $shD, 'to' => $shD, 'days' => 1])['ok']));
 t('salin menolak jumlah hari tidak valid', empty($cpAdmin->api('shift.copy', ['from' => $shD, 'to' => $shD2, 'days' => 40])['ok']) && empty($cpAdmin->api('shift.copy', ['from' => $shD, 'to' => $shD2, 'days' => 0])['ok']));
@@ -1999,11 +2019,11 @@ $audB = (int) $pdo->query("SELECT COUNT(*) FROM audit_logs WHERE entity = 'staff
 t('log menyebut cabang saat shift ditambahkan', $audB >= 1);
 
 // migrasi malas: kolom branch_id dibuat ulang bila belum ada
-foreach (["ALTER TABLE staff_shifts DROP FOREIGN KEY fk_staff_shifts_branch", "ALTER TABLE staff_shifts DROP KEY idx_staff_shifts_branch", "ALTER TABLE staff_shifts DROP COLUMN branch_id"] as $q) {
+foreach (["ALTER TABLE {$pt('staff_shifts')} DROP FOREIGN KEY fk_staff_shifts_branch", "ALTER TABLE {$pt('staff_shifts')} DROP KEY idx_staff_shifts_branch", "ALTER TABLE {$pt('staff_shifts')} DROP COLUMN branch_id"] as $q) {
     try { $pdo->exec($q); } catch (Throwable $e) { /* sudah tidak ada */ }
 }
 $res = $cpAdmin->api('shift.board', ['from' => $shD, 'to' => $shD]);
-$hasCol = (int) $pdo->query("SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'staff_shifts' AND COLUMN_NAME = 'branch_id'")->fetchColumn();
+$hasCol = (int) $pdo->query("SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = '$presSchema' AND TABLE_NAME = 'staff_shifts' AND COLUMN_NAME = 'branch_id'")->fetchColumn();
 t('kolom branch_id dibuat otomatis bila belum ada', !empty($res['ok']) && $hasCol === 1);
 $res = $cpAdmin->api('staffShift.list', ['from' => $shD, 'to' => $shD]);
 t('staffShift.list tetap jalan setelah migrasi', !empty($res['ok']));
@@ -2037,32 +2057,33 @@ t('halaman jadwal shift memuat papan dan modal', ($shPage['code'] ?? 0) === 200 
 t('halaman jadwal shift ditolak untuk peserta', ($rpStu->get('/admin/shifts.php')['code'] ?? 0) !== 200);
 $shJs = $cpAdmin->get('/assets/js/pages/admin/shifts.js')['body'];
 t('shifts.js memakai shift.board, shift.copy, dan staffShift', strpos($shJs, 'shift.board') !== false && strpos($shJs, 'shift.copy') !== false && strpos($shJs, 'staffShift.save') !== false);
-$pdo->exec("DELETE FROM staff_shifts WHERE shift_date BETWEEN '2031-02-01' AND '2031-04-30'");
+$pdo->exec("DELETE FROM {$pt('staff_shifts')} WHERE shift_date BETWEEN '2031-02-01' AND '2031-04-30'");
 
 // ---- Rekap Absensi admin (attendance.board) ----
 $rkFrom = '2020-03-01';
 $rkTo = '2020-03-31';
-$cpAdmin->api('attendance.board', ['from' => $rkFrom, 'to' => $rkTo]); // memastikan tabel cuti ada
-$pdo->exec("DELETE FROM staff_shifts WHERE shift_date BETWEEN '$rkFrom' AND '$rkTo'");
-$pdo->exec("DELETE FROM staff_attendances WHERE attendance_date BETWEEN '$rkFrom' AND '$rkTo'");
-$pdo->exec("DELETE FROM staff_leave_requests WHERE start_date BETWEEN '$rkFrom' AND '$rkTo'");
+$dbg = $cpAdmin->api('attendance.board', ['from' => $rkFrom, 'to' => $rkTo]); // memastikan tabel cuti ada
+if (empty($dbg['ok'])) { fwrite(STDERR, 'DBG ' . json_encode($dbg) . "\n"); }
+$pdo->exec("DELETE FROM {$pt('staff_shifts')} WHERE shift_date BETWEEN '$rkFrom' AND '$rkTo'");
+$pdo->exec("DELETE FROM {$pt('staff_attendances')} WHERE attendance_date BETWEEN '$rkFrom' AND '$rkTo'");
+$pdo->exec("DELETE FROM {$pt('staff_leave_requests')} WHERE start_date BETWEEN '$rkFrom' AND '$rkTo'");
 $rkB = array_column($cpAdmin->api('shift.board', ['from' => '2031-03-03', 'to' => '2031-03-09'])['data']['branches'] ?? [], 'id');
 $rkS = array_column($cpAdmin->api('shift.board', ['from' => '2031-03-03', 'to' => '2031-03-09'])['data']['staff'] ?? [], 'id');
 [$rb1, $rb2] = [(int) $rkB[0], (int) $rkB[1]];
 [$ra, $rb, $rc, $rd] = [(int) $rkS[0], (int) $rkS[1], (int) $rkS[2], (int) $rkS[3]];
-$ins = $pdo->prepare("INSERT INTO staff_shifts (user_id, shift_date, shift_type, start_time, end_time, branch_id) VALUES (?, ?, 'pagi', '08:00:00', '16:00:00', ?)");
+$ins = $pdo->prepare("INSERT INTO {$pt('staff_shifts')} (user_id, shift_date, shift_type, start_time, end_time, branch_id) VALUES (?, ?, 'pagi', '08:00:00', '16:00:00', ?)");
 foreach ([[$ra, '2020-03-02', $rb1], [$rb, '2020-03-02', $rb1], [$rc, '2020-03-02', $rb2], [$rd, '2020-03-02', $rb1], [$rd, '2020-03-03', $rb1]] as $sh) {
     $ins->execute($sh);
 }
-$att = $pdo->prepare("INSERT INTO staff_attendances (user_id, kind, attendance_date, taken_at, notes, status, late_minutes) VALUES (?, ?, ?, ?, '', ?, ?)");
+$att = $pdo->prepare("INSERT INTO {$pt('staff_attendances')} (user_id, kind, attendance_date, taken_at, notes, status, late_minutes) VALUES (?, ?, ?, ?, '', ?, ?)");
 // waktu disimpan UTC; Asia/Jakarta = UTC+7
 $att->execute([$ra, 'in', '2020-03-02', '2020-03-02 01:05:00', 'on_time', 0]);   // 08:05
 $att->execute([$ra, 'out', '2020-03-02', '2020-03-02 09:00:00', 'on_time', 0]);  // 16:00
 $att->execute([$rb, 'in', '2020-03-02', '2020-03-02 01:40:00', 'late', 30]);     // 08:40, tanpa absen pulang
 $att->execute([$rd, 'in', '2020-03-03', '2020-03-03 01:00:00', 'on_time', 0]);   // 08:00
 $att->execute([$rd, 'out', '2020-03-03', '2020-03-03 08:00:00', 'early_leave', 60]); // 15:00
-$pdo->prepare("INSERT INTO staff_leave_requests (user_id, leave_type, start_date, end_date, days, reason, status) VALUES (?, 'sakit', '2020-03-02', '2020-03-02', 1, 'uji', 'approved')")->execute([$rc]);
-$pdo->prepare("INSERT INTO staff_leave_requests (user_id, leave_type, start_date, end_date, days, reason, status) VALUES (?, 'sakit', '2020-03-03', '2020-03-03', 1, 'uji', 'pending')")->execute([$rd]);
+$pdo->prepare("INSERT INTO {$pt('staff_leave_requests')} (user_id, leave_type, start_date, end_date, days, reason, status) VALUES (?, 'sakit', '2020-03-02', '2020-03-02', 1, 'uji', 'approved')")->execute([$rc]);
+$pdo->prepare("INSERT INTO {$pt('staff_leave_requests')} (user_id, leave_type, start_date, end_date, days, reason, status) VALUES (?, 'sakit', '2020-03-03', '2020-03-03', 1, 'uji', 'pending')")->execute([$rd]);
 
 $rk = $cpAdmin->api('attendance.board', ['from' => $rkFrom, 'to' => $rkTo]);
 $rkd = $rk['data'] ?? [];
@@ -2093,9 +2114,9 @@ $rkHtml = (string) ($rkPg['body'] ?? '');
 t('halaman rekap absensi memuat bagian utama', ($rkPg['code'] ?? 0) === 200 && strpos($rkHtml, 'id="arStats"') !== false && strpos($rkHtml, 'id="arTable"') !== false && strpos($rkHtml, 'id="arCal"') !== false && strpos($rkHtml, 'id="arDetail"') !== false && strpos($rkHtml, 'dash-glass') !== false);
 $rkJs = (string) file_get_contents(__DIR__ . '/../assets/js/pages/admin/attendance-recap.js');
 t('attendance-recap.js memakai attendance.board dan ekspor CSV', strpos($rkJs, 'attendance.board') !== false && strpos($rkJs, 'ElipsCsv.download') !== false);
-$pdo->exec("DELETE FROM staff_shifts WHERE shift_date BETWEEN '$rkFrom' AND '$rkTo'");
-$pdo->exec("DELETE FROM staff_attendances WHERE attendance_date BETWEEN '$rkFrom' AND '$rkTo'");
-$pdo->exec("DELETE FROM staff_leave_requests WHERE start_date BETWEEN '$rkFrom' AND '$rkTo'");
+$pdo->exec("DELETE FROM {$pt('staff_shifts')} WHERE shift_date BETWEEN '$rkFrom' AND '$rkTo'");
+$pdo->exec("DELETE FROM {$pt('staff_attendances')} WHERE attendance_date BETWEEN '$rkFrom' AND '$rkTo'");
+$pdo->exec("DELETE FROM {$pt('staff_leave_requests')} WHERE start_date BETWEEN '$rkFrom' AND '$rkTo'");
 
 // ---- Surat Menyurat: statistik bulanan dan register nomor sertifikat ----
 $pdo->exec("DELETE FROM letters WHERE letter_number LIKE 'ZT-%'");
@@ -2299,6 +2320,163 @@ if ($stOrig === false) {
     $pdo->prepare("UPDATE app_settings SET value = ? WHERE name = 'app_identity'")->execute([$stOrig]);
 }
 
+
+// ============================================================
+echo "\n== N. Pemisahan database absensi karyawan (elips_pt, hapus akun, tulis-beku, salin dan rollback)\n";
+
+$nEmp = $cpLogin('karyawan-marketing');
+
+/** Jalankan PHP (-r) atau skrip dengan env tertentu. @return array{0:int,1:string} */
+$phpRun = function (array $argv, array $e) {
+    foreach ($e as $k => $v) { putenv("$k=$v"); }
+    $cmd = escapeshellarg(PHP_BINARY) . ' ' . implode(' ', array_map('escapeshellarg', $argv)) . ' 2>&1';
+    exec($cmd, $out, $code);
+    foreach ($e as $k => $v) { putenv($k); }
+    return [$code, trim(implode("\n", $out))];
+};
+$ptCode = 'require ' . var_export($root . '/api/db.php', true) . '; try { echo elips_pt(' . "'%s'" . '); } catch (Throwable $e) { echo "ERR:" . get_class($e); }';
+[, $o1] = $phpRun(['-r', sprintf($ptCode, 'staff_shifts')], ['ELIPS_DB_NAME' => T_DB, 'ELIPS_PRESENSI_DB' => '']);
+t('elips_pt kosong -> nama tabel biasa', $o1 === '`staff_shifts`', $o1);
+[, $o2] = $phpRun(['-r', sprintf($ptCode, 'staff_attendances')], ['ELIPS_DB_NAME' => T_DB, 'ELIPS_PRESENSI_DB' => 'abc_presensi']);
+t('elips_pt terisi -> berawalan database', $o2 === '`abc_presensi`.`staff_attendances`', $o2);
+[, $o3] = $phpRun(['-r', sprintf($ptCode, 'users')], ['ELIPS_DB_NAME' => T_DB, 'ELIPS_PRESENSI_DB' => 'abc_presensi']);
+t('elips_pt menolak tabel di luar daftar', strpos($o3, 'ERR:LogicException') === 0, $o3);
+[, $o4] = $phpRun(['-r', sprintf($ptCode, 'staff_shifts')], ['ELIPS_DB_NAME' => T_DB, 'ELIPS_PRESENSI_DB' => 'a`; DROP TABLE users;--']);
+t('elips_pt menolak nama database berbahaya', strpos($o4, 'ERR:RuntimeException') === 0, $o4);
+
+// tidak ada nama tabel absensi literal di query aplikasi (semua lewat elips_pt)
+$literal = [];
+foreach (glob($root . '/api/*.php') as $f) {
+    $b = basename($f);
+    if (in_array($b, ['install.php', 'seed-all.php', 'presensi_db.php', 'migrations.php'], true)) { continue; }
+    $code = (string) file_get_contents($f);
+    if (preg_match_all('/\b(?:FROM|JOIN|INTO|UPDATE|TABLE)\s+`?(staff_attendances|staff_shifts|staff_leave_requests|staff_overtime_requests)\b/i', $code, $mm)) {
+        $literal[] = $b . ':' . implode(',', $mm[1]);
+    }
+}
+t('tidak ada nama tabel absensi literal di api/ (kecuali installer/seed)', !$literal, implode(' ', $literal));
+
+// tulis-beku: aksi tulis ditolak, aksi baca tetap jalan
+$nEmp->api('request.leave.list', []);
+$nEmp->api('request.overtime.list', []);
+$setFreeze = function (string $v) use ($pdo) {
+    $pdo->prepare("INSERT INTO app_settings (name, value, updated_at) VALUES ('presensi_freeze', ?, UTC_TIMESTAMP()) ON DUPLICATE KEY UPDATE value = VALUES(value)")->execute([$v]);
+};
+$moved = static fn($r) => empty($r['ok']) && strpos((string) ($r['message'] ?? ''), 'dipindahkan') !== false;
+$setFreeze('1');
+$fz1 = $nEmp->api('staffAttendance.create', ['kind' => 'in']);
+t('tulis-beku: absen masuk ditolak', $moved($fz1), json_encode($fz1));
+t('tulis-beku: simpan shift ditolak', $moved($cpAdmin->api('staffShift.save', ['userId' => 1, 'shiftDate' => '2031-06-01', 'shiftType' => 'pagi'])));
+t('tulis-beku: salin shift ditolak', $moved($cpAdmin->api('shift.copy', ['from' => '2031-06-01', 'to' => '2031-06-07'])));
+t('tulis-beku: ajukan cuti ditolak', $moved($nEmp->api('request.leave.create', ['leaveType' => 'izin', 'startDate' => '2031-06-02', 'endDate' => '2031-06-02', 'reason' => 'uji'])));
+t('tulis-beku: ajukan lembur ditolak', $moved($nEmp->api('request.overtime.create', ['workDate' => '2031-06-02', 'startTime' => '17:00', 'endTime' => '18:00', 'reason' => 'uji'])));
+$rd = $cpAdmin->api('staffShift.list', ['from' => '2031-06-01', 'to' => '2031-06-07']);
+t('tulis-beku: membaca shift tetap jalan', !empty($rd['ok']));
+$setFreeze('0');
+$after = $nEmp->api('staffAttendance.create', ['kind' => 'in']);
+t('tulis-beku dicabut: aksi kembali normal', !$moved($after));
+
+// hapus akun membersihkan absensi karyawan (CASCADE di satu database, fungsi pembersih lintas database)
+$mkEmail = 'purge.karyawan@example.test';
+$pdo->exec("DELETE FROM users WHERE email = '$mkEmail'");
+$rc = $cpAdmin->api('user.create', ['name' => 'Uji Purge', 'email' => $mkEmail, 'password' => 'Abcdef12', 'role' => 'karyawan', 'division' => 'operasional', 'status' => 'aktif']);
+$pgId = (int) $pdo->query("SELECT id FROM users WHERE email = '$mkEmail'")->fetchColumn();
+t('akun uji hapus-absensi dibuat', $pgId > 0, json_encode($rc));
+$otherId = (int) $pdo->query("SELECT id FROM users WHERE role = 'admin' ORDER BY id LIMIT 1")->fetchColumn();
+$pdo->prepare("INSERT INTO {$pt('staff_attendances')} (user_id, kind, attendance_date, taken_at, notes, status, late_minutes) VALUES (?, 'in', '2031-07-01', '2031-07-01 01:00:00', '', 'on_time', 0)")->execute([$pgId]);
+$pdo->prepare("INSERT INTO {$pt('staff_shifts')} (user_id, shift_date, shift_type, start_time, end_time) VALUES (?, '2031-07-01', 'pagi', '08:00:00', '16:00:00')")->execute([$pgId]);
+$pdo->prepare("INSERT INTO {$pt('staff_shifts')} (user_id, shift_date, shift_type, start_time, end_time, created_by) VALUES (?, '2031-07-02', 'pagi', '08:00:00', '16:00:00', ?)")->execute([$otherId, $pgId]);
+$otherShift = (int) $pdo->lastInsertId();
+$pdo->prepare("INSERT INTO {$pt('staff_leave_requests')} (user_id, leave_type, start_date, end_date, days, reason) VALUES (?, 'izin', '2031-07-03', '2031-07-03', 1, 'uji')")->execute([$pgId]);
+$pdo->prepare("INSERT INTO {$pt('staff_overtime_requests')} (user_id, work_date, start_time, end_time, minutes, reason) VALUES (?, '2031-07-03', '17:00:00', '18:00:00', 60, 'uji')")->execute([$pgId]);
+$rdel = $cpAdmin->api('user.delete', ['id' => $pgId]);
+t('hapus akun karyawan berhasil', !empty($rdel['ok']), json_encode($rdel));
+$left = 0;
+foreach (['staff_attendances', 'staff_shifts', 'staff_leave_requests', 'staff_overtime_requests'] as $tb) {
+    $left += (int) $pdo->query("SELECT COUNT(*) FROM " . pt($tb) . " WHERE user_id = $pgId")->fetchColumn();
+}
+t('hapus akun: tidak ada baris absensi yatim', $left === 0, "$left");
+$cb = $pdo->query("SELECT created_by FROM " . pt('staff_shifts') . " WHERE id = $otherShift")->fetchColumn();
+t('hapus akun: created_by shift orang lain menjadi NULL', $cb === null);
+$pdo->exec("DELETE FROM " . pt('staff_shifts') . " WHERE id = $otherShift");
+
+// pembersihan per role (dipakai reset data) hanya relevan saat database terpisah
+if ($presMode) {
+    $pdo->exec("DELETE FROM users WHERE email = '$mkEmail'");
+    $cpAdmin->api('user.create', ['name' => 'Uji Purge Role', 'email' => $mkEmail, 'password' => 'Abcdef12', 'role' => 'karyawan', 'division' => 'operasional', 'status' => 'aktif']);
+    $prId = (int) $pdo->query("SELECT id FROM users WHERE email = '$mkEmail'")->fetchColumn();
+    $pdo->prepare("INSERT INTO " . pt('staff_shifts') . " (user_id, shift_date, shift_type, start_time, end_time) VALUES (?, '2031-07-05', 'pagi', '08:00:00', '16:00:00')")->execute([$prId]);
+    $pdo->prepare("INSERT INTO " . pt('staff_leave_requests') . " (user_id, leave_type, start_date, end_date, days, reason) VALUES (?, 'izin', '2031-07-05', '2031-07-05', 1, 'uji')")->execute([$prId]);
+    [$c, $o] = $phpRun(['-r', 'require ' . var_export($root . '/api/db.php', true) . '; elips_purge_staff_presensi_by_role("karyawan");'], ['ELIPS_DB_NAME' => T_DB, 'ELIPS_PRESENSI_DB' => T_PRES]);
+    $rest = (int) $pdo->query("SELECT COUNT(*) FROM " . pt('staff_shifts') . " WHERE user_id = $prId")->fetchColumn()
+          + (int) $pdo->query("SELECT COUNT(*) FROM " . pt('staff_leave_requests') . " WHERE user_id = $prId")->fetchColumn();
+    t('pembersihan per role menghapus absensi semua akun role itu', $c === 0 && $rest === 0, "$c $o rest=$rest");
+    $pdo->exec("DELETE FROM users WHERE email = '$mkEmail'");
+}
+
+// alat salin dan verifikasi: salin maju, selisih + hapus, yatim, rollback
+if (!$presMode) {
+    $scratch = 'elips_lms_test_pcopy';
+    $te = ['ELIPS_DB_NAME' => T_DB, 'ELIPS_PRESENSI_DB' => $scratch];
+    $pdo->exec("DROP DATABASE IF EXISTS `$scratch`");
+    $phpRun(['-r', 'require ' . var_export($root . '/api/db.php', true) . '; elips_presensi_install_schema(elips_db(false));'], $te);
+    $tool = fn(string $name, array $args) => $phpRun(array_merge([$root . '/tools/' . $name], $args), $te);
+    $adminId = (int) $pdo->query("SELECT id FROM users WHERE role = 'admin' ORDER BY id LIMIT 1")->fetchColumn();
+    $empId = (int) $pdo->query("SELECT id FROM users WHERE role = 'karyawan' ORDER BY id LIMIT 1")->fetchColumn();
+    $bigPhoto = str_repeat('A', 200000);
+    $insA = $pdo->prepare("INSERT INTO staff_attendances (user_id, kind, attendance_date, taken_at, notes, photo, status, late_minutes) VALUES (?, ?, ?, ?, 'uji salin', ?, 'on_time', 0)");
+    $insA->execute([$empId, 'in', '2032-01-01', '2032-01-01 01:00:00', $bigPhoto]);
+    $insA->execute([$empId, 'out', '2032-01-01', '2032-01-01 09:00:00', $bigPhoto]);
+    $pdo->exec("INSERT INTO staff_shifts (user_id, shift_date, shift_type, start_time, end_time, note) VALUES ($empId, '2032-01-01', 'pagi', '08:00:00', '16:00:00', 'a'), ($empId, '2032-01-02', 'sore', '12:00:00', '20:00:00', 'b')");
+    $pdo->exec("INSERT INTO staff_leave_requests (user_id, leave_type, start_date, end_date, days, reason) VALUES ($empId, 'izin', '2032-01-05', '2032-01-05', 1, 'uji salin')");
+    $pdo->exec("INSERT INTO staff_overtime_requests (user_id, work_date, start_time, end_time, minutes, reason) VALUES ($empId, '2032-01-05', '17:00:00', '18:00:00', 60, 'uji salin')");
+
+    [$c, $o] = $tool('presensi-copy.php', ['--direction=forward']);
+    t('salin maju berhasil', $c === 0, $o);
+    [$c, $o] = $tool('presensi-check.php', []);
+    t('verifikasi: sama dan tanpa yatim', $c === 0 && strpos($o, 'SEMUA COCOK') !== false, $o);
+
+    // perubahan di sumber: ubah, hapus, tambah
+    $pdo->exec("UPDATE staff_leave_requests SET status = 'approved' WHERE reason = 'uji salin'");
+    $pdo->exec("DELETE FROM staff_shifts WHERE shift_date = '2032-01-02'");
+    $insA->execute([$empId, 'in', '2032-01-02', '2032-01-02 01:00:00', $bigPhoto]);
+    [$c, $o] = $tool('presensi-check.php', []);
+    t('verifikasi mendeteksi selisih', $c === 1 && strpos($o, 'BEDA') !== false, $o);
+    [$c, $o] = $tool('presensi-copy.php', ['--direction=forward', '--sync-deletes']);
+    t('salin selisih dengan --sync-deletes', $c === 0, $o);
+    [$c, $o] = $tool('presensi-check.php', []);
+    t('verifikasi setelah salin selisih: cocok', $c === 0, $o);
+
+    // baris yatim di database presensi terdeteksi
+    $pdo->exec("INSERT INTO `$scratch`.staff_shifts (user_id, shift_date, shift_type, start_time, end_time) VALUES (99999999, '2032-02-01', 'pagi', '08:00:00', '16:00:00')");
+    [$c, $o] = $tool('presensi-check.php', ['--orphans-only']);
+    t('baris yatim terdeteksi', $c === 1 && strpos($o, 'YATIM') !== false, $o);
+    $pdo->exec("DELETE FROM `$scratch`.staff_shifts WHERE user_id = 99999999");
+
+    // rollback: perubahan di database presensi dikembalikan ke database utama (termasuk hapus)
+    $pdo->exec("UPDATE `$scratch`.staff_overtime_requests SET reason = 'diubah di presensi'");
+    $pdo->exec("DELETE FROM `$scratch`.staff_attendances WHERE attendance_date = '2032-01-02'");
+    [$c, $o] = $tool('presensi-copy.php', ['--direction=reverse', '--sync-deletes']);
+    t('rollback (salin balik) berhasil', $c === 0, $o);
+    [$c, $o] = $tool('presensi-check.php', []);
+    t('rollback: kedua database kembali sama', $c === 0, $o);
+    $rb1 = (string) $pdo->query("SELECT reason FROM staff_overtime_requests WHERE work_date = '2032-01-05'")->fetchColumn();
+    $rb2 = (int) $pdo->query("SELECT COUNT(*) FROM staff_attendances WHERE attendance_date = '2032-01-02'")->fetchColumn();
+    t('rollback membawa perubahan dan penghapusan', $rb1 === 'diubah di presensi' && $rb2 === 0, "$rb1 / $rb2");
+
+    // bendera tulis-beku lewat alat
+    [$c, $o] = $tool('presensi-copy.php', ['--freeze']);
+    $fr = $nEmp->api('staffAttendance.create', ['kind' => 'in']);
+    t('alat --freeze mengaktifkan tulis-beku', $c === 0 && $moved($fr));
+    [$c, $o] = $tool('presensi-copy.php', ['--unfreeze']);
+    t('alat --unfreeze mencabut tulis-beku', $c === 0 && !$moved($nEmp->api('staffAttendance.create', ['kind' => 'in'])));
+
+    foreach (['staff_attendances' => 'attendance_date', 'staff_shifts' => 'shift_date', 'staff_leave_requests' => 'start_date', 'staff_overtime_requests' => 'work_date'] as $tb => $col) {
+        $pdo->exec("DELETE FROM $tb WHERE $col >= '2032-01-01' AND $col < '2032-03-01'");
+    }
+    $pdo->exec("DROP DATABASE IF EXISTS `$scratch`");
+}
+$pdo->exec("DELETE FROM app_settings WHERE name = 'presensi_freeze'");
 
 proc_terminate($srv);
 if (!$hadLock) { @unlink($lock); }

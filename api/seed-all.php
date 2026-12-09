@@ -61,7 +61,7 @@ function seed_find(PDO $db, string $table, array $where): ?array
         }
     }
     $stmt = $db->prepare(
-        "SELECT * FROM `{$table}` WHERE " . implode(' AND ', $conditions) . ' LIMIT 1'
+        "SELECT * FROM " . elips_table_ref($table) . " WHERE " . implode(' AND ', $conditions) . ' LIMIT 1'
     );
     $stmt->execute($params);
     $row = $stmt->fetch();
@@ -71,7 +71,7 @@ function seed_find(PDO $db, string $table, array $where): ?array
 function seed_insert(PDO $db, string $table, array $data): int
 {
     $columns = array_keys($data);
-    $sql = "INSERT INTO `{$table}` (`" . implode('`, `', $columns) . '`) VALUES ('
+    $sql = "INSERT INTO " . elips_table_ref($table) . " (`" . implode('`, `', $columns) . '`) VALUES ('
         . implode(', ', array_fill(0, count($columns), '?')) . ')';
     $db->prepare($sql)->execute(array_values($data));
     return (int) $db->lastInsertId();
@@ -2749,7 +2749,7 @@ try {
 
     if (count($employees) > 0) {
         $shiftEmployee = $employees[0];
-        $shiftStmt = $db->prepare('SELECT * FROM staff_shifts WHERE user_id = ? ORDER BY shift_date ASC LIMIT 1');
+        $shiftStmt = $db->prepare('SELECT * FROM ' . elips_pt('staff_shifts') . ' WHERE user_id = ? ORDER BY shift_date ASC LIMIT 1');
         $shiftStmt->execute([(int) $shiftEmployee['id']]);
         $shiftRow = $shiftStmt->fetch() ?: null;
         if ($shiftRow !== null) {

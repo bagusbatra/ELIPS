@@ -100,7 +100,7 @@ function elips_action_attendance_board(array $p): array
     $att = [];
     $stmt = $db->prepare(
         'SELECT user_id, kind, attendance_date, taken_at, status, late_minutes, location_label
-         FROM staff_attendances WHERE attendance_date BETWEEN ? AND ? ORDER BY taken_at'
+         FROM ' . elips_pt('staff_attendances') . ' WHERE attendance_date BETWEEN ? AND ? ORDER BY taken_at'
     );
     $stmt->execute([$from, $to]);
     foreach ($stmt->fetchAll() as $r) {
@@ -109,7 +109,7 @@ function elips_action_attendance_board(array $p): array
 
     // Shift
     $shifts = [];
-    $stmt = $db->prepare('SELECT user_id, shift_date, shift_type, start_time, end_time, branch_id FROM staff_shifts WHERE shift_date BETWEEN ? AND ?');
+    $stmt = $db->prepare('SELECT user_id, shift_date, shift_type, start_time, end_time, branch_id FROM ' . elips_pt('staff_shifts') . ' WHERE shift_date BETWEEN ? AND ?');
     $stmt->execute([$from, $to]);
     foreach ($stmt->fetchAll() as $s) {
         $shifts[(int) $s['user_id']][$s['shift_date']] = $s;
@@ -117,7 +117,7 @@ function elips_action_attendance_board(array $p): array
 
     // Cuti disetujui
     $leave = [];
-    $stmt = $db->prepare("SELECT user_id, start_date, end_date FROM staff_leave_requests WHERE status = 'approved' AND start_date <= ? AND end_date >= ?");
+    $stmt = $db->prepare("SELECT user_id, start_date, end_date FROM " . elips_pt('staff_leave_requests') . " WHERE status = 'approved' AND start_date <= ? AND end_date >= ?");
     $stmt->execute([$to, $from]);
     foreach ($stmt->fetchAll() as $l) {
         foreach ($dates as $d) {

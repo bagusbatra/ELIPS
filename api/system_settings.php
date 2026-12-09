@@ -312,7 +312,7 @@ function elips_action_settings_branches(array $p): array
         $classes[(int) $r['branch_id']] = (int) $r['n'];
     }
     $staff = [];
-    $stmt = $db->prepare('SELECT branch_id, COUNT(DISTINCT user_id) AS n FROM staff_shifts WHERE branch_id IS NOT NULL AND shift_date BETWEEN ? AND ? GROUP BY branch_id');
+    $stmt = $db->prepare('SELECT branch_id, COUNT(DISTINCT user_id) AS n FROM ' . elips_pt('staff_shifts') . ' WHERE branch_id IS NOT NULL AND shift_date BETWEEN ? AND ? GROUP BY branch_id');
     $stmt->execute([$monthStart, $monthEnd]);
     foreach ($stmt->fetchAll() as $r) {
         $staff[(int) $r['branch_id']] = (int) $r['n'];

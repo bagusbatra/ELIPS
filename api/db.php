@@ -45,3 +45,7 @@ function elips_db(bool $withDatabase = true): PDO
     $connections[$key] = $pdo;
     return $pdo;
 }
+
+// Lokasi tabel absensi karyawan (elips_pt). Dimuat di sini agar semua titik masuk
+// (API, installer, seed, alat) memilikinya.
+require_once __DIR__ . '/presensi_db.php';

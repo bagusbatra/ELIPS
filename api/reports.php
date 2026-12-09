@@ -377,14 +377,14 @@ function elips_report_section_karyawan(array $w, ?int $bf, bool $detail): array
     $d = [$w['from'], $w['to']];
     $staff = count(elips_report_staff_ids());
 
-    $present = (int) elips_report_val("SELECT COUNT(DISTINCT user_id) FROM staff_attendances WHERE kind = 'in' AND attendance_date BETWEEN ? AND ?", $d);
-    $rowsIn = (int) elips_report_val("SELECT COUNT(*) FROM staff_attendances WHERE kind = 'in' AND attendance_date BETWEEN ? AND ?", $d);
-    $late = (int) elips_report_val("SELECT COUNT(*) FROM staff_attendances WHERE kind = 'in' AND status = 'late' AND attendance_date BETWEEN ? AND ?", $d);
+    $present = (int) elips_report_val("SELECT COUNT(DISTINCT user_id) FROM " . elips_pt('staff_attendances') . " WHERE kind = 'in' AND attendance_date BETWEEN ? AND ?", $d);
+    $rowsIn = (int) elips_report_val("SELECT COUNT(*) FROM " . elips_pt('staff_attendances') . " WHERE kind = 'in' AND attendance_date BETWEEN ? AND ?", $d);
+    $late = (int) elips_report_val("SELECT COUNT(*) FROM " . elips_pt('staff_attendances') . " WHERE kind = 'in' AND status = 'late' AND attendance_date BETWEEN ? AND ?", $d);
     $leave = (int) elips_report_val(
-        "SELECT COUNT(DISTINCT user_id) FROM staff_leave_requests WHERE status = 'approved' AND start_date <= ? AND end_date >= ?",
+        "SELECT COUNT(DISTINCT user_id) FROM " . elips_pt('staff_leave_requests') . " WHERE status = 'approved' AND start_date <= ? AND end_date >= ?",
         [$w['to'], $w['from']]
     );
-    $ot = (int) elips_report_val("SELECT COUNT(*) FROM staff_overtime_requests WHERE status = 'approved' AND work_date BETWEEN ? AND ?", $d);
+    $ot = (int) elips_report_val("SELECT COUNT(*) FROM " . elips_pt('staff_overtime_requests') . " WHERE status = 'approved' AND work_date BETWEEN ? AND ?", $d);
 
     $isDay = $mode === 'day';
     $s = elips_report_section(
@@ -402,9 +402,9 @@ function elips_report_section_karyawan(array $w, ?int $bf, bool $detail): array
     $nowH = (int) (new DateTimeImmutable('now', elips_report_tz()))->format('G');
     if ($isDay && $weekday && ($w['to'] < $w['today'] || ($w['to'] === $w['today'] && $nowH >= 9))) {
         $ids = elips_report_staff_ids();
-        $have = array_map('intval', array_column(elips_report_all("SELECT DISTINCT user_id FROM staff_attendances WHERE kind = 'in' AND attendance_date = ?", [$w['to']]), 'user_id'));
+        $have = array_map('intval', array_column(elips_report_all("SELECT DISTINCT user_id FROM " . elips_pt('staff_attendances') . " WHERE kind = 'in' AND attendance_date = ?", [$w['to']]), 'user_id'));
         $onLeave = array_map('intval', array_column(elips_report_all(
-            "SELECT DISTINCT user_id FROM staff_leave_requests WHERE status = 'approved' AND start_date <= ? AND end_date >= ?",
+            "SELECT DISTINCT user_id FROM " . elips_pt('staff_leave_requests') . " WHERE status = 'approved' AND start_date <= ? AND end_date >= ?",
             [$w['to'], $w['to']]
         ), 'user_id'));
         $missing = array_values(array_diff($ids, $have, $onLeave));
@@ -418,7 +418,7 @@ function elips_report_section_karyawan(array $w, ?int $bf, bool $detail): array
     $rows = [];
     foreach (elips_report_all(
         "SELECT a.taken_at, a.status, a.late_minutes, a.location_label, a.geofence_name, u.name, u.division
-         FROM staff_attendances a JOIN users u ON u.id = a.user_id
+         FROM " . elips_pt('staff_attendances') . " a JOIN users u ON u.id = a.user_id
          WHERE a.kind = 'in' AND a.attendance_date BETWEEN ? AND ? ORDER BY a.taken_at DESC LIMIT 40",
         $d
     ) as $r) {

@@ -754,7 +754,7 @@ function elips_action_branch_delete(array $p): array
     }
 
     elips_ensure_shift_branch_schema();
-    $stmt = elips_db()->prepare('SELECT COUNT(*) FROM staff_shifts WHERE branch_id = ?');
+    $stmt = elips_db()->prepare('SELECT COUNT(*) FROM ' . elips_pt('staff_shifts') . ' WHERE branch_id = ?');
     $stmt->execute([$id]);
     $shiftCount = (int) $stmt->fetchColumn();
     if ($shiftCount > 0) {
@@ -982,8 +982,13 @@ function elips_action_user_delete(array $p): array
         elips_release_instructor_courses($id, false);
     }
 
-    $stmt = elips_db()->prepare('DELETE FROM users WHERE id = ?');
-    $stmt->execute([$id]);
+    // Absensi karyawan bisa berada di database lain (tanpa CASCADE): bersihkan dan hapus
+    // akun dalam satu transaksi agar tidak ada baris yatim.
+    elips_tx(static function () use ($id): void {
+        elips_purge_staff_presensi($id);
+        $stmt = elips_db()->prepare('DELETE FROM users WHERE id = ?');
+        $stmt->execute([$id]);
+    });
 
     elips_audit(
         'delete',
@@ -6530,6 +6535,9 @@ function elips_action_progress_complete(array $p): array
 function elips_action_staff_attendance_create(array $p): array
 {
     $actor = elips_require_attendance_access();
+    if ($frozen = elips_presensi_freeze_error()) {
+        return $frozen;
+    }
     $kind = strtolower(trim((string) ($p['kind'] ?? 'in')));
     if (!in_array($kind, ['in', 'out'], true)) {
         return elips_fail('Jenis absensi tidak valid.');
@@ -6661,7 +6669,7 @@ function elips_action_staff_attendance_create(array $p): array
 
     // Foto identik yang pernah dipakai pengguna yang sama = kemungkinan foto lama.
     if (elips_attendance_cfg()['reject_reused_photo']) {
-        $dup = $db->prepare('SELECT 1 FROM staff_attendances WHERE user_id = ? AND photo_hash = ? LIMIT 1');
+        $dup = $db->prepare('SELECT 1 FROM ' . elips_pt('staff_attendances') . ' WHERE user_id = ? AND photo_hash = ? LIMIT 1');
         $dup->execute([(int) $actor['id'], $photoHash]);
         if ($dup->fetchColumn()) {
             return elips_fail('Foto ini sudah pernah dipakai. Ambil foto baru langsung dari kamera.');
@@ -6672,7 +6680,7 @@ function elips_action_staff_attendance_create(array $p): array
     // Aturan harian: maksimal satu absen masuk dan satu absen pulang.
     // Unique key di database menjadi pengaman terakhir saat terjadi balapan.
     $dayStmt = $db->prepare(
-        'SELECT kind FROM staff_attendances WHERE user_id = ? AND attendance_date = ?'
+        'SELECT kind FROM ' . elips_pt('staff_attendances') . ' WHERE user_id = ? AND attendance_date = ?'
     );
     $dayStmt->execute([(int) $actor['id'], $attendanceDate]);
     $existingKinds = array_map('strval', $dayStmt->fetchAll(PDO::FETCH_COLUMN));
@@ -6688,7 +6696,7 @@ function elips_action_staff_attendance_create(array $p): array
     }
 
     $stmt = $db->prepare(
-        'INSERT INTO staff_attendances
+        'INSERT INTO ' . elips_pt('staff_attendances') . '
             (user_id, kind, attendance_date, taken_at, timezone, photo, photo_mime,
              latitude, longitude, accuracy_m, location_label, location_source,
              ip_address, user_agent, platform, language, screen, device_memory,
@@ -6721,7 +6729,7 @@ function elips_action_staff_attendance_create(array $p): array
 
     $rowStmt = $db->prepare(
         'SELECT sa.*, u.name AS user_name
-         FROM staff_attendances sa
+         FROM ' . elips_pt('staff_attendances') . ' sa
          LEFT JOIN users u ON u.id = sa.user_id
          WHERE sa.id = ? LIMIT 1'
     );
@@ -6745,7 +6753,7 @@ function elips_action_staff_attendance_list(array $p): array
 
     $stmt = elips_db()->prepare(
         'SELECT sa.*, u.name AS user_name
-         FROM staff_attendances sa
+         FROM ' . elips_pt('staff_attendances') . ' sa
          LEFT JOIN users u ON u.id = sa.user_id
          WHERE sa.user_id = ?
          ORDER BY sa.taken_at DESC, sa.id DESC
@@ -6807,7 +6815,7 @@ function elips_action_staff_attendance_recap(array $p): array
     // hanya diambil lewat aksi riwayat per pengguna.
     $stmt = elips_db()->prepare(
         'SELECT sa.*, u.name AS user_name, u.email AS user_email, u.role AS user_role
-         FROM staff_attendances sa
+         FROM ' . elips_pt('staff_attendances') . ' sa
          INNER JOIN users u ON u.id = sa.user_id
          WHERE ' . implode(' AND ', $where) . '
          ORDER BY sa.attendance_date DESC, u.name ASC, sa.taken_at ASC, sa.id ASC'
@@ -6831,6 +6839,9 @@ function elips_action_staff_attendance_recap(array $p): array
 function elips_action_staff_attendance_delete(array $p): array
 {
     $actor = elips_require_attendance_access();
+    if ($frozen = elips_presensi_freeze_error()) {
+        return $frozen;
+    }
     if ($actor['role'] !== 'admin') {
         return elips_fail('Karyawan tidak dapat menghapus catatan absensi. Hubungi administrator.');
     }
@@ -6841,7 +6852,7 @@ function elips_action_staff_attendance_delete(array $p): array
     }
 
     $id = (int) ($p['id'] ?? 0);
-    $stmt = elips_db()->prepare('SELECT * FROM staff_attendances WHERE id = ? LIMIT 1');
+    $stmt = elips_db()->prepare('SELECT * FROM ' . elips_pt('staff_attendances') . ' WHERE id = ? LIMIT 1');
     $stmt->execute([$id]);
     $row = $stmt->fetch();
     if (!$row) {
@@ -6853,7 +6864,7 @@ function elips_action_staff_attendance_delete(array $p): array
     $local = (new DateTimeImmutable((string) $row['taken_at'], new DateTimeZone('UTC')))
         ->setTimezone(new DateTimeZone(elips_attendance_timezone()));
 
-    $delete = elips_db()->prepare('DELETE FROM staff_attendances WHERE id = ?');
+    $delete = elips_db()->prepare('DELETE FROM ' . elips_pt('staff_attendances') . ' WHERE id = ?');
     $delete->execute([$id]);
 
     $label = ($row['kind'] === 'in' ? 'Absensi Masuk' : 'Absensi Pulang')
@@ -6899,7 +6910,7 @@ function elips_staff_shift_row(int $id): ?array
     elips_ensure_shift_branch_schema();
     $stmt = elips_db()->prepare(
         'SELECT ss.*, u.name AS user_name, u.email AS user_email, u.role AS user_role, b.name AS branch_name
-         FROM staff_shifts ss
+         FROM ' . elips_pt('staff_shifts') . ' ss
          LEFT JOIN users u ON u.id = ss.user_id
          LEFT JOIN branches b ON b.id = ss.branch_id
          WHERE ss.id = ? LIMIT 1'
@@ -6955,7 +6966,7 @@ function elips_action_staff_shift_list(array $p): array
 
     $stmt = elips_db()->prepare(
         'SELECT ss.*, u.name AS user_name, u.email AS user_email, u.role AS user_role, b.name AS branch_name
-         FROM staff_shifts ss
+         FROM ' . elips_pt('staff_shifts') . ' ss
          LEFT JOIN users u ON u.id = ss.user_id
          LEFT JOIN branches b ON b.id = ss.branch_id
          WHERE ' . implode(' AND ', $where) . '
@@ -6977,6 +6988,9 @@ function elips_action_staff_shift_list(array $p): array
 function elips_action_staff_shift_save(array $p): array
 {
     $actor = elips_require_admin();
+    if ($frozen = elips_presensi_freeze_error()) {
+        return $frozen;
+    }
     elips_ensure_shift_branch_schema();
 
     $id = (int) ($p['id'] ?? 0);
@@ -7039,7 +7053,7 @@ function elips_action_staff_shift_save(array $p): array
     // Satu karyawan hanya memiliki satu shift per tanggal. Saat mengubah
     // baris yang sama, id tersebut dikecualikan dari pemeriksaan.
     $conflictStmt = elips_db()->prepare(
-        'SELECT id FROM staff_shifts WHERE user_id = ? AND shift_date = ? AND id <> ? LIMIT 1'
+        'SELECT id FROM ' . elips_pt('staff_shifts') . ' WHERE user_id = ? AND shift_date = ? AND id <> ? LIMIT 1'
     );
     $conflictStmt->execute([$userId, $shiftDate, $id]);
     if ($conflictStmt->fetch()) {
@@ -7053,7 +7067,7 @@ function elips_action_staff_shift_save(array $p): array
                 $branchId = $existing['branch_id'] === null ? null : (int) $existing['branch_id'];
             }
             $stmt = $db->prepare(
-                'UPDATE staff_shifts
+                'UPDATE ' . elips_pt('staff_shifts') . '
                  SET user_id = ?, branch_id = ?, shift_date = ?, shift_type = ?, start_time = ?, end_time = ?,
                      note = ?, updated_at = UTC_TIMESTAMP()
                  WHERE id = ?'
@@ -7061,7 +7075,7 @@ function elips_action_staff_shift_save(array $p): array
             $stmt->execute([$userId, $branchId, $shiftDate, $shiftType, $startTime, $endTime, $note, $id]);
         } else {
             $stmt = $db->prepare(
-                'INSERT INTO staff_shifts
+                'INSERT INTO ' . elips_pt('staff_shifts') . '
                     (user_id, branch_id, shift_date, shift_type, start_time, end_time, note, created_by, created_at)
                  VALUES (?, ?, ?, ?, ?, ?, ?, ?, UTC_TIMESTAMP())'
             );
@@ -7096,13 +7110,16 @@ function elips_action_staff_shift_save(array $p): array
 function elips_action_staff_shift_delete(array $p): array
 {
     $actor = elips_require_admin();
+    if ($frozen = elips_presensi_freeze_error()) {
+        return $frozen;
+    }
     $id = (int) ($p['id'] ?? 0);
     $row = elips_staff_shift_row($id);
     if (!$row) {
         return elips_fail('Jadwal shift tidak ditemukan.');
     }
 
-    $delete = elips_db()->prepare('DELETE FROM staff_shifts WHERE id = ?');
+    $delete = elips_db()->prepare('DELETE FROM ' . elips_pt('staff_shifts') . ' WHERE id = ?');
     $delete->execute([$id]);
 
     $ownerName = $row['user_name'] ?? ('Pengguna #' . (int) $row['user_id']);

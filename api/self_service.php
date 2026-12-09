@@ -29,8 +29,14 @@ function elips_self_service_schema(): void
         return;
     }
     $db = elips_db();
+    // Foreign key ke users hanya bila satu database; lintas database dijaga kode.
+    $userFk = static function (string $name): string {
+        return elips_presensi_enabled()
+            ? ''
+            : ",\n            CONSTRAINT `$name` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE";
+    };
     $db->exec(
-        "CREATE TABLE IF NOT EXISTS `staff_leave_requests` (
+        "CREATE TABLE IF NOT EXISTS " . elips_pt('staff_leave_requests') . " (
             `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
             `user_id` INT UNSIGNED NOT NULL,
             `leave_type` VARCHAR(20) NOT NULL,
@@ -46,12 +52,11 @@ function elips_self_service_schema(): void
             `updated_at` DATETIME NULL,
             PRIMARY KEY (`id`),
             KEY `idx_leave_user_date` (`user_id`, `start_date`),
-            KEY `idx_leave_status` (`status`),
-            CONSTRAINT `fk_leave_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
+            KEY `idx_leave_status` (`status`)" . $userFk('fk_leave_user') . "
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci"
     );
     $db->exec(
-        "CREATE TABLE IF NOT EXISTS `staff_overtime_requests` (
+        "CREATE TABLE IF NOT EXISTS " . elips_pt('staff_overtime_requests') . " (
             `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
             `user_id` INT UNSIGNED NOT NULL,
             `work_date` DATE NOT NULL,
@@ -67,8 +72,7 @@ function elips_self_service_schema(): void
             `updated_at` DATETIME NULL,
             PRIMARY KEY (`id`),
             KEY `idx_overtime_user_date` (`user_id`, `work_date`),
-            KEY `idx_overtime_status` (`status`),
-            CONSTRAINT `fk_overtime_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
+            KEY `idx_overtime_status` (`status`)" . $userFk('fk_overtime_user') . "
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci"
     );
     $done = true;
@@ -155,7 +159,7 @@ function elips_overtime_public(array $r): array
 function elips_action_leave_list(): array
 {
     $user = elips_self_service_user();
-    $stmt = elips_db()->prepare('SELECT * FROM staff_leave_requests WHERE user_id = ? ORDER BY id DESC LIMIT 200');
+    $stmt = elips_db()->prepare('SELECT * FROM ' . elips_pt('staff_leave_requests') . ' WHERE user_id = ? ORDER BY id DESC LIMIT 200');
     $stmt->execute([(int) $user['id']]);
     return elips_ok('', array_map('elips_leave_public', $stmt->fetchAll()));
 }
@@ -163,6 +167,9 @@ function elips_action_leave_list(): array
 function elips_action_leave_create(array $p): array
 {
     $user = elips_self_service_user();
+    if ($frozen = elips_presensi_freeze_error()) {
+        return $frozen;
+    }
     $type = (string) ($p['leaveType'] ?? '');
     if (!isset(ELIPS_LEAVE_TYPES[$type])) {
         return elips_fail('Jenis cuti tidak valid.');
@@ -187,7 +194,7 @@ function elips_action_leave_create(array $p): array
 
     $db = elips_db();
     $stmt = $db->prepare(
-        "SELECT COUNT(*) FROM staff_leave_requests
+        "SELECT COUNT(*) FROM " . elips_pt('staff_leave_requests') . "
          WHERE user_id = ? AND status IN ('pending', 'approved') AND start_date <= ? AND end_date >= ?"
     );
     $stmt->execute([(int) $user['id'], $end->format('Y-m-d'), $start->format('Y-m-d')]);
@@ -196,21 +203,24 @@ function elips_action_leave_create(array $p): array
     }
 
     $stmt = $db->prepare(
-        'INSERT INTO staff_leave_requests (user_id, leave_type, start_date, end_date, days, reason) VALUES (?, ?, ?, ?, ?, ?)'
+        'INSERT INTO ' . elips_pt('staff_leave_requests') . ' (user_id, leave_type, start_date, end_date, days, reason) VALUES (?, ?, ?, ?, ?, ?)'
     );
     $stmt->execute([(int) $user['id'], $type, $start->format('Y-m-d'), $end->format('Y-m-d'), $days, $reason]);
     $id = (int) $db->lastInsertId();
     elips_audit('create', 'leave_request', $id, $user['name'], 'Mengajukan ' . ELIPS_LEAVE_TYPES[$type] . ' ' . $days . ' hari (' . $start->format('Y-m-d') . ' s.d. ' . $end->format('Y-m-d') . ').', $user);
-    $row = $db->query('SELECT * FROM staff_leave_requests WHERE id = ' . $id)->fetch();
+    $row = $db->query('SELECT * FROM ' . elips_pt('staff_leave_requests') . ' WHERE id = ' . $id)->fetch();
     return elips_ok('Pengajuan cuti terkirim dan menunggu persetujuan.', elips_leave_public($row));
 }
 
 function elips_action_leave_cancel(array $p): array
 {
     $user = elips_self_service_user();
+    if ($frozen = elips_presensi_freeze_error()) {
+        return $frozen;
+    }
     $id = (int) ($p['id'] ?? 0);
     $db = elips_db();
-    $stmt = $db->prepare("UPDATE staff_leave_requests SET status = 'cancelled', updated_at = UTC_TIMESTAMP() WHERE id = ? AND user_id = ? AND status = 'pending'");
+    $stmt = $db->prepare("UPDATE " . elips_pt('staff_leave_requests') . " SET status = 'cancelled', updated_at = UTC_TIMESTAMP() WHERE id = ? AND user_id = ? AND status = 'pending'");
     $stmt->execute([$id, (int) $user['id']]);
     if ($stmt->rowCount() < 1) {
         return elips_fail('Pengajuan tidak ditemukan atau sudah diproses, sehingga tidak bisa dibatalkan.');
@@ -222,7 +232,7 @@ function elips_action_leave_cancel(array $p): array
 function elips_action_overtime_list(): array
 {
     $user = elips_self_service_user();
-    $stmt = elips_db()->prepare('SELECT * FROM staff_overtime_requests WHERE user_id = ? ORDER BY id DESC LIMIT 200');
+    $stmt = elips_db()->prepare('SELECT * FROM ' . elips_pt('staff_overtime_requests') . ' WHERE user_id = ? ORDER BY id DESC LIMIT 200');
     $stmt->execute([(int) $user['id']]);
     return elips_ok('', array_map('elips_overtime_public', $stmt->fetchAll()));
 }
@@ -230,6 +240,9 @@ function elips_action_overtime_list(): array
 function elips_action_overtime_create(array $p): array
 {
     $user = elips_self_service_user();
+    if ($frozen = elips_presensi_freeze_error()) {
+        return $frozen;
+    }
     $date = elips_self_date((string) ($p['workDate'] ?? ''));
     if (!$date) {
         return elips_fail('Tanggal lembur wajib diisi dengan benar.');
@@ -259,7 +272,7 @@ function elips_action_overtime_create(array $p): array
 
     $db = elips_db();
     $stmt = $db->prepare(
-        "SELECT COUNT(*) FROM staff_overtime_requests
+        "SELECT COUNT(*) FROM " . elips_pt('staff_overtime_requests') . "
          WHERE user_id = ? AND work_date = ? AND status IN ('pending', 'approved') AND start_time < ? AND end_time > ?"
     );
     $stmt->execute([(int) $user['id'], $date->format('Y-m-d'), $endText, $startText]);
@@ -268,20 +281,23 @@ function elips_action_overtime_create(array $p): array
     }
 
     $stmt = $db->prepare(
-        'INSERT INTO staff_overtime_requests (user_id, work_date, start_time, end_time, minutes, reason) VALUES (?, ?, ?, ?, ?, ?)'
+        'INSERT INTO ' . elips_pt('staff_overtime_requests') . ' (user_id, work_date, start_time, end_time, minutes, reason) VALUES (?, ?, ?, ?, ?, ?)'
     );
     $stmt->execute([(int) $user['id'], $date->format('Y-m-d'), $startText, $endText, $minutes, $reason]);
     $id = (int) $db->lastInsertId();
     elips_audit('create', 'overtime_request', $id, $user['name'], 'Mengajukan lembur ' . $minutes . ' menit pada ' . $date->format('Y-m-d') . '.', $user);
-    $row = $db->query('SELECT * FROM staff_overtime_requests WHERE id = ' . $id)->fetch();
+    $row = $db->query('SELECT * FROM ' . elips_pt('staff_overtime_requests') . ' WHERE id = ' . $id)->fetch();
     return elips_ok('Pengajuan lembur terkirim dan menunggu persetujuan.', elips_overtime_public($row));
 }
 
 function elips_action_overtime_cancel(array $p): array
 {
     $user = elips_self_service_user();
+    if ($frozen = elips_presensi_freeze_error()) {
+        return $frozen;
+    }
     $id = (int) ($p['id'] ?? 0);
-    $stmt = elips_db()->prepare("UPDATE staff_overtime_requests SET status = 'cancelled', updated_at = UTC_TIMESTAMP() WHERE id = ? AND user_id = ? AND status = 'pending'");
+    $stmt = elips_db()->prepare("UPDATE " . elips_pt('staff_overtime_requests') . " SET status = 'cancelled', updated_at = UTC_TIMESTAMP() WHERE id = ? AND user_id = ? AND status = 'pending'");
     $stmt->execute([$id, (int) $user['id']]);
     if ($stmt->rowCount() < 1) {
         return elips_fail('Pengajuan tidak ditemukan atau sudah diproses, sehingga tidak bisa dibatalkan.');

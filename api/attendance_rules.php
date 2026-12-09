@@ -102,7 +102,7 @@ function elips_photo_dimension_error(array $imageInfo): ?string
 function elips_attendance_schedule(int $userId, string $date): array
 {
     $cfg = elips_attendance_cfg();
-    $stmt = elips_db()->prepare('SELECT start_time, end_time FROM staff_shifts WHERE user_id = ? AND shift_date = ? LIMIT 1');
+    $stmt = elips_db()->prepare('SELECT start_time, end_time FROM ' . elips_pt('staff_shifts') . ' WHERE user_id = ? AND shift_date = ? LIMIT 1');
     $stmt->execute([$userId, $date]);
     $shift = $stmt->fetch();
     if ($shift) {
@@ -166,7 +166,7 @@ function elips_staff_attendance_summary_data(string $from, string $to, int $user
 
     $att = $db->prepare(
         'SELECT user_id, kind, attendance_date, taken_at, status, late_minutes
-         FROM staff_attendances WHERE attendance_date BETWEEN ? AND ? ORDER BY taken_at'
+         FROM ' . elips_pt('staff_attendances') . ' WHERE attendance_date BETWEEN ? AND ? ORDER BY taken_at'
     );
     $att->execute([$from, $to]);
     $byDay = [];
@@ -177,7 +177,7 @@ function elips_staff_attendance_summary_data(string $from, string $to, int $user
         }
         $byDay[$uid][$r['attendance_date']][$r['kind']] = $r;
     }
-    $shifts = $db->prepare('SELECT user_id, shift_date, start_time FROM staff_shifts WHERE shift_date BETWEEN ? AND ?');
+    $shifts = $db->prepare('SELECT user_id, shift_date, start_time FROM ' . elips_pt('staff_shifts') . ' WHERE shift_date BETWEEN ? AND ?');
     $shifts->execute([$from, $to]);
     $shiftDays = [];
     foreach ($shifts->fetchAll() as $s) {

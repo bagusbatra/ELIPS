@@ -104,7 +104,21 @@ function elips_reset_existing_tables(PDO $db): array
     $rows = $db->query(
         "SELECT TABLE_NAME FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_TYPE = 'BASE TABLE'"
     )->fetchAll(PDO::FETCH_COLUMN);
-    return array_fill_keys(array_map('strval', $rows), true);
+    $existing = array_fill_keys(array_map('strval', $rows), true);
+    // Tabel absensi karyawan dapat berada di database presensi: yang dihitung adalah yang dipakai aplikasi.
+    if (elips_presensi_enabled()) {
+        foreach (ELIPS_PRESENSI_TABLES as $table) {
+            unset($existing[$table]);
+        }
+        $stmt = $db->prepare("SELECT TABLE_NAME FROM information_schema.TABLES WHERE TABLE_SCHEMA = ? AND TABLE_TYPE = 'BASE TABLE'");
+        $stmt->execute([elips_presensi_db_name()]);
+        foreach ($stmt->fetchAll(PDO::FETCH_COLUMN) as $table) {
+            if (in_array((string) $table, ELIPS_PRESENSI_TABLES, true)) {
+                $existing[(string) $table] = true;
+            }
+        }
+    }
+    return $existing;
 }
 
 function elips_reset_count_dir(string $dir): int
@@ -154,7 +168,7 @@ function elips_reset_count_group(PDO $db, array $group, array $existing): array
                 continue;
             }
             $where = $group['where'][$table] ?? '';
-            $rows += (int) $db->query("SELECT COUNT(*) FROM `$table`" . ($where !== '' ? " WHERE $where" : ''))->fetchColumn();
+            $rows += (int) $db->query("SELECT COUNT(*) FROM " . elips_table_ref($table) . ($where !== '' ? " WHERE $where" : ''))->fetchColumn();
         }
     }
     $files = 0;
@@ -271,10 +285,12 @@ function elips_action_system_reset_data(array $p): array
                     continue;
                 }
                 $where = $group['where'][$table] ?? '';
-                $db->exec("DELETE FROM `$table`" . ($where !== '' ? " WHERE $where" : ''));
+                $db->exec("DELETE FROM " . elips_table_ref($table) . ($where !== '' ? " WHERE $where" : ''));
                 $touched[] = $table;
             }
             if (!empty($group['role'])) {
+                // CASCADE tidak berlaku lintas database: bersihkan absensi akun-akun ini lebih dulu.
+                elips_purge_staff_presensi_by_role((string) $group['role']);
                 $del = $db->prepare('DELETE FROM users WHERE role = ?');
                 $del->execute([$group['role']]);
                 $touched[] = 'users';
