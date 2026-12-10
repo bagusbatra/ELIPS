@@ -111,27 +111,75 @@ function elips_invoice_create(array $d): int
     return $id;
 }
 
-/** Nomor siswa berikutnya (EC-000001, ...). Wajib dipanggil dalam transaksi. */
-function elips_assign_student_number(int $invoiceId): void
+/**
+ * Rapikan nomor siswa yang diketik manual. Kosong = otomatis (kembalikan '').
+ * Huruf besar, tanpa spasi, 3-20 karakter: huruf/angka serta . _ / -
+ */
+function elips_student_number_normalize($raw): string
+{
+    $value = strtoupper(trim((string) $raw));
+    if ($value === '') {
+        return '';
+    }
+    if (!preg_match('/^[A-Z0-9][A-Z0-9._\/-]{2,19}$/', $value)) {
+        throw new ElipsError('Nomor siswa manual harus 3-20 karakter: huruf, angka, titik, garis miring, atau tanda hubung (tanpa spasi).');
+    }
+    return $value;
+}
+
+/** Pastikan nomor belum dipakai tagihan lain. */
+function elips_student_number_assert_free(string $number, int $exceptInvoiceId): void
+{
+    $stmt = elips_db()->prepare('SELECT id FROM invoices WHERE student_number = ? AND id <> ? LIMIT 1');
+    $stmt->execute([$number, $exceptInvoiceId]);
+    if ($stmt->fetchColumn() !== false) {
+        throw new ElipsError('Nomor siswa ' . $number . ' sudah dipakai siswa lain.');
+    }
+}
+
+/**
+ * Terbitkan nomor siswa untuk tagihan yang baru lunas. Wajib dalam transaksi.
+ * $manual kosong: otomatis EC-xxxxxx (melewati nomor yang sudah dipakai secara manual).
+ * $manual terisi: nomor itu yang dipakai; penghitung otomatis tidak ikut bertambah.
+ */
+function elips_assign_student_number(int $invoiceId, string $manual = ''): void
 {
     $db = elips_db();
     $stmt = $db->prepare('SELECT student_number FROM invoices WHERE id = ? FOR UPDATE');
     $stmt->execute([$invoiceId]);
     $current = $stmt->fetchColumn();
     if ($current !== false && $current !== null && $current !== '') {
+        if ($manual !== '' && $manual !== $current) {
+            throw new ElipsError('Tagihan ini sudah bernomor ' . $current . '. Gunakan tombol Ubah nomor untuk menggantinya.');
+        }
+        return;
+    }
+    if ($manual !== '') {
+        elips_student_number_assert_free($manual, $invoiceId);
+        $db->prepare('UPDATE invoices SET student_number = ?, number_seq = NULL, number_manual = 1 WHERE id = ?')
+            ->execute([$manual, $invoiceId]);
         return;
     }
     $seq = (int) $db->query("SELECT value FROM counters WHERE name = 'student_number' FOR UPDATE")->fetchColumn();
-    $seq++;
+    $check = $db->prepare('SELECT 1 FROM invoices WHERE student_number = ? LIMIT 1');
+    do {
+        $seq++;
+        $candidate = sprintf('EC-%06d', $seq);
+        $check->execute([$candidate]);
+        $taken = $check->fetchColumn() !== false;
+    } while ($taken);
     $db->prepare("UPDATE counters SET value = ? WHERE name = 'student_number'")->execute([$seq]);
-    $db->prepare('UPDATE invoices SET student_number = ?, number_seq = ? WHERE id = ?')
-        ->execute([sprintf('EC-%06d', $seq), $seq, $invoiceId]);
+    $db->prepare('UPDATE invoices SET student_number = ?, number_seq = ?, number_manual = 0 WHERE id = ?')
+        ->execute([$candidate, $seq, $invoiceId]);
 }
 
-/** Hitung ulang status tagihan dari pembayaran terverifikasi. Mengunci baris tagihan. */
-function elips_invoice_recalc(int $invoiceId): array
+/**
+ * Hitung ulang status tagihan dari pembayaran terverifikasi. Mengunci baris tagihan.
+ * $manualNumber hanya berlaku bila hasilnya lunas; selain itu ditolak (transaksi dibatalkan).
+ */
+function elips_invoice_recalc(int $invoiceId, string $manualNumber = ''): array
 {
-    return elips_tx(static function () use ($invoiceId): array {
+    return elips_tx(static function () use ($invoiceId, $manualNumber): array {
         $db = elips_db();
         $stmt = $db->prepare('SELECT * FROM invoices WHERE id = ? FOR UPDATE');
         $stmt->execute([$invoiceId]);
@@ -145,10 +193,13 @@ function elips_invoice_recalc(int $invoiceId): array
         $due = round((float) $inv['amount_due'], 2);
 
         $status = $paid >= $due ? 'paid' : ($paid > 0 ? 'partial' : 'unpaid');
+        if ($manualNumber !== '' && $status !== 'paid') {
+            throw new ElipsError('Nomor siswa manual hanya bisa diisi bila pembayaran ini melunasi tagihan.');
+        }
         if ($status === 'paid') {
             $db->prepare('UPDATE invoices SET status = ?, paid_at = COALESCE(paid_at, UTC_TIMESTAMP()), updated_at = UTC_TIMESTAMP() WHERE id = ?')
                 ->execute([$status, $invoiceId]);
-            elips_assign_student_number($invoiceId);
+            elips_assign_student_number($invoiceId, $manualNumber);
         } else {
             // Pembayaran dibatalkan setelah lunas: kosongkan paid_at supaya lunas berikutnya bertanggal baru.
             $db->prepare('UPDATE invoices SET status = ?, paid_at = NULL, updated_at = UTC_TIMESTAMP() WHERE id = ?')
@@ -195,6 +246,7 @@ function elips_invoice_public(array $r): array
         'branchId' => isset($r['branch_id']) && $r['branch_id'] !== null ? (int) $r['branch_id'] : null,
         'branchName' => (string) ($r['branch_name'] ?? ''),
         'studentNumber' => (string) ($r['student_number'] ?? ''),
+        'studentNumberManual' => !empty($r['number_manual']),
         'paidAt' => elips_iso($r['paid_at'] ?? null),
         'createdAt' => elips_iso($r['created_at']),
     ];
@@ -713,15 +765,16 @@ function elips_action_payment_record(array $p): array
     $amount = elips_payment_parse_amount($p['amount'] ?? 0);
     if ($amount <= 0) return elips_fail('Nominal pembayaran harus lebih dari 0.');
     [$method, $paidDate, $note] = elips_payment_common_fields($p);
+    $manual = elips_student_number_normalize($p['studentNumber'] ?? '');
 
-    $result = elips_tx(static function () use ($invoiceId, $amount, $method, $paidDate, $note, $actor): array {
+    $result = elips_tx(static function () use ($invoiceId, $amount, $method, $paidDate, $note, $actor, $manual): array {
         [$inv, $remaining] = elips_invoice_lock_remaining($invoiceId);
         if ($remaining <= 0) throw new ElipsError('Tagihan ini sudah lunas.');
         if ($amount > $remaining) {
             throw new ElipsError('Nominal melebihi sisa tagihan (maksimal ' . number_format($remaining, 0, ',', '.') . '). Gunakan tombol Lunas Pembayaran untuk melunasi sisanya.');
         }
         $id = elips_payment_insert_verified($invoiceId, $amount, $method, $paidDate, $note, $actor);
-        return ['id' => $id, 'calc' => elips_invoice_recalc($invoiceId), 'inv' => $inv];
+        return ['id' => $id, 'calc' => elips_invoice_recalc($invoiceId, $manual), 'inv' => $inv];
     });
 
     elips_audit('create', 'payment', $result['id'], (string) $result['inv']['course_title'],
@@ -736,12 +789,13 @@ function elips_action_payment_mark_paid(array $p): array
     elips_migrate_activation_schema();
     $invoiceId = (int) ($p['invoiceId'] ?? 0);
     [$method, $paidDate, $note] = elips_payment_common_fields($p);
+    $manual = elips_student_number_normalize($p['studentNumber'] ?? '');
 
-    $result = elips_tx(static function () use ($invoiceId, $method, $paidDate, $note, $actor): array {
+    $result = elips_tx(static function () use ($invoiceId, $method, $paidDate, $note, $actor, $manual): array {
         [$inv, $remaining] = elips_invoice_lock_remaining($invoiceId);
         if ($remaining <= 0) throw new ElipsError('Tagihan ini sudah lunas.');
         $id = elips_payment_insert_verified($invoiceId, $remaining, $method, $paidDate, $note !== '' ? $note : 'Pelunasan', $actor);
-        return ['id' => $id, 'amount' => $remaining, 'calc' => elips_invoice_recalc($invoiceId), 'inv' => $inv];
+        return ['id' => $id, 'amount' => $remaining, 'calc' => elips_invoice_recalc($invoiceId, $manual), 'inv' => $inv];
     });
 
     elips_audit('update', 'invoice', $invoiceId, (string) $result['inv']['course_title'],
@@ -761,12 +815,14 @@ function elips_action_payment_verify(array $p): array
     if ($decision === 'reject' && $reason === '') return elips_fail('Alasan penolakan wajib diisi.');
     if (mb_strlen($reason) > 500) return elips_fail('Alasan maksimal 500 karakter.');
 
+    $manual = $decision === 'approve' ? elips_student_number_normalize($p['studentNumber'] ?? '') : '';
+
     $stmt = elips_db()->prepare('SELECT invoice_id FROM payments WHERE id = ? LIMIT 1');
     $stmt->execute([$paymentId]);
     $invoiceId = (int) $stmt->fetchColumn();
     if ($invoiceId <= 0) return elips_fail('Pembayaran tidak ditemukan.');
 
-    $summary = elips_tx(static function () use ($paymentId, $invoiceId, $decision, $reason, $p, $actor): string {
+    $summary = elips_tx(static function () use ($paymentId, $invoiceId, $decision, $reason, $p, $actor, $manual): string {
         [$inv, $remaining] = elips_invoice_lock_remaining($invoiceId);
         $db = elips_db();
         $stmt = $db->prepare('SELECT * FROM payments WHERE id = ? FOR UPDATE');
@@ -793,12 +849,56 @@ function elips_action_payment_verify(array $p): array
         }
         $db->prepare("UPDATE payments SET status = 'verified', amount = ?, note = ?, verified_by = ?, verified_at = UTC_TIMESTAMP(), updated_at = UTC_TIMESTAMP() WHERE id = ?")
             ->execute([$amount, mb_substr($note, 0, 500), (int) $actor['id'], $paymentId]);
-        elips_invoice_recalc($invoiceId);
+        elips_invoice_recalc($invoiceId, $manual);
         return 'Menyetujui bukti pembayaran #' . $paymentId . ' sebesar Rp ' . number_format($amount, 0, ',', '.') . '.';
     });
 
     elips_audit($decision === 'approve' ? 'approve' : 'reject', 'payment', $paymentId, 'Tagihan #' . $invoiceId, $summary, $actor);
     return elips_ok($decision === 'approve' ? 'Pembayaran disetujui.' : 'Pembayaran ditolak.', elips_payment_invoice_payload($invoiceId));
+}
+
+/**
+ * Isi atau ubah nomor siswa pada tagihan yang sudah lunas (mis. program gratis yang langsung
+ * bernomor otomatis, atau nomor lama yang perlu diganti). Kosong = pakai nomor otomatis berikutnya.
+ */
+function elips_action_payment_set_number(array $p): array
+{
+    $actor = elips_require_finance_access();
+    elips_migrate_activation_schema();
+    $invoiceId = (int) ($p['invoiceId'] ?? 0);
+    $manual = elips_student_number_normalize($p['studentNumber'] ?? '');
+
+    $result = elips_tx(static function () use ($invoiceId, $manual): array {
+        $db = elips_db();
+        $stmt = $db->prepare('SELECT * FROM invoices WHERE id = ? FOR UPDATE');
+        $stmt->execute([$invoiceId]);
+        $inv = $stmt->fetch();
+        if (!$inv) {
+            throw new ElipsError('Tagihan tidak ditemukan.');
+        }
+        if ($inv['status'] !== 'paid') {
+            throw new ElipsError('Nomor siswa hanya bisa diatur setelah tagihan lunas.');
+        }
+        $old = (string) ($inv['student_number'] ?? '');
+        if ($manual === '') {
+            // Kembali ke otomatis: kosongkan lalu terbitkan nomor berikutnya.
+            $db->prepare('UPDATE invoices SET student_number = NULL, number_seq = NULL, number_manual = 0 WHERE id = ?')->execute([$invoiceId]);
+            elips_assign_student_number($invoiceId);
+        } elseif ($manual !== $old) {
+            elips_student_number_assert_free($manual, $invoiceId);
+            $db->prepare('UPDATE invoices SET student_number = ?, number_seq = NULL, number_manual = 1, updated_at = UTC_TIMESTAMP() WHERE id = ?')
+                ->execute([$manual, $invoiceId]);
+        }
+        $stmt = $db->prepare('SELECT student_number FROM invoices WHERE id = ?');
+        $stmt->execute([$invoiceId]);
+        return ['old' => $old, 'new' => (string) $stmt->fetchColumn(), 'title' => (string) $inv['course_title']];
+    });
+
+    if ($result['old'] !== $result['new']) {
+        elips_audit('update', 'invoice', $invoiceId, $result['title'],
+            'Mengubah nomor siswa tagihan #' . $invoiceId . ' dari ' . ($result['old'] ?: '-') . ' menjadi ' . $result['new'] . '.', $actor);
+    }
+    return elips_ok($result['old'] === $result['new'] ? 'Nomor siswa tidak berubah.' : 'Nomor siswa disimpan: ' . $result['new'] . '.', elips_payment_invoice_payload($invoiceId));
 }
 
 /** Batalkan pembayaran terverifikasi (tidak dihapus; alasan wajib). */

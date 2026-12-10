@@ -930,6 +930,53 @@ $freeInv = $pdo->query("SELECT * FROM invoices WHERE student_id = " . (int) ($re
 t('program gratis: tagihan langsung lunas & bernomor', ($freeInv['status'] ?? '') === 'paid' && preg_match('/^EC-\d{6}$/', (string) ($freeInv['student_number'] ?? '')) === 1);
 $pdo->exec("UPDATE courses SET price = 1000000, discount_price = 0 WHERE id = 1");
 
+// Nomor siswa manual (opsional) di semua jalur menjadi lunas
+$mkInv = static function () use ($pdo, $studentId): int {
+    $pdo->prepare("INSERT INTO invoices (student_id, course_id, course_title, class_name, amount_due, status, created_at)
+                   VALUES (?, 1, 'Uji Nomor Manual', 'Kelas Uji', 100000, 'unpaid', UTC_TIMESTAMP())")->execute([$studentId]);
+    return (int) $pdo->lastInsertId();
+};
+$payCount = static fn (int $id): int => (int) $pdo->query("SELECT COUNT(*) FROM payments WHERE invoice_id = $id")->fetchColumn();
+$numOf = static fn (int $id): ?string => ($v = $pdo->query("SELECT student_number FROM invoices WHERE id = $id")->fetchColumn()) === false ? null : ($v === null ? null : (string) $v);
+$mA = $mkInv(); $mB = $mkInv(); $mC = $mkInv(); $mD = $mkInv();
+$res = $adm->api('payment.record', ['invoiceId' => $mA, 'amount' => 40000, 'method' => 'tunai', 'studentNumber' => 'MAN-001']);
+t('nomor manual ditolak bila pembayaran belum melunasi (dibatalkan total)', empty($res['ok']) && $payCount($mA) === 0 && $numOf($mA) === null, $res['message'] ?? '');
+$res = $adm->api('payment.markPaid', ['invoiceId' => $mA, 'studentNumber' => 'ab c']);
+t('nomor manual berformat salah ditolak', empty($res['ok']) && $payCount($mA) === 0, $res['message'] ?? '');
+$res = $adm->api('payment.markPaid', ['invoiceId' => $mA, 'studentNumber' => '  man-001 ']);
+t('Lunas Pembayaran dengan nomor manual (dirapikan huruf besar)', !empty($res['ok']) && ($res['data']['studentNumber'] ?? '') === 'MAN-001' && !empty($res['data']['studentNumberManual']), $res['message'] ?? '');
+t('nomor manual tidak memakai penghitung otomatis', $pdo->query("SELECT number_seq FROM invoices WHERE id = $mA")->fetchColumn() === null);
+$res = $adm->api('payment.markPaid', ['invoiceId' => $mB, 'studentNumber' => 'MAN-001']);
+t('nomor manual yang sudah dipakai ditolak, tagihan tetap belum lunas', empty($res['ok']) && $payCount($mB) === 0 && $pdo->query("SELECT status FROM invoices WHERE id = $mB")->fetchColumn() === 'unpaid', $res['message'] ?? '');
+t('nomor manual ditolak untuk peserta', empty($stu->api('payment.markPaid', ['invoiceId' => $mB, 'studentNumber' => 'MAN-777'])['ok']));
+$cur = (int) $pdo->query("SELECT value FROM counters WHERE name = 'student_number'")->fetchColumn();
+$clash = sprintf('EC-%06d', $cur + 1);
+$pdo->prepare("INSERT INTO payments (invoice_id, amount, method, paid_date, status, source, submitted_by, created_at) VALUES (?, 100000, 'transfer', CURDATE(), 'pending', 'student', ?, UTC_TIMESTAMP())")->execute([$mB, $studentId]);
+$pendB = (int) $pdo->lastInsertId();
+$res = $keuC->api('payment.verify', ['paymentId' => $pendB, 'decision' => 'approve', 'amount' => 100000, 'studentNumber' => strtolower($clash)]);
+t('verifikasi bukti dengan nomor manual berpola EC (oleh Keuangan)', !empty($res['ok']) && ($res['data']['studentNumber'] ?? '') === $clash, $res['message'] ?? '');
+$res = $adm->api('payment.markPaid', ['invoiceId' => $mC]);
+$autoC = (string) ($res['data']['studentNumber'] ?? '');
+t('nomor otomatis melewati nomor manual yang bentrok', $autoC === sprintf('EC-%06d', $cur + 2) && empty($res['data']['studentNumberManual']), "$autoC vs $clash");
+t('penghitung mengikuti nomor otomatis terakhir', (int) $pdo->query("SELECT value FROM counters WHERE name = 'student_number'")->fetchColumn() === $cur + 2);
+$res = $adm->api('payment.record', ['invoiceId' => $mD, 'amount' => 100000, 'method' => 'tunai', 'studentNumber' => 'MAN-002']);
+t('Catat pembayaran yang melunasi dengan nomor manual', !empty($res['ok']) && ($res['data']['studentNumber'] ?? '') === 'MAN-002', $res['message'] ?? '');
+// Ubah nomor setelah lunas
+$mE = $mkInv();
+t('ubah nomor ditolak untuk tagihan belum lunas', empty($adm->api('payment.setNumber', ['invoiceId' => $mE, 'studentNumber' => 'MAN-003'])['ok']));
+t('ubah nomor ditolak untuk peserta', empty($stu->api('payment.setNumber', ['invoiceId' => $mD, 'studentNumber' => 'MAN-009'])['ok']));
+t('ubah nomor ditolak bila bentrok', empty($adm->api('payment.setNumber', ['invoiceId' => $mD, 'studentNumber' => 'MAN-001'])['ok']));
+$res = $adm->api('payment.setNumber', ['invoiceId' => (int) $freeInv['id'], 'studentNumber' => 'gratis-01']);
+t('nomor otomatis program gratis dapat diganti manual', !empty($res['ok']) && ($res['data']['studentNumber'] ?? '') === 'GRATIS-01' && !empty($res['data']['studentNumberManual']), $res['message'] ?? '');
+$res = $keuC->api('payment.setNumber', ['invoiceId' => (int) $freeInv['id'], 'studentNumber' => '']);
+$backNum = (string) ($res['data']['studentNumber'] ?? '');
+t('kosongkan nomor = terbit nomor otomatis berikutnya', !empty($res['ok']) && (int) substr($backNum, 3) === $cur + 3 && empty($res['data']['studentNumberManual']), $res['message'] ?? '');
+t('audit perubahan nomor siswa tercatat', (int) $pdo->query("SELECT COUNT(*) FROM audit_logs WHERE entity = 'invoice' AND detail LIKE '%nomor siswa%'")->fetchColumn() >= 2);
+t('nomor siswa tetap unik setelah semua uji nomor manual', (int) $pdo->query("SELECT COUNT(*) FROM invoices WHERE student_number IS NOT NULL")->fetchColumn()
+    === (int) $pdo->query("SELECT COUNT(DISTINCT student_number) FROM invoices WHERE student_number IS NOT NULL")->fetchColumn());
+t('halaman Pembayaran memuat input nomor manual', strpos($adm->get('/admin/payments.php')['body'], 'id="finNumber"') !== false);
+t('payments.js memanggil payment.setNumber dan mengirim studentNumber', ($js = (string) @file_get_contents($root . '/assets/js/pages/finance/payments.js')) !== '' && strpos($js, 'payment.setNumber') !== false && strpos($js, 'studentNumber') !== false);
+
 // Hapus pengguna yang punya tagihan ditolak
 $res = $adm->api('user.delete', ['id' => $studentId]);
 t('pengguna dengan tagihan tidak bisa dihapus', empty($res['ok']) && (int) $pdo->query("SELECT COUNT(*) FROM users WHERE id = $studentId")->fetchColumn() === 1, $res['message'] ?? '');

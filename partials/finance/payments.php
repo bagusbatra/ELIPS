@@ -118,6 +118,17 @@ $payGlass = (($page['body_class'] ?? '') === 'dash-glass');
                             <div class="pay-steps" id="finSteps"></div>
                             <div id="finFocus"></div>
                             <div class="pay-kvs" id="finSummary"></div>
+                            <div id="finNumberWrap" hidden>
+                                <h3 class="pay-h3">Nomor siswa</h3 class="pay-h3">
+                                <p class="form-hint">Isi atau ganti nomor siswa untuk tagihan yang sudah lunas. Kosongkan lalu simpan untuk memakai nomor otomatis berikutnya.</p>
+                                <div class="fin-form-grid">
+                                    <div class="form-group">
+                                        <label class="form-label" for="finSetNumber">No. siswa <span id="finNumberTag"></span></label>
+                                        <input class="form-input" type="text" id="finSetNumber" maxlength="20" autocomplete="off">
+                                    </div>
+                                </div>
+                                <div class="fin-actions"><button class="btn btn-outline" type="button" id="finSetNumberBtn"><i class="bi bi-person-vcard"></i> Simpan nomor siswa</button></div>
+                            </div>
                             <h3 class="pay-h3">Riwayat pembayaran</h3>
                             <div id="finPayments"></div>
                             <div class="pay-record" id="finRecordWrap">
@@ -140,12 +151,16 @@ $payGlass = (($page['body_class'] ?? '') === 'dash-glass');
                                         <label class="form-label" for="finNote">Catatan</label>
                                         <input class="form-input" type="text" id="finNote" maxlength="500">
                                     </div>
+                                    <div class="form-group">
+                                        <label class="form-label" for="finNumber">No. siswa manual (opsional)</label>
+                                        <input class="form-input" type="text" id="finNumber" maxlength="20" autocomplete="off" placeholder="kosong = otomatis EC-xxxxxx">
+                                    </div>
                                 </div>
                                 <div class="fin-actions">
                                     <button class="btn btn-outline" type="button" id="finRecordBtn"><i class="bi bi-plus-circle"></i> Catat pembayaran</button>
                                     <button class="btn btn-primary" type="button" id="finPaidBtn"><i class="bi bi-check2-circle"></i> Lunas Pembayaran</button>
                                 </div>
-                                <div class="form-hint">“Lunas Pembayaran” mencatat seluruh sisa tagihan sebagai terbayar dan menerbitkan nomor siswa.</div>
+                                <div class="form-hint">“Lunas Pembayaran” mencatat seluruh sisa tagihan sebagai terbayar dan menerbitkan nomor siswa. Nomor manual hanya dipakai bila pembayaran ini melunasi tagihan.</div>
                             </div>
                         </div>
                     </div>
@@ -250,6 +265,17 @@ $payGlass = (($page['body_class'] ?? '') === 'dash-glass');
                 <p class="reg-inline-error" id="finError" role="alert" hidden></p>
                 <div class="fin-summary" id="finSummary"></div>
 
+                <div id="finNumberWrap" hidden>
+                    <h3 class="fin-h3">Nomor siswa</h3 class="fin-h3">
+                    <p class="form-hint">Isi atau ganti nomor siswa untuk tagihan yang sudah lunas. Kosongkan lalu simpan untuk memakai nomor otomatis berikutnya.</p>
+                    <div class="fin-form-grid">
+                        <div class="form-group">
+                            <label class="form-label" for="finSetNumber">No. siswa <span id="finNumberTag"></span></label>
+                            <input class="form-input" type="text" id="finSetNumber" maxlength="20" autocomplete="off">
+                        </div>
+                    </div>
+                    <div class="fin-actions"><button class="btn btn-outline" type="button" id="finSetNumberBtn"><i class="bi bi-person-vcard"></i> Simpan nomor siswa</button></div>
+                </div>
                 <h3 class="fin-h3">Riwayat pembayaran</h3>
                 <div id="finPayments"></div>
 
@@ -273,12 +299,16 @@ $payGlass = (($page['body_class'] ?? '') === 'dash-glass');
                             <label class="form-label" for="finNote">Catatan</label>
                             <input class="form-input" type="text" id="finNote" maxlength="500">
                         </div>
+                        <div class="form-group">
+                            <label class="form-label" for="finNumber">No. siswa manual (opsional)</label>
+                            <input class="form-input" type="text" id="finNumber" maxlength="20" autocomplete="off" placeholder="kosong = otomatis EC-xxxxxx">
+                        </div>
                     </div>
                     <div class="fin-actions">
                         <button class="btn btn-outline" type="button" id="finRecordBtn"><i class="bi bi-plus-circle"></i> Catat pembayaran</button>
                         <button class="btn btn-primary" type="button" id="finPaidBtn"><i class="bi bi-check2-circle"></i> Lunas Pembayaran</button>
                     </div>
-                    <div class="form-hint">“Lunas Pembayaran” mencatat seluruh sisa tagihan sebagai terbayar dan menerbitkan nomor siswa.</div>
+                    <div class="form-hint">“Lunas Pembayaran” mencatat seluruh sisa tagihan sebagai terbayar dan menerbitkan nomor siswa. Nomor manual hanya dipakai bila pembayaran ini melunasi tagihan.</div>
                 </div>
             </div>
         </div>
@@ -302,6 +332,11 @@ $payGlass = (($page['body_class'] ?? '') === 'dash-glass');
                         <label class="form-label" for="finActionAmount">Nominal yang disetujui (Rp)</label>
                         <input class="form-input" type="text" inputmode="numeric" id="finActionAmount">
                         <div class="form-hint">Ubah bila nominal di bukti berbeda dari yang diisi siswa.</div>
+                    </div>
+                    <div class="form-group" id="finActionNumberGroup">
+                        <label class="form-label" for="finActionNumber">No. siswa manual (opsional)</label>
+                        <input class="form-input" type="text" id="finActionNumber" maxlength="20" autocomplete="off" placeholder="kosong = otomatis EC-xxxxxx">
+                        <div class="form-hint">Dipakai hanya bila persetujuan ini melunasi tagihan.</div>
                     </div>
                     <div class="form-group" id="finActionReasonGroup">
                         <label class="form-label" for="finActionReason" id="finActionReasonLabel">Alasan</label>

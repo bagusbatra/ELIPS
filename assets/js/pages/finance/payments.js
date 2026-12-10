@@ -415,6 +415,8 @@ document.addEventListener('DOMContentLoaded', function () {
             + '<div class="pay-focus-grid">' + proof + '<div><div class="crs-kvs">' + meta + '</div>'
             + '<div class="form-group"><label class="form-label" for="finQuickAmount">Nominal disetujui (Rp)</label>'
             + '<input class="form-input" type="text" inputmode="numeric" id="finQuickAmount" value="' + Math.round(p.amount) + '"></div>'
+            + (current && current.studentNumber ? '' : '<div class="form-group"><label class="form-label" for="finQuickNumber">No. siswa manual (opsional)</label>'
+            + '<input class="form-input" type="text" id="finQuickNumber" maxlength="20" autocomplete="off" placeholder="kosong = otomatis EC-xxxxxx"></div>')
             + '<div class="fin-actions"><button class="btn btn-primary" type="button" data-quick="' + p.id + '"><i class="bi bi-check-lg"></i> Setujui</button>'
             + '<button class="btn btn-outline" type="button" data-reject="' + p.id + '"><i class="bi bi-x-lg"></i> Tolak</button></div></div></div></div>';
     }
@@ -448,7 +450,11 @@ document.addEventListener('DOMContentLoaded', function () {
         $('finDate').value = new Date().toISOString().slice(0, 10);
         $('finAmount').value = '';
         $('finNote').value = '';
+        $('finNumber').value = '';
         $('finRecordWrap').hidden = i.remaining <= 0;
+        $('finNumberWrap').hidden = i.status !== 'paid';
+        $('finSetNumber').value = i.studentNumber || '';
+        $('finNumberTag').textContent = i.studentNumber ? (i.studentNumberManual ? '(manual)' : '(otomatis)') : '';
 
         var rows = focus ? list.filter(function (p) { return p.id !== focus.id; }) : list;
         $('finPayments').innerHTML = rows.length ? rows.map(paymentHtml).join('') : '<div class="fin-empty">' + (focus ? 'Tidak ada pembayaran lain.' : 'Belum ada pembayaran.') + '</div>';
@@ -497,15 +503,24 @@ document.addEventListener('DOMContentLoaded', function () {
         if (!amount) { setError('finError', 'Isi nominal pembayaran.'); return; }
         applyInvoiceResult(ELIPS.api.call('payment.record', {
             invoiceId: current.id, amount: amount, method: $('finMethod').value,
-            paidDate: $('finDate').value, note: $('finNote').value.trim()
+            paidDate: $('finDate').value, note: $('finNote').value.trim(), studentNumber: $('finNumber').value.trim()
         }));
     });
 
     on('finPaidBtn', 'click', function () {
-        if (!window.confirm('Catat sisa tagihan ' + rp(current.remaining) + ' sebagai LUNAS? Nomor siswa akan diterbitkan.')) return;
+        var manual = $('finNumber').value.trim();
+        if (!window.confirm('Catat sisa tagihan ' + rp(current.remaining) + ' sebagai LUNAS? '
+            + (manual ? 'Nomor siswa: ' + manual.toUpperCase() + ' (manual).' : 'Nomor siswa akan diterbitkan otomatis.'))) return;
         applyInvoiceResult(ELIPS.api.call('payment.markPaid', {
-            invoiceId: current.id, method: $('finMethod').value, paidDate: $('finDate').value, note: $('finNote').value.trim()
+            invoiceId: current.id, method: $('finMethod').value, paidDate: $('finDate').value,
+            note: $('finNote').value.trim(), studentNumber: manual
         }));
+    });
+
+    on('finSetNumberBtn', 'click', function () {
+        var value = $('finSetNumber').value.trim();
+        if (!value && !window.confirm('Kosongkan nomor? Sistem akan menerbitkan nomor otomatis berikutnya.')) return;
+        applyInvoiceResult(ELIPS.api.call('payment.setNumber', { invoiceId: current.id, studentNumber: value }));
     });
 
     // ---------- Setujui / tolak / batalkan ----------
@@ -521,6 +536,8 @@ document.addEventListener('DOMContentLoaded', function () {
         $('finActionReasonGroup').hidden = type === 'approve';
         $('finActionReason').value = '';
         $('finActionAmount').value = type === 'approve' ? String(Math.round(payment.amount)) : '';
+        $('finActionNumberGroup').hidden = type !== 'approve' || !!current.studentNumber;
+        $('finActionNumber').value = '';
         var titles = { approve: 'Setujui Pembayaran', reject: 'Tolak Pembayaran', void: 'Batalkan Pembayaran' };
         $('finActionTitle').textContent = titles[type];
         $('finActionSubtitle').textContent = rp(payment.amount) + ' — ' + current.studentName;
@@ -539,7 +556,7 @@ document.addEventListener('DOMContentLoaded', function () {
         if (action.type === 'approve') {
             var amount = parseAmount($('finActionAmount').value);
             if (!amount) { setError('finActionError', 'Isi nominal yang disetujui.'); return; }
-            result = ELIPS.api.call('payment.verify', { paymentId: p.id, decision: 'approve', amount: amount });
+            result = ELIPS.api.call('payment.verify', { paymentId: p.id, decision: 'approve', amount: amount, studentNumber: $('finActionNumber').value.trim() });
         } else if (action.type === 'reject') {
             result = ELIPS.api.call('payment.verify', { paymentId: p.id, decision: 'reject', reason: $('finActionReason').value.trim() });
         } else {
@@ -559,7 +576,7 @@ document.addEventListener('DOMContentLoaded', function () {
         if (btn.hasAttribute('data-quick')) {
             var amount = parseAmount($('finQuickAmount').value);
             if (!amount) { setError('finError', 'Isi nominal yang disetujui.'); return; }
-            applyInvoiceResult(ELIPS.api.call('payment.verify', { paymentId: Number(btn.getAttribute('data-quick')), decision: 'approve', amount: amount }));
+            applyInvoiceResult(ELIPS.api.call('payment.verify', { paymentId: Number(btn.getAttribute('data-quick')), decision: 'approve', amount: amount, studentNumber: $('finQuickNumber') ? $('finQuickNumber').value.trim() : '' }));
             return;
         }
         var type = btn.hasAttribute('data-approve') ? 'approve' : btn.hasAttribute('data-reject') ? 'reject' : btn.hasAttribute('data-void') ? 'void' : '';

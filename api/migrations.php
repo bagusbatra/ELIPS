@@ -204,9 +204,10 @@ function elips_migrate_is_current(PDO $db): bool
     $cols = (int) $db->query(
         "SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE()
          AND ((TABLE_NAME = 'users' AND COLUMN_NAME = 'phone_norm')
-           OR (TABLE_NAME = 'course_registrations' AND COLUMN_NAME = 'enrollment_id'))"
+           OR (TABLE_NAME = 'course_registrations' AND COLUMN_NAME = 'enrollment_id')
+           OR (TABLE_NAME = 'invoices' AND COLUMN_NAME = 'number_manual'))"
     )->fetchColumn();
-    if ($cols !== 2) {
+    if ($cols !== 3) {
         return false;
     }
     $type = (string) $db->query(
@@ -300,6 +301,7 @@ CREATE TABLE IF NOT EXISTS `invoices` (
     `status` ENUM('unpaid', 'partial', 'paid') NOT NULL DEFAULT 'unpaid',
     `student_number` VARCHAR(20) NULL,
     `number_seq` INT UNSIGNED NULL,
+    `number_manual` TINYINT(1) NOT NULL DEFAULT 0,
     `paid_at` DATETIME NULL,
     `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     `updated_at` DATETIME NULL,
@@ -316,6 +318,10 @@ CREATE TABLE IF NOT EXISTS `invoices` (
     CONSTRAINT `fk_invoices_enrollment` FOREIGN KEY (`enrollment_id`) REFERENCES `enrollments` (`id`) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
 SQL);
+
+    if (!elips_migrate_has_column($db, 'invoices', 'number_manual')) {
+        $db->exec('ALTER TABLE invoices ADD COLUMN number_manual TINYINT(1) NOT NULL DEFAULT 0 AFTER number_seq');
+    }
 
     $db->exec(<<<'SQL'
 CREATE TABLE IF NOT EXISTS `payments` (

@@ -159,6 +159,8 @@ function elips_dispatch_core(string $action, array $payload): array
             return elips_action_payment_verify($payload);
         case 'payment.void':
             return elips_action_payment_void($payload);
+        case 'payment.setNumber':
+            return elips_action_payment_set_number($payload);
         case 'payment.settings.get':
             return elips_action_payment_settings_get($payload);
         case 'payment.settings.save':
