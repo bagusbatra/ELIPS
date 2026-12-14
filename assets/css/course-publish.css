@@ -9,8 +9,11 @@
 
 /* ---------- Kepala ---------- */
 .cpb-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 1rem; margin-bottom: 1.5rem; }
-.cpb-crumb { display: inline-flex; align-items: center; gap: .375rem; margin-bottom: .375rem; font-size: .8125rem; font-weight: 500; color: var(--text-secondary); text-decoration: none; }
+.cpb-breadcrumb { display: inline-flex; align-items: center; gap: .5rem; margin-bottom: .375rem; font-size: .8125rem; }
+.cpb-crumb { display: inline-flex; align-items: center; gap: .375rem; font-weight: 500; color: var(--text-secondary); text-decoration: none; }
 .cpb-crumb:hover { color: var(--primary-dark); }
+.cpb-breadcrumb-sep { color: var(--text-light); font-size: .6875rem; line-height: 1; display: inline-flex; align-items: center; }
+.cpb-breadcrumb-current { color: var(--text-primary); font-weight: 600; }
 .cpb-title { display: flex; flex-wrap: wrap; align-items: center; gap: .625rem; font-size: 1.75rem; font-weight: 700; letter-spacing: -.015em; line-height: 1.2; }
 .cpb-sub { margin-top: .25rem; font-size: .9375rem; color: var(--text-secondary); }
 .cpb-head-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .625rem; }

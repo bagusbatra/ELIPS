@@ -8,6 +8,7 @@ try {
     error_log('[ELIPS badge] ' . $e->getMessage());
 }
 // Mode "dash-glass": sidebar tetap, menu dikelompokkan dan bisa dibuka-tutup.
+// Konvensi admin: halaman aktif wajib dash-glass + punya entry point (sidebar/flow). Redirect alias ditandai COMPAT-ONLY.
 $__glass = strpos((string) ($page['body_class'] ?? ''), 'dash-glass') !== false;
 
 // [file, ikon, label, kunci badge|null]

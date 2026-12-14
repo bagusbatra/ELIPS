@@ -7,7 +7,11 @@
         <main class="dashboard-main cpb-main">
             <header class="cpb-head">
                 <div>
-                    <a class="cpb-crumb" href="<?= htmlspecialchars($cpBackUrl ?? '#', ENT_QUOTES) ?>"><i class="bi bi-arrow-left"></i> Kelola Kursus</a>
+                    <nav class="cpb-breadcrumb" aria-label="Breadcrumb">
+                        <a class="cpb-crumb" href="<?= htmlspecialchars($cpBackUrl ?? '#', ENT_QUOTES) ?>"><i class="bi bi-arrow-left"></i> Kelola Kursus</a>
+                        <span class="cpb-breadcrumb-sep" aria-hidden="true"><i class="bi bi-chevron-right"></i></span>
+                        <span class="cpb-breadcrumb-current" aria-current="page">Publikasi Kursus</span>
+                    </nav>
                     <h1 class="cpb-title" id="cpbTitle">Memuat...</h1>
                     <p class="cpb-sub" id="cpbSub">Susun modul dan judul materi. Isi tiap materi diisi oleh tentor.</p>
                 </div>
