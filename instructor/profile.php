@@ -106,7 +106,7 @@ layout('app', $page);
             <section class="dashboard-section" aria-label="Ringkasan kursus">
                 <div class="dashboard-section-header">
                     <h2 class="dashboard-section-title">Ringkasan kursus</h2>
-                    <a href="<?= url('instructor/manage-course.php') ?>" class="btn btn-ghost">Kelola Kursus <i class="bi bi-arrow-right"></i></a>
+                    <a href="<?= url('instructor/kurikulum.php') ?>" class="btn btn-ghost">Buka Kurikulum <i class="bi bi-arrow-right"></i></a>
                 </div>
                 <div class="tg-tablewrap">
                     <table class="dashboard-table">

@@ -19,7 +19,14 @@ layout('app', $page);
         <main class="dashboard-main tp-main">
             <header class="tp-head">
                 <div>
-                    <a class="tp-crumb" id="tpCrumb" href="<?= url('instructor/penilaian.php') ?>"><i class="bi bi-arrow-left"></i> Penilaian</a>
+                    <nav aria-label="Breadcrumb" style="font-size:.8125rem;color:var(--text-secondary);margin-bottom:.35rem;display:flex;align-items:center;gap:.4rem;flex-wrap:wrap;">
+                        <a href="<?= url('instructor/dashboard.php') ?>" style="color:inherit;text-decoration:none;">Dashboard</a>
+                        <span aria-hidden="true" style="color:var(--text-light);font-size:.6875rem;"><i class="bi bi-chevron-right"></i></span>
+                        <a href="<?= url('instructor/penilaian.php') ?>" style="color:inherit;text-decoration:none;">Penilaian</a>
+                        <span aria-hidden="true" style="color:var(--text-light);font-size:.6875rem;"><i class="bi bi-chevron-right"></i></span>
+                        <span style="color:var(--text-primary);font-weight:600;">Penilaian Akhir</span>
+                    </nav>
+                    <a class="tp-crumb" id="tpCrumb" href="<?= url('instructor/penilaian.php') ?>" style="display:inline-flex;align-items:center;gap:.35rem;margin-bottom:.25rem;"><i class="bi bi-arrow-left"></i> Kembali</a>
                     <h1 class="tp-title">Penilaian akhir <span id="tpBadge"></span></h1>
                     <p class="tp-sub" id="tpSub">Memuat...</p>
                 </div>

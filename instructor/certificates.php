@@ -21,7 +21,7 @@ layout('app', $page);
                     <h1 class="dashboard-title">Sertifikat Peserta</h1>
                     <p class="dashboard-subtitle">Pantau e-sertifikat peserta pada kursus Anda. Sertifikat berstatus Draft akan diterbitkan setelah disetujui Admin.</p>
                 </div>
-                <a href="<?= url('instructor/students.php') ?>" class="btn btn-ghost"><i class="bi bi-award"></i> Beri Nilai Peserta</a>
+                <a href="<?= url('instructor/penilaian.php') ?>" class="btn btn-ghost"><i class="bi bi-clipboard-check"></i> Buka Penilaian</a>
             </div>
 
             <div class="dashboard-stats">

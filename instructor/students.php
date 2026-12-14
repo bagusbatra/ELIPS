@@ -1,4 +1,7 @@
 <?php
+// LEGACY (dipertahankan sementara): halaman ini masih memuat fitur lama (panel skema/finalisasi/koreksi nilai).
+// Entry point utama dialihkan ke alur baru (Penilaian/Sertifikat). Jangan tambah fitur baru di sini;
+// migrasikan kebutuhan ke alur baru lalu jadikan redirect COMPAT-ONLY saat paritas fitur sudah jelas.
 require_once __DIR__ . '/../includes/bootstrap.php';
 $page = [
     'page_script' => 'instructor/students',
@@ -21,10 +24,11 @@ layout('app', $page);
                         <nav aria-label="Breadcrumb" style="font-size:.8125rem;color:var(--text-secondary);margin-bottom:.35rem;display:flex;align-items:center;gap:.4rem;">
                             <a href="<?= url('instructor/dashboard.php') ?>" style="color:inherit;text-decoration:none;">Dashboard</a>
                             <span aria-hidden="true" style="color:var(--text-light);font-size:.6875rem;"><i class="bi bi-chevron-right"></i></span>
-                            <span style="color:var(--text-primary);font-weight:600;">Peserta &amp; Penilaian</span>
+                            <span style="color:var(--text-primary);font-weight:600;">Peserta &amp; Penilaian (Legacy)</span>
                         </nav>
                         <h1 class="dashboard-title">Peserta &amp; Penilaian</h1>
                         <p class="dashboard-subtitle">Pantau progres peserta. Beri nilai di akhir kursus untuk membuat e-sertifikat Draft yang menunggu persetujuan Admin.</p>
+                        <p class="form-hint" style="margin-top:.5rem;"><i class="bi bi-info-circle"></i> Halaman legacy. Untuk alur utama gunakan <a href="<?= url('instructor/penilaian.php') ?>">Penilaian</a> dan <a href="<?= url('instructor/certificates.php') ?>">Sertifikat Peserta</a>.</p>
                     </div>
                     <a href="<?= url('instructor/manage-course.php') ?>" class="btn btn-outline"><i class="bi bi-journal-plus"></i> Kelola Kursus</a>
                 </div>

@@ -1,4 +1,7 @@
 <?php
+// LEGACY (dipertahankan sementara): halaman ini masih memuat fitur lama (materi tambahan/tugas/ujian).
+// Entry point utama dialihkan ke alur baru (Kurikulum/Angkatan/Penilaian). Jangan tambah fitur baru di sini;
+// migrasikan kebutuhan ke alur baru lalu jadikan redirect COMPAT-ONLY saat paritas fitur sudah jelas.
 require_once __DIR__ . '/../includes/bootstrap.php';
 $page = [
     'page_script' => 'instructor/manage-course',
@@ -21,10 +24,11 @@ layout('app', $page);
                         <nav aria-label="Breadcrumb" style="font-size:.8125rem;color:var(--text-secondary);margin-bottom:.35rem;display:flex;align-items:center;gap:.4rem;">
                             <a href="<?= url('instructor/dashboard.php') ?>" style="color:inherit;text-decoration:none;">Dashboard</a>
                             <span aria-hidden="true" style="color:var(--text-light);font-size:.6875rem;"><i class="bi bi-chevron-right"></i></span>
-                            <span style="color:var(--text-primary);font-weight:600;">Kelola Kursus</span>
+                            <span style="color:var(--text-primary);font-weight:600;">Kelola Kursus (Legacy)</span>
                         </nav>
                         <h1 class="dashboard-title">Kelola Kursus</h1>
                         <p class="dashboard-subtitle">Kelola modul dan materi pada kursus yang ditugaskan Admin kepada Anda.</p>
+                        <p class="form-hint" style="margin-top:.5rem;"><i class="bi bi-info-circle"></i> Halaman legacy. Untuk alur utama gunakan <a href="<?= url('instructor/kurikulum.php') ?>">Kurikulum</a> dan <a href="<?= url('instructor/angkatan.php') ?>">Angkatan</a>.</p>
                     </div>
                     <a href="<?= url('instructor/students.php') ?>" class="btn btn-outline"><i class="bi bi-people"></i> Lihat Peserta</a>
                 </div>

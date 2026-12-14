@@ -1,8 +1,9 @@
 <?php
 // Direktori: partials/sidebar/instructor.php
 // Mode "dash-glass": panel kaca melayang seperti sidebar admin (brand, kartu pengguna,
-// tautan, kaki berisi Profil dan Keluar). Halaman tentor lain yang belum pindah tema
-// tetap memakai tampilan lama.
+// tautan, kaki berisi Profil dan Keluar).
+// Konvensi instruktur: halaman aktif wajib dash-glass + punya entry point/breadcrumb jelas.
+// Halaman legacy hanya dipertahankan sementara (ditandai LEGACY) dan tidak jadi entry point utama.
 $__glass = strpos((string) ($page['body_class'] ?? ''), 'dash-glass') !== false;
 
 // [file, ikon, label]
