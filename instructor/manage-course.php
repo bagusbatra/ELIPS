@@ -5,8 +5,12 @@ $page = [
     'roles' => ['instruktur'],
     'title' => 'Kelola Kursus - ELIPS LMS',
     'area' => 'instructor',
+    'css' => ['dashboard-glass', 'tentor-glass'],
     'scripts' => ['@crud', 'crud-academic', 'crud-tasks', 'ui'],
     'sidebar' => 'instructor',
+    'navbar' => 'none',
+    'body_class' => 'dash-glass',
+    'head_extra' => '<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@700;800&display=swap" rel="stylesheet">',
 ];
 layout('app', $page);
 ?>
@@ -14,6 +18,11 @@ layout('app', $page);
             <div class="dashboard-header">
                 <div style="display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; flex-wrap: wrap;">
                     <div>
+                        <nav aria-label="Breadcrumb" style="font-size:.8125rem;color:var(--text-secondary);margin-bottom:.35rem;display:flex;align-items:center;gap:.4rem;">
+                            <a href="<?= url('instructor/dashboard.php') ?>" style="color:inherit;text-decoration:none;">Dashboard</a>
+                            <span aria-hidden="true" style="color:var(--text-light);font-size:.6875rem;"><i class="bi bi-chevron-right"></i></span>
+                            <span style="color:var(--text-primary);font-weight:600;">Kelola Kursus</span>
+                        </nav>
                         <h1 class="dashboard-title">Kelola Kursus</h1>
                         <p class="dashboard-subtitle">Kelola modul dan materi pada kursus yang ditugaskan Admin kepada Anda.</p>
                     </div>

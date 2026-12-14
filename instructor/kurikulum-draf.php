@@ -7,9 +7,12 @@ $page = [
     'title' => 'Isi Kurikulum - ELIPS LMS',
     'area' => 'instructor',
     'active' => 'instructor/kurikulum.php',
-    'css' => ['tentor-app'],
+    'css' => ['dashboard-glass', 'tentor-glass', 'tentor-app'],
     'scripts' => ['ui', 'pages/instructor/tp-core'],
     'sidebar' => 'instructor',
+    'navbar' => 'none',
+    'body_class' => 'dash-glass',
+    'head_extra' => '<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@700;800&display=swap" rel="stylesheet">',
 ];
 layout('app', $page);
 ?>
