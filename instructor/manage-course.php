@@ -30,7 +30,7 @@ layout('app', $page);
                         <p class="dashboard-subtitle">Kelola modul dan materi pada kursus yang ditugaskan Admin kepada Anda.</p>
                         <p class="form-hint" style="margin-top:.5rem;"><i class="bi bi-info-circle"></i> Halaman legacy. Untuk alur utama gunakan <a href="<?= url('instructor/kurikulum.php') ?>">Kurikulum</a> dan <a href="<?= url('instructor/angkatan.php') ?>">Angkatan</a>.</p>
                     </div>
-                    <a href="<?= url('instructor/students.php') ?>" class="btn btn-outline"><i class="bi bi-people"></i> Lihat Peserta</a>
+                    <a href="<?= url('instructor/penilaian.php') ?>" class="btn btn-outline"><i class="bi bi-clipboard-check"></i> Buka Penilaian</a>
                 </div>
             </div>
 

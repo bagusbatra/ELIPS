@@ -30,7 +30,7 @@ layout('app', $page);
                         <p class="dashboard-subtitle">Pantau progres peserta. Beri nilai di akhir kursus untuk membuat e-sertifikat Draft yang menunggu persetujuan Admin.</p>
                         <p class="form-hint" style="margin-top:.5rem;"><i class="bi bi-info-circle"></i> Halaman legacy. Untuk alur utama gunakan <a href="<?= url('instructor/penilaian.php') ?>">Penilaian</a> dan <a href="<?= url('instructor/certificates.php') ?>">Sertifikat Peserta</a>.</p>
                     </div>
-                    <a href="<?= url('instructor/manage-course.php') ?>" class="btn btn-outline"><i class="bi bi-journal-plus"></i> Kelola Kursus</a>
+                    <a href="<?= url('instructor/kurikulum.php') ?>" class="btn btn-outline"><i class="bi bi-journal-text"></i> Buka Kurikulum</a>
                 </div>
             </div>
 

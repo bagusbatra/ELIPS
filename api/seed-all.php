@@ -17,7 +17,7 @@ require __DIR__ . '/helpers.php';
 
 header('Content-Type: text/plain; charset=utf-8');
 
-$db = elips_db();
+$db = elips_db(); 
 $config = elips_config();
 $demoHash = password_hash((string) ($config['demo_password'] ?? 'elips123'), PASSWORD_DEFAULT);
 $timezone = new DateTimeZone('Asia/Jakarta');
