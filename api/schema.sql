@@ -424,6 +424,10 @@ CREATE TABLE IF NOT EXISTS `certificates` (
     `issued_by_instructor_at` DATETIME NULL,
     `approved_by_admin_id` INT UNSIGNED NULL,
     `approved_at` DATETIME NULL,
+    `picked_up_at` DATETIME NULL,
+    `picked_up_by` INT UNSIGNED NULL,
+    `picked_up_note` VARCHAR(255) NULL,
+    `pickup_photo_path` VARCHAR(255) NULL,
     `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     `updated_at` DATETIME NULL,
     PRIMARY KEY (`id`),
@@ -432,10 +436,12 @@ CREATE TABLE IF NOT EXISTS `certificates` (
     KEY `idx_certificates_student_course` (`student_id`, `course_id`),
     KEY `idx_certificates_course` (`course_id`),
     KEY `idx_certificates_status` (`status`),
+    KEY `idx_certificates_picked_up_at` (`picked_up_at`),
     CONSTRAINT `fk_certificates_enrollment` FOREIGN KEY (`enrollment_id`) REFERENCES `enrollments` (`id`) ON DELETE CASCADE,
     CONSTRAINT `fk_certificates_student` FOREIGN KEY (`student_id`) REFERENCES `users` (`id`) ON DELETE CASCADE,
     CONSTRAINT `fk_certificates_course` FOREIGN KEY (`course_id`) REFERENCES `courses` (`id`) ON DELETE CASCADE,
-    CONSTRAINT `fk_certificates_admin` FOREIGN KEY (`approved_by_admin_id`) REFERENCES `users` (`id`) ON DELETE SET NULL
+    CONSTRAINT `fk_certificates_admin` FOREIGN KEY (`approved_by_admin_id`) REFERENCES `users` (`id`) ON DELETE SET NULL,
+    CONSTRAINT `fk_certificates_picked_up_by` FOREIGN KEY (`picked_up_by`) REFERENCES `users` (`id`) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS `completed_lessons` (

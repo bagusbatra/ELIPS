@@ -8,7 +8,7 @@ $page = [
     'title' => 'Penerbitan Sertifikat - Operasional - ELIPS LMS',
     'active' => 'employee/operasional/penerbitan-sertifikat.php',
     'css' => ['admin-registrations', 'academic', 'certificate-issue'],
-    'scripts' => ['ui', 'employee/shared/common'],
+    'scripts' => ['ui', 'employee/shared/common', 'certificate-pickup'],
     'navbar' => 'employee-operasional',
     'sidebar' => 'employee-operasional',
 ];

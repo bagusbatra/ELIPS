@@ -78,6 +78,9 @@ try {
     if ($action === 'certificate.file') {
         elips_certificate_file_send((int) ($_GET['id'] ?? 0), (string) ($_GET['format'] ?? 'pdf'), (string) ($_GET['side'] ?? 'front'));
     }
+    if ($action === 'certificate.pickup_photo') {
+        elips_certificate_pickup_photo_send((int) ($_GET['id'] ?? 0));
+    }
     if ($action === 'payment.proof') {
         elips_payment_proof_send((int) ($_GET['id'] ?? 0));
     }
@@ -95,7 +98,7 @@ try {
         'payment.mine', 'payment.submit', 'payment.invoices', 'payment.invoice', 'payment.record',
         'tutor.sendActivation', 'tutor.profile', 'tutor.activationInfo', 'tutor.document.upload',
         'tutor.document.remove', 'tutor.activationComplete',
-        'cert.queue', 'cert.registry', 'cert.issue', 'cert.mine', 'cert.verify',
+        'cert.queue', 'cert.registry', 'cert.issue', 'cert.mine', 'cert.verify', 'cert.pickup.lookup', 'cert.pickup.confirm',
         'payment.markPaid', 'payment.verify', 'payment.void', 'payment.setNumber', 'payment.settings.get', 'payment.settings.save',
         'payment.summary', 'payment.target.save', 'report.daily', 'report.log', 'shift.board', 'shift.copy', 'attendance.board', 'letter.stats', 'letter.certificates', 'letter.list',
         'settings.general.get', 'settings.general.save', 'settings.logo', 'settings.home.get', 'settings.home.upload', 'settings.home.save',

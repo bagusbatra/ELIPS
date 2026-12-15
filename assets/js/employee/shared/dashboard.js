@@ -833,6 +833,8 @@
                 const node = el(id);
                 if (node) node.style.display = '';
             });
+            var pickupHero = el('certPickupHero');
+            if (pickupHero) pickupHero.style.display = '';
             renderOperasional();
         }
 

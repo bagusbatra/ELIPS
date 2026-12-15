@@ -6,7 +6,7 @@ $page = [
     'roles' => ['admin'],
     'title' => 'Dashboard Admin - ELIPS LMS',
     'area' => 'admin',
-    'scripts' => ['@crud', 'ui', 'attendance', 'dashboard-analytics'],
+    'scripts' => ['@crud', 'ui', 'attendance', 'dashboard-analytics', 'certificate-pickup'],
     'sidebar' => 'admin',
     'navbar' => 'none',
     'body_class' => 'dash-glass',
@@ -60,6 +60,26 @@ layout('app', $page);
                     <div class="attendance-done" id="attendanceDone" style="display: none;">
                         <i class="bi bi-check-circle-fill"></i> Absensi hari ini lengkap
                     </div>
+                </div>
+            </section>
+
+            <section class="attendance-hero" aria-labelledby="certPickupHeroTitle" style="margin-top:1rem">
+                <div class="attendance-hero-content">
+                    <div class="attendance-hero-icon" style="background:linear-gradient(135deg,#0ea5e9,#2563eb)">
+                        <i class="bi bi-qr-code-scan"></i>
+                    </div>
+                    <div class="attendance-hero-text">
+                        <h2 class="attendance-hero-title" id="certPickupHeroTitle">Ambil Sertifikat</h2>
+                        <p class="attendance-hero-description">
+                            Scan QR/barcode sertifikat untuk menemukan data peserta, lalu ambil foto bukti penyerahan sertifikat.
+                        </p>
+                        <div class="attendance-hero-status">Status pengambilan akan tercatat pada halaman Sertifikat.</div>
+                    </div>
+                </div>
+                <div class="attendance-hero-actions">
+                    <button type="button" class="btn btn-primary btn-lg" data-cert-pickup-open>
+                        <i class="bi bi-qr-code-scan"></i> Scan Ambil Sertifikat
+                    </button>
                 </div>
             </section>
 

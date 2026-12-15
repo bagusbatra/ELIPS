@@ -4,7 +4,7 @@ $page = [
     'page_script' => 'employee/shared/dashboard',
     'roles' => ['karyawan'],
     'title' => 'Dashboard Karyawan - ELIPS LMS',
-    'scripts' => ['@crud', 'crud-marketing', 'ui', 'employee/shared/dashboard'],
+    'scripts' => ['@crud', 'crud-marketing', 'ui', 'certificate-pickup', 'employee/shared/dashboard'],
     'navbar' => 'employee-shared',
     'sidebar' => 'employee-shared',
 ];
@@ -54,6 +54,24 @@ layout('app', $page);
                     </div>
                 </div>
             </div>
+
+            <section class="attendance-hero" id="certPickupHero" aria-labelledby="certPickupHeroTitle" style="display:none;margin-bottom:1rem">
+                <div class="attendance-hero-content">
+                    <div class="attendance-hero-icon" style="background:linear-gradient(135deg,#0ea5e9,#2563eb)">
+                        <i class="bi bi-qr-code-scan"></i>
+                    </div>
+                    <div class="attendance-hero-text">
+                        <h2 class="attendance-hero-title" id="certPickupHeroTitle">Ambil Sertifikat</h2>
+                        <p class="attendance-hero-description">Scan QR/barcode sertifikat lalu ambil foto bukti penyerahan sertifikat.</p>
+                        <div class="attendance-hero-status">Khusus operasional untuk pencatatan pengambilan sertifikat.</div>
+                    </div>
+                </div>
+                <div class="attendance-hero-actions">
+                    <button type="button" class="btn btn-primary btn-lg" data-cert-pickup-open>
+                        <i class="bi bi-qr-code-scan"></i> Scan Ambil Sertifikat
+                    </button>
+                </div>
+            </section>
 
             <div id="marketingArea" style="display: none;">
                 <div class="dashboard-section marketing-hero">

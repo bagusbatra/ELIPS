@@ -31,6 +31,10 @@ function elips_ensure_cert_schema(): void
         'snapshot' => 'LONGTEXT NULL',
         'issued_at' => 'DATETIME NULL',
         'valid_until' => 'DATE NULL',
+        'picked_up_at' => 'DATETIME NULL',
+        'picked_up_by' => 'INT UNSIGNED NULL',
+        'picked_up_note' => 'VARCHAR(255) NULL',
+        'pickup_photo_path' => 'VARCHAR(255) NULL',
     ];
     foreach ($add as $col => $def) {
         if (!isset($have[$col])) {
@@ -214,7 +218,9 @@ function elips_action_cert_registry(array $p): array
         "SELECT g.enrollment_id, g.student_id, g.class_id, g.average, g.predicate, g.total_jp, g.status AS gstatus,
                 u.name, u.email, c.name AS class_name, c.code AS class_code, c.course_id, co.title AS course_title,
                 b.name AS branch_name, ce.id AS cert_id, ce.certificate_number, ce.status AS cstatus, ce.public_token,
-                ce.issued_at, ce.valid_until, ce.approved_at
+                ce.issued_at, ce.valid_until, ce.approved_at,
+                ce.picked_up_at, ce.picked_up_by, ce.picked_up_note, ce.pickup_photo_path,
+                pu.name AS picked_up_by_name
          FROM final_grades g
          JOIN (SELECT class_id, MAX(sent_at) AS sent_at FROM final_dispatches GROUP BY class_id) d ON d.class_id = g.class_id
          JOIN classes c ON c.id = g.class_id
@@ -222,6 +228,7 @@ function elips_action_cert_registry(array $p): array
          JOIN users u ON u.id = g.student_id
          LEFT JOIN branches b ON b.id = c.branch_id
          LEFT JOIN certificates ce ON ce.enrollment_id = g.enrollment_id
+         LEFT JOIN users pu ON pu.id = ce.picked_up_by
          ORDER BY d.sent_at DESC, u.name
          LIMIT 3000"
     )->fetchAll();
@@ -258,14 +265,21 @@ function elips_action_cert_registry(array $p): array
             'token' => $issued ? (string) ($r['public_token'] ?? '') : '',
             'issuedAt' => $issued ? elips_iso($r['issued_at'] ?: $r['approved_at']) : null,
             'validUntil' => $issued ? $r['valid_until'] : null,
+            'pickedUp' => $issued && !empty($r['picked_up_at']),
+            'pickedUpAt' => $issued && !empty($r['picked_up_at']) ? elips_iso($r['picked_up_at']) : null,
+            'pickedUpBy' => $issued ? (string) ($r['picked_up_by_name'] ?? '') : '',
+            'pickupNote' => $issued ? (string) ($r['picked_up_note'] ?? '') : '',
+            'pickupPhoto' => $issued && !empty($r['pickup_photo_path']),
+            'pickupPhotoUrl' => ($issued && !empty($r['pickup_photo_path']) && !empty($r['cert_id'])) ? ('api/index.php?action=certificate.pickup_photo&id=' . (int) $r['cert_id']) : '',
         ];
     }
 
     $certRows = $db->query(
-        "SELECT ce.*, u.name, u.email, co.title AS course_title
+        "SELECT ce.*, u.name, u.email, co.title AS course_title, pu.name AS picked_up_by_name
          FROM certificates ce
          JOIN users u ON u.id = ce.student_id
          JOIN courses co ON co.id = ce.course_id
+         LEFT JOIN users pu ON pu.id = ce.picked_up_by
          ORDER BY ce.id DESC LIMIT 3000"
     )->fetchAll();
     foreach ($certRows as $r) {
@@ -284,6 +298,12 @@ function elips_action_cert_registry(array $p): array
             'hasFiles' => $issued && !empty($r['public_token']), 'token' => $issued ? (string) ($r['public_token'] ?? '') : '',
             'issuedAt' => $issued ? elips_iso($r['issued_at'] ?: $r['approved_at']) : elips_iso($r['issued_by_instructor_at'] ?: $r['created_at']),
             'validUntil' => $issued ? $r['valid_until'] : null,
+            'pickedUp' => $issued && !empty($r['picked_up_at']),
+            'pickedUpAt' => $issued && !empty($r['picked_up_at']) ? elips_iso($r['picked_up_at']) : null,
+            'pickedUpBy' => $issued ? (string) ($r['picked_up_by_name'] ?? '') : '',
+            'pickupNote' => $issued ? (string) ($r['picked_up_note'] ?? '') : '',
+            'pickupPhoto' => $issued && !empty($r['pickup_photo_path']),
+            'pickupPhotoUrl' => ($issued && !empty($r['pickup_photo_path'])) ? ('api/index.php?action=certificate.pickup_photo&id=' . (int) $r['id']) : '',
         ];
     }
 
@@ -482,6 +502,245 @@ function elips_action_cert_verify(array $p): array
         return elips_fail('Sertifikat tidak ditemukan atau tidak valid.');
     }
     return elips_ok('', ['certificate' => elips_cert_public_info($row)]);
+}
+
+// ---------- Ambil Sertifikat (Pickup) ----------
+
+function elips_cert_normalize_code(string $raw): array
+{
+    $value = trim($raw);
+    if ($value === '') {
+        return ['token' => '', 'number' => ''];
+    }
+    // URL verifikasi: ...verify-certificate.php?c=<token> atau ?no=<number>
+    $parts = [];
+    parse_str((string) parse_url($value, PHP_URL_QUERY), $parts);
+    if (!empty($parts['c'])) {
+        $token = preg_replace('/[^a-f0-9]/', '', strtolower((string) $parts['c']));
+        if ($token !== '') return ['token' => $token, 'number' => ''];
+    }
+    if (!empty($parts['no'])) {
+        $value = (string) $parts['no'];
+    }
+    $token = preg_replace('/[^a-f0-9]/', '', strtolower($value));
+    if ($token !== '' && strlen($token) >= 16 && !preg_match('/\//', $value)) {
+        return ['token' => $token, 'number' => ''];
+    }
+    $number = preg_replace('/\s*\/\s*/', ' / ', trim($value));
+    return ['token' => '', 'number' => $number];
+}
+
+function elips_cert_pickup_public(?array $row): ?array
+{
+    if (!$row || empty($row['picked_up_at'])) return null;
+    $name = '';
+    if (!empty($row['picked_up_by'])) {
+        $u = elips_user_row((int) $row['picked_up_by']);
+        $name = $u ? (string) $u['name'] : '';
+    }
+    return [
+        'pickedUpAt' => elips_iso($row['picked_up_at']),
+        'pickedUpBy' => $name,
+        'pickedUpById' => $row['picked_up_by'] ? (int) $row['picked_up_by'] : null,
+        'note' => (string) ($row['picked_up_note'] ?? ''),
+        'hasPhoto' => !empty($row['pickup_photo_path']),
+    ];
+}
+
+function elips_cert_pickup_payload(array $row): array
+{
+    $snap = json_decode((string) ($row['snapshot'] ?? ''), true) ?: [];
+    $course = (string) ($snap['course'] ?? '');
+    $student = (string) ($snap['name'] ?? '');
+    if ($course === '' || $student === '') {
+        $db = elips_db();
+        if ($student === '' && !empty($row['student_id'])) {
+            $u = elips_user_row((int) $row['student_id']);
+            $student = $u ? (string) $u['name'] : $student;
+        }
+        if ($course === '' && !empty($row['course_id'])) {
+            $c = elips_course_row((int) $row['course_id']);
+            $course = $c ? (string) $c['title'] : $course;
+        }
+    }
+    $className = '';
+    if (!empty($row['class_id'])) {
+        $stmt = elips_db()->prepare('SELECT name, code FROM classes WHERE id = ? LIMIT 1');
+        $stmt->execute([(int) $row['class_id']]);
+        $cl = $stmt->fetch();
+        if ($cl) $className = (string) ($cl['name'] ?: $cl['code']);
+    }
+    $isIssued = ($row['status'] ?? '') === 'publish' && !empty($row['public_token']);
+    return [
+        'id' => (int) $row['id'],
+        'number' => (string) ($row['certificate_number'] ?? ''),
+        'token' => (string) ($row['public_token'] ?? ''),
+        'name' => $student,
+        'course' => $course,
+        'className' => $className,
+        'issuedAt' => elips_iso($row['issued_at'] ?? null),
+        'validUntil' => $row['valid_until'] ?? null,
+        'isIssued' => $isIssued,
+        'isPickedUp' => !empty($row['picked_up_at']),
+        'pickup' => elips_cert_pickup_public($row),
+    ];
+}
+
+function elips_action_cert_pickup_lookup(array $p): array
+{
+    elips_require_academic_access();
+    elips_ensure_cert_schema();
+    $code = (string) ($p['code'] ?? $p['token'] ?? $p['number'] ?? '');
+    $norm = elips_cert_normalize_code($code);
+    if ($norm['token'] === '' && $norm['number'] === '') {
+        return elips_fail('Kode sertifikat tidak valid. Scan QR atau masukkan nomor sertifikat.');
+    }
+    $db = elips_db();
+    if ($norm['token'] !== '') {
+        $stmt = $db->prepare('SELECT * FROM certificates WHERE public_token = ? LIMIT 1');
+        $stmt->execute([$norm['token']]);
+    } else {
+        $stmt = $db->prepare('SELECT * FROM certificates WHERE certificate_number = ? LIMIT 1');
+        $stmt->execute([$norm['number']]);
+    }
+    $row = $stmt->fetch();
+    if (!$row) {
+        return elips_fail('Sertifikat tidak ditemukan. Pastikan QR/nomor sertifikat benar.');
+    }
+    $payload = elips_cert_pickup_payload($row);
+    $msg = '';
+    if (!$payload['isIssued']) {
+        $msg = 'Sertifikat ditemukan tetapi belum diterbitkan.';
+    } elseif ($payload['isPickedUp']) {
+        $msg = 'Sertifikat ini sudah tercatat diambil.';
+    } else {
+        $msg = 'Sertifikat ditemukan. Lanjutkan foto bukti pengambilan.';
+    }
+    return elips_ok($msg, ['certificate' => $payload]);
+}
+
+function elips_action_cert_pickup_confirm(array $p): array
+{
+    $actor = elips_require_academic_access();
+    elips_ensure_cert_schema();
+    $id = (int) ($p['id'] ?? 0);
+    $code = (string) ($p['code'] ?? '');
+    $note = trim((string) ($p['note'] ?? ''));
+    if (mb_strlen($note) > 255) $note = mb_substr($note, 0, 255);
+
+    $row = null;
+    if ($id > 0) {
+        $row = elips_cert_row($id);
+    }
+    if (!$row && $code !== '') {
+        $norm = elips_cert_normalize_code($code);
+        $db = elips_db();
+        if ($norm['token'] !== '') {
+            $stmt = $db->prepare('SELECT * FROM certificates WHERE public_token = ? LIMIT 1');
+            $stmt->execute([$norm['token']]);
+            $row = $stmt->fetch() ?: null;
+        } elseif ($norm['number'] !== '') {
+            $stmt = $db->prepare('SELECT * FROM certificates WHERE certificate_number = ? LIMIT 1');
+            $stmt->execute([$norm['number']]);
+            $row = $stmt->fetch() ?: null;
+        }
+    }
+    if (!$row) return elips_fail('Sertifikat tidak ditemukan.');
+    if (($row['status'] ?? '') !== 'publish' || empty($row['public_token'])) {
+        return elips_fail('Sertifikat belum diterbitkan, sehingga belum bisa diambil.');
+    }
+    if (!empty($row['picked_up_at'])) {
+        $when = $row['picked_up_at'];
+        $ts = strtotime((string) $when);
+        $whenText = $ts ? date('d M Y H:i', $ts) . ' UTC' : (string) $when;
+        return elips_fail('Sertifikat ini sudah tercatat diambil pada ' . $whenText . '.');
+    }
+
+    $photoRaw = trim((string) ($p['photo'] ?? ''));
+    if ($photoRaw === '') {
+        return elips_fail('Foto bukti pengambilan wajib diisi.');
+    }
+    if (strlen($photoRaw) > 4000000) {
+        return elips_fail('Foto bukti terlalu besar. Ambil ulang dengan resolusi lebih kecil.');
+    }
+    if (!preg_match('#^data:(image/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=\r\n]+)$#i', $photoRaw, $m)) {
+        return elips_fail('Format foto bukti tidak valid.');
+    }
+    $mime = strtolower($m[1]);
+    $binary = base64_decode(preg_replace('/\s+/', '', $m[2]) ?? '', true);
+    if ($binary === false || $binary === '') {
+        return elips_fail('Data foto bukti tidak dapat dibaca.');
+    }
+    $imageInfo = @getimagesizefromstring($binary);
+    $detectedMime = $imageInfo['mime'] ?? '';
+    $allowed = ['image/jpeg', 'image/png', 'image/webp'];
+    if (!in_array($detectedMime, $allowed, true)) {
+        return elips_fail('File foto bukti harus berupa gambar asli (JPG/PNG/WebP).');
+    }
+    $mime = $detectedMime;
+    $ext = $mime === 'image/png' ? 'png' : ($mime === 'image/webp' ? 'webp' : 'jpg');
+    $dir = dirname(__DIR__) . '/storage/certificate-pickups';
+    if (!is_dir($dir)) {
+        @mkdir($dir, 0775, true);
+    }
+    $name = 'pickup_' . (int) $row['id'] . '_' . date('Ymd_His') . '_' . bin2hex(random_bytes(4)) . '.' . $ext;
+    $path = $dir . '/' . $name;
+    if (file_put_contents($path, $binary) === false) {
+        return elips_fail('Foto bukti gagal disimpan. Coba lagi.');
+    }
+    $rel = 'storage/certificate-pickups/' . $name;
+
+    $stmt = elips_db()->prepare(
+        "UPDATE certificates
+         SET picked_up_at = UTC_TIMESTAMP(), picked_up_by = ?, picked_up_note = ?, pickup_photo_path = ?, updated_at = UTC_TIMESTAMP()
+         WHERE id = ? AND picked_up_at IS NULL AND status = 'publish'"
+    );
+    $stmt->execute([(int) $actor['id'], $note, $rel, (int) $row['id']]);
+    if ($stmt->rowCount() < 1) {
+        @unlink($path);
+        $fresh = elips_cert_row((int) $row['id']);
+        if ($fresh && !empty($fresh['picked_up_at'])) {
+            return elips_fail('Sertifikat ini sudah tercatat diambil.');
+        }
+        return elips_fail('Status pengambilan sertifikat gagal disimpan.');
+    }
+
+    $fresh = elips_cert_row((int) $row['id']);
+    $student = elips_user_row((int) $row['student_id']);
+    $label = (string) ($row['certificate_number'] ?? ('#' . $row['id']));
+    $detail = 'Mencatat pengambilan sertifikat ' . $label . ' oleh ' . ($student['name'] ?? 'peserta') . '.';
+    if ($note !== '') $detail .= ' Catatan: ' . $note;
+    elips_audit('pickup', 'certificate', (int) $row['id'], $label, $detail, $actor);
+
+    return elips_ok('Pengambilan sertifikat berhasil dicatat.', ['certificate' => $fresh ? elips_cert_pickup_payload($fresh) : null]);
+}
+
+function elips_certificate_pickup_photo_send(int $id): void
+{
+    $deny = static function (int $code): void {
+        http_response_code($code);
+        header('Content-Type: text/plain; charset=utf-8');
+        echo $code === 404 ? 'Foto bukti tidak ditemukan.' : 'Tidak diizinkan.';
+        exit;
+    };
+    $user = elips_session_user();
+    if (!$user || $user['status'] !== 'aktif') $deny(403);
+    $isStaff = $user['role'] === 'admin' || ($user['role'] === 'karyawan' && ($user['division'] ?? '') === 'operasional');
+    if (!$isStaff) $deny(403);
+    elips_ensure_cert_schema();
+    $row = elips_cert_row($id);
+    if (!$row || empty($row['pickup_photo_path'])) $deny(404);
+    $rel = str_replace('\\', '/', (string) $row['pickup_photo_path']);
+    if (strpos($rel, 'storage/certificate-pickups/') !== 0) $deny(404);
+    $full = dirname(__DIR__) . '/' . $rel;
+    if (!is_file($full)) $deny(404);
+    $mime = @mime_content_type($full) ?: 'image/jpeg';
+    header('Content-Type: ' . $mime);
+    header('Content-Length: ' . filesize($full));
+    header('Content-Disposition: inline; filename="bukti-ambil-' . (int) $id . '"');
+    header('Cache-Control: private, max-age=300');
+    readfile($full);
+    exit;
 }
 
 // ---------- Berkas (GET) ----------

@@ -10,6 +10,7 @@
                     <p class="dashboard-subtitle">Tinjau nilai akhir dari tentor, terbitkan e-sertifikat, lalu unduh PDF, JPG, atau PNG. Hanya peserta dengan nilai lengkap dan tagihan lunas yang bisa diterbitkan.</p>
                 </div>
                 <div class="ac-head-actions">
+                    <button class="btn btn-outline" type="button" data-cert-pickup-open><i class="bi bi-qr-code-scan"></i> Scan Ambil Sertifikat</button>
                     <button class="btn btn-primary" type="button" id="certRefresh"><i class="bi bi-arrow-clockwise"></i> Muat ulang</button>
                 </div>
             </div>
@@ -29,7 +30,7 @@
                 </button>
                 <button type="button" class="us-stat" data-filter="done">
                     <span class="us-stat-icon" data-tone="peserta"><i class="bi bi-award"></i></span>
-                    <span class="us-stat-body"><span class="us-stat-label">Sudah terbit</span><span class="us-stat-value" id="certStatDone">0</span></span>
+                    <span class="us-stat-body"><span class="us-stat-label">Sudah terbit</span><span class="us-stat-value" id="certStatDone">0</span><span class="us-stat-sub" id="certStatDoneSub">0 sudah diambil</span></span>
                 </button>
             </div>
 
@@ -51,6 +52,13 @@
                     <div class="us-filters">
                         <label class="us-field"><span class="us-sr">Angkatan</span>
                             <select class="form-input" id="certClass"><option value="">Semua angkatan</option></select>
+                        </label>
+                        <label class="us-field" id="certPickupFilterWrap" style="display:none"><span class="us-sr">Status ambil</span>
+                            <select class="form-input" id="certPickupFilter">
+                                <option value="">Semua terbit</option>
+                                <option value="not_picked">Belum diambil</option>
+                                <option value="picked">Sudah diambil</option>
+                            </select>
                         </label>
                         <label class="us-search">
                             <i class="bi bi-search" aria-hidden="true"></i>

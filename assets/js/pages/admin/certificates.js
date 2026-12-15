@@ -11,6 +11,7 @@ document.addEventListener('DOMContentLoaded', function () {
     var expiringKeys = [];
     var counts = {};
     var tab = 'all';
+    var pickupFilter = '';
     var selected = {};      // key -> true (baris siap yang dicentang)
     var current = null;     // key baris yang dibuka di pratinjau
 
@@ -85,8 +86,11 @@ document.addEventListener('DOMContentLoaded', function () {
 
     function scoped() {
         var cls = $('certClass').value, q = $('certSearch').value.trim().toLowerCase();
+        var pf = pickupFilter;
         return rows.filter(function (r) {
             if (cls && String(r.classId) !== cls) return false;
+            if (pf === 'picked' && !(r.state === 'done' && r.pickedUp)) return false;
+            if (pf === 'not_picked' && !(r.state === 'done' && !r.pickedUp)) return false;
             if (!q) return true;
             return (r.name + ' ' + r.email + ' ' + r.course + ' ' + r.className + ' ' + r.number).toLowerCase().indexOf(q) !== -1;
         });
@@ -100,10 +104,15 @@ document.addEventListener('DOMContentLoaded', function () {
         base_.forEach(function (r) { c[group(r)] += 1; });
         $('certTabAll').textContent = c.all; $('certTabReady').textContent = c.ready; $('certTabHold').textContent = c.hold;
         $('certTabDraft').textContent = c.draft; $('certTabDone').textContent = c.done;
-        var all = { ready: 0, hold: 0, draft: 0, done: 0 };
-        rows.forEach(function (r) { all[group(r)] += 1; });
+        var all = { ready: 0, hold: 0, draft: 0, done: 0, picked: 0 };
+        rows.forEach(function (r) { all[group(r)] += 1; if (r.state === 'done' && r.pickedUp) all.picked++; });
         $('certStatReady').textContent = all.ready; $('certStatHold').textContent = all.hold;
         $('certStatDraft').textContent = all.draft; $('certStatDone').textContent = all.done;
+        var doneSub = $('certStatDone') && $('certStatDone').parentNode ? $('certStatDone').parentNode.querySelector('.us-stat-sub') : null;
+        if (doneSub) doneSub.textContent = all.picked + ' sudah diambil';
+        var pfWrap = $('certPickupFilterWrap');
+        if (pfWrap) pfWrap.style.display = (tab === 'done') ? '' : 'none';
+        if (tab !== 'done' && pickupFilter) { pickupFilter = ''; var pf = $('certPickupFilter'); if (pf) pf.value = ''; }
         Array.prototype.forEach.call($('certStats').querySelectorAll('.us-stat'), function (b) {
             b.classList.toggle('is-active', b.getAttribute('data-filter') === tab);
         });
@@ -129,13 +138,19 @@ document.addEventListener('DOMContentLoaded', function () {
         var box = r.state === 'ready'
             ? '<input type="checkbox" class="ct-pick" data-key="' + esc(r.key) + '" aria-label="Pilih ' + esc(r.name) + '"' + (selected[r.key] ? ' checked' : '') + '>'
             : '<input type="checkbox" disabled aria-label="Tidak bisa dipilih">';
+        var pickupBadge = '';
+        if (r.state === 'done') {
+            pickupBadge = r.pickedUp
+                ? ' <span class="ct-pill ct-pill-done" style="margin-left:.35rem">Sudah diambil</span>'
+                : ' <span class="ct-pill ct-pill-wait" style="margin-left:.35rem">Belum diambil</span>';
+        }
         var sub = r.note ? '<span class="ct-sub ct-sub-warn">' + esc(r.note) + '</span>' : (r.number ? '<span class="ct-sub">' + esc(r.number) + '</span>' : '');
         return '<div class="ct-row' + (current === r.key ? ' is-active' : '') + '" role="row" data-key="' + esc(r.key) + '" tabindex="0">'
             + '<span class="ct-c-check">' + box + '</span>'
             + '<span class="ct-c-name"><span class="ct-av" aria-hidden="true">' + esc(initials(r.name)) + '</span><span class="ct-who"><b>' + esc(r.name) + '</b>' + sub + '</span></span>'
             + '<span class="ct-c-course">' + esc(r.course) + (r.className && r.className.indexOf(r.course) === -1 ? '<span class="ct-sub">' + esc(r.className) + '</span>' : '') + '</span>'
             + '<span class="ct-c-avg">' + fm(r.average) + '</span>'
-            + '<span class="ct-c-state">' + pill(r) + '</span></div>';
+            + '<span class="ct-c-state">' + pill(r) + pickupBadge + '</span></div>';
     }
 
     function updateIssueButton() {
@@ -184,6 +199,18 @@ document.addEventListener('DOMContentLoaded', function () {
                 }
             } else {
                 html += '<div class="ct-actions"><a class="btn btn-outline" target="_blank" rel="noopener noreferrer" href="' + base + '/certificate-view.php?no=' + encodeURIComponent(r.number) + '">Lihat sertifikat</a></div><p class="ct-note">Sertifikat lama: berkas unduhan belum tersedia.</p>';
+            }
+            html += '<div class="crs-kvs ct-kvs" style="margin-top:.75rem"><div class="crs-kv"><div class="crs-kv-label">Pengambilan</div><div class="crs-kv-value">' + (r.pickedUp ? 'Sudah diambil' : 'Belum diambil') + '</div></div>'
+                + (r.pickedUpAt ? '<div class="crs-kv"><div class="crs-kv-label">Waktu ambil</div><div class="crs-kv-value">' + esc(ELIPS.formatDateTime ? ELIPS.formatDateTime(r.pickedUpAt) : (r.pickedUpAt || '-')) + '</div></div>' : '')
+                + (r.pickedUpBy ? '<div class="crs-kv"><div class="crs-kv-label">Petugas</div><div class="crs-kv-value">' + esc(r.pickedUpBy) + '</div></div>' : '')
+                + (r.pickupNote ? '<div class="crs-kv"><div class="crs-kv-label">Catatan</div><div class="crs-kv-value">' + esc(r.pickupNote) + '</div></div>' : '')
+                + '</div>';
+            if (r.pickupPhotoUrl) {
+                var purl = base + '/' + r.pickupPhotoUrl.replace(/^\//,'');
+                html += '<div style="margin-top:.75rem"><div class="crs-kv-label" style="margin-bottom:.35rem">Foto bukti pengambilan</div><a href="' + esc(purl) + '" target="_blank" rel="noopener noreferrer"><img src="' + esc(purl) + '" alt="Foto bukti pengambilan" style="width:100%;max-width:260px;border-radius:10px;border:1px solid #e5e7eb"></a></div>';
+            }
+            if (!r.pickedUp) {
+                html += '<p class="ct-note">Sertifikat ini belum dicatat diambil. Gunakan tombol "Scan Ambil Sertifikat" untuk mencatat penyerahan.</p>';
             }
         } else if (r.state === 'ready') {
             html += '<div class="ct-actions"><button type="button" class="btn btn-primary" data-issue-one="' + esc(r.key) + '"><i class="bi bi-patch-check"></i> Terbitkan sertifikat ini</button></div>'
@@ -328,9 +355,11 @@ document.addEventListener('DOMContentLoaded', function () {
         if (btn) setTab(btn.getAttribute('data-filter'));
     });
     on('certClass', 'change', render);
+    on('certPickupFilter', 'change', function () { pickupFilter = $('certPickupFilter').value || ''; render(); });
     var timer = null;
     on('certSearch', 'input', function () { clearTimeout(timer); timer = setTimeout(render, 250); });
     on('certRefresh', 'click', load);
+    document.addEventListener('elips:cert-pickup-done', function () { load(); });
 
     load();
 });
