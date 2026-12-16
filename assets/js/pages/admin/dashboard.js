@@ -94,7 +94,10 @@ function renderDashboardAgenda(sessions, todayKey) {
         { name: 'Hari ini', key: todayKey, cls: 'is-today' },
         { name: 'Besok', key: dashShift(todayKey, 1), cls: 'is-next' }
     ];
-    const base = 'schedule.php';
+    const sessionUser = ELIPS.getSessionUser ? ELIPS.getSessionUser() : (ELIPS.getCurrentUser ? ELIPS.getCurrentUser() : null);
+    const base = (sessionUser && sessionUser.role === 'karyawan' && sessionUser.division === 'operasional')
+        ? '../operasional/jadwal.php'
+        : 'schedule.php';
     box.innerHTML = groups.map(function (g) {
         const list = visible.filter(function (s) { return s.sessionDate === g.key; })
             .sort(function (a, b) { return String(a.startTime || '').localeCompare(String(b.startTime || '')); });
@@ -162,7 +165,9 @@ function initDashboardSchedule() {
 }
 
 document.addEventListener('DOMContentLoaded', function () {
-    const user = ELIPS.attendance.init({ role: 'admin' });
+    const sessionUser = ELIPS.getSessionUser ? ELIPS.getSessionUser() : (ELIPS.getCurrentUser ? ELIPS.getCurrentUser() : null);
+    const role = (sessionUser && sessionUser.role === 'karyawan') ? 'karyawan' : 'admin';
+    const user = ELIPS.attendance.init({ role: role });
     if (!user) return;
     initDashboardSchedule();
     if (window.DashAnalytics) window.DashAnalytics.init();
