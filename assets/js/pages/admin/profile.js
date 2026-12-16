@@ -272,7 +272,9 @@ function pfCalcOvertime() {
 }
 
 document.addEventListener('DOMContentLoaded', function () {
-    pfUser = ELIPS.attendance.init({ role: 'admin' });
+    var sessionUser = ELIPS.getSessionUser ? ELIPS.getSessionUser() : (ELIPS.getCurrentUser ? ELIPS.getCurrentUser() : null);
+    var role = (sessionUser && sessionUser.role === 'karyawan') ? 'karyawan' : 'admin';
+    pfUser = ELIPS.attendance.init({ role: role });
     if (!pfUser) return;
     pfFillAccount(pfUser);
     pfInitTabs();

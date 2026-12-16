@@ -91,7 +91,7 @@ function elips_shift_dates(string $from, string $to): array
 
 function elips_action_shift_board(array $p): array
 {
-    elips_require_admin();
+    elips_require_admin_or_operasional();
     elips_ensure_shift_branch_schema();
     $db = elips_db();
 
@@ -217,7 +217,7 @@ function elips_action_shift_board(array $p): array
 
 function elips_action_shift_copy(array $p): array
 {
-    $actor = elips_require_admin();
+    $actor = elips_require_admin_or_operasional();
     if ($frozen = elips_presensi_freeze_error()) {
         return $frozen;
     }

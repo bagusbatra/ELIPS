@@ -767,6 +767,7 @@ function elips_action_report_log(array $p): array
 {
     $actor = elips_require_admin_or_operasional();
     $isOps = (($actor['role'] ?? '') === 'karyawan' && ($actor['division'] ?? '') === 'operasional');
+    $isKaryawan = (($actor['role'] ?? '') === 'karyawan');
     elips_report_boot();
     if ($isOps) {
         $allowed = ['peserta', 'kursus'];
@@ -776,6 +777,11 @@ function elips_action_report_log(array $p): array
             $p['domain'] = $dom === '' ? '' : 'peserta';
         }
         $p['_ops_only'] = true;
+    }
+    // Aturan: untuk role karyawan, log aktivitas sistem hanya menampilkan aktivitas akun sendiri.
+    if ($isKaryawan) {
+        $p['actor'] = (int) ($actor['id'] ?? 0);
+        $p['_self_only'] = true;
     }
     try {
         return elips_report_log_run($p);
@@ -889,14 +895,30 @@ function elips_report_log_run(array $p): array
     }
 
     $actors = [];
-    foreach (elips_report_all(
-        'SELECT DISTINCT actor_id, actor_name FROM audit_logs WHERE actor_id IS NOT NULL AND created_at >= ? AND created_at < ? ORDER BY actor_name LIMIT 100',
-        [$w['uf'], $w['ut']]
-    ) as $a) {
-        $actors[] = ['id' => (int) $a['actor_id'], 'name' => $a['actor_name']];
+    if (!empty($p['_self_only'])) {
+        $selfId = (int) ($p['actor'] ?? 0);
+        if ($selfId > 0) {
+            foreach (elips_report_all(
+                'SELECT DISTINCT actor_id, actor_name FROM audit_logs WHERE actor_id = ? AND created_at >= ? AND created_at < ? ORDER BY actor_name LIMIT 1',
+                [$selfId, $w['uf'], $w['ut']]
+            ) as $a) {
+                $actors[] = ['id' => (int) $a['actor_id'], 'name' => $a['actor_name']];
+            }
+            if (!$actors) {
+                $self = function_exists('elips_current_user') ? elips_current_user() : null;
+                $actors[] = ['id' => $selfId, 'name' => (string) (($self['name'] ?? '') ?: 'Saya')];
+            }
+        }
+    } else {
+        foreach (elips_report_all(
+            'SELECT DISTINCT actor_id, actor_name FROM audit_logs WHERE actor_id IS NOT NULL AND created_at >= ? AND created_at < ? ORDER BY actor_name LIMIT 100',
+            [$w['uf'], $w['ut']]
+        ) as $a) {
+            $actors[] = ['id' => (int) $a['actor_id'], 'name' => $a['actor_name']];
+        }
     }
 
     return ['ok' => true, 'message' => 'OK', 'data' => [
-        'rows' => $out, 'total' => $total, 'page' => $page, 'pages' => $pages, 'perPage' => $perPage, 'actors' => $actors,
+        'rows' => $out, 'total' => $total, 'page' => $page, 'pages' => $pages, 'perPage' => $perPage, 'actors' => $actors, 'selfOnly' => !empty($p['_self_only']),
     ]];
 }

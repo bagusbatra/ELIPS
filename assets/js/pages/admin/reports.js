@@ -279,14 +279,26 @@ document.addEventListener('DOMContentLoaded', function () {
     // ---------- log aktivitas ----------
     function renderLogActors() {
         var sel = $('rpLogActor');
-        var html = '<option value="0">Semua pengguna</option>' + logData.actors.map(function (a) {
-            return '<option value="' + a.id + '">' + esc(a.name) + '</option>';
-        }).join('');
+        if (!sel) return;
+        var selfOnly = !!(logData && logData.selfOnly);
+        var html = '';
+        if (selfOnly) {
+            var me = (logData.actors && logData.actors[0]) ? logData.actors[0] : null;
+            html = '<option value="' + (me ? me.id : 0) + '">' + esc(me ? me.name : 'Akun saya') + '</option>';
+            state.log.actor = me ? me.id : 0;
+        } else {
+            html = '<option value="0">Semua pengguna</option>' + (logData.actors || []).map(function (a) {
+                return '<option value="' + a.id + '">' + esc(a.name) + '</option>';
+            }).join('');
+        }
         if (sel.getAttribute('data-sig') !== html) {
             sel.innerHTML = html;
             sel.setAttribute('data-sig', html);
         }
         sel.value = String(state.log.actor || 0);
+        sel.disabled = selfOnly;
+        var wrap = sel.closest ? sel.closest('.rp-filter, label') : sel.parentNode;
+        if (wrap) wrap.style.display = selfOnly ? 'none' : '';
     }
 
     function renderLog() {

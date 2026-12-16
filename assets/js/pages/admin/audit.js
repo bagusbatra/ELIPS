@@ -4,8 +4,9 @@
 // tabel dengan detail per baris, paginasi, dan ekspor CSV. Data dari ELIPS.getAuditLogs (assets/js/audit.js).
 document.addEventListener('DOMContentLoaded', function () {
     var __u = ELIPS.getCurrentUser();
-    var __isOps = __u && __u.role === 'karyawan' && __u.division === 'operasional';
-    if (!__u || (__u.role !== 'admin' && !__isOps)) return;
+    var __isKaryawan = !!(__u && __u.role === 'karyawan');
+    var __isOps = __isKaryawan && __u.division === 'operasional';
+    if (!__u || (__u.role !== 'admin' && !__isKaryawan)) return;
 
     var $ = function (id) { return document.getElementById(id); };
     var esc = function (v) { return ELIPS.escapeHtml(v === null || v === undefined ? '' : String(v)); };
@@ -79,7 +80,8 @@ document.addEventListener('DOMContentLoaded', function () {
     }
     function filtered() {
         var range = readRange();
-        var actorFilter = __isOps ? ((__u && (__u.name || __u.email)) || '') : $('auActor').value;
+        // Aturan: role karyawan hanya melihat aktivitas akunnya sendiri.
+        var actorFilter = __isKaryawan ? ((__u && (__u.name || __u.email)) || '') : $('auActor').value;
         var logs = ELIPS.getAuditLogs({
             search: $('auQ').value.trim(),
             action: $('auAction').value,
@@ -87,13 +89,14 @@ document.addEventListener('DOMContentLoaded', function () {
             from: range.from,
             to: range.to
         });
-        if (__isOps && __u) {
+        if (__isKaryawan && __u) {
             var myId = String(__u.id || '');
             var myName = String(__u.name || '').toLowerCase();
             logs = logs.filter(function (l) {
-                var aid = String(l.actorId || l.actor_id || '');
+                var aid = String(l.actorId || l.actor_id || l.actor || '');
                 if (myId && aid) return aid === myId;
-                return String(l.actor || '').toLowerCase() === myName;
+                var an = String(l.actorName || l.actor || '').toLowerCase();
+                return myName && an === myName;
             });
         }
         var domain = $('auDomain').value;
@@ -121,11 +124,25 @@ document.addEventListener('DOMContentLoaded', function () {
         $('auActor').innerHTML = h;
         $('auActor').value = current;
         if ($('auActor').value !== current) $('auActor').value = '';
+        if (__isKaryawan) {
+            var actorWrap = $('auActor') ? ($('auActor').closest ? $('auActor').closest('label, .form-group, .rp-filter, .us-field, .au-filter') : $('auActor').parentNode) : null;
+            if (actorWrap) actorWrap.style.display = 'none';
+        }
     }
 
     // ---------- statistik ----------
     function renderStats() {
         var all = ELIPS.getAuditLogs();
+        if (__isKaryawan && __u) {
+            var myId = String(__u.id || '');
+            var myName = String(__u.name || '').toLowerCase();
+            all = all.filter(function (l) {
+                var aid = String(l.actorId || l.actor_id || l.actor || '');
+                if (myId && aid) return aid === myId;
+                var an = String(l.actorName || l.actor || '').toLowerCase();
+                return myName && an === myName;
+            });
+        }
         var today = dateKey(new Date()), weekStart = daysAgoKey(6);
         var nToday = 0, nRisk = 0, actors = {};
         all.forEach(function (l) {
@@ -135,7 +152,7 @@ document.addEventListener('DOMContentLoaded', function () {
             actors[l.actorId === null || l.actorId === undefined ? 'system' : l.actorId] = true;
         });
         $('auStatTotal').textContent = all.length;
-        $('auStatCap').textContent = 'dari batas ' + AUDIT_LIMIT.toLocaleString('id-ID');
+        $('auStatCap').textContent = __isKaryawan ? 'aktivitas akun Anda' : 'dari batas ' + AUDIT_LIMIT.toLocaleString('id-ID');
         $('auStatToday').textContent = nToday;
         $('auStatActors').textContent = Object.keys(actors).length;
         $('auStatRiskN').textContent = nRisk;
