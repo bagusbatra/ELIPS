@@ -22,12 +22,14 @@ $__links = [
         <span><?= e(brand_name()) ?></span>
     </a>
 <?php endif; ?>
+<?php $__sbUser = function_exists('elips_sidebar_user') ? elips_sidebar_user() : ['name' => 'Tentor', 'role' => 'Tentor', 'position' => 'Tentor', 'initials' => 'TN']; ?>
     <div class="dashboard-sidebar-header">
         <div class="dashboard-user">
-            <div class="dashboard-avatar" id="instructorAvatar">TN</div>
+            <div class="dashboard-avatar" id="instructorAvatar"><?= e($__sbUser['initials']) ?></div>
             <div class="dashboard-user-info">
-                <div class="dashboard-user-name" id="instructorName">Tentor</div>
-                <div class="dashboard-user-role">Tentor</div>
+                <div class="dashboard-user-name" id="instructorName"><?= e($__sbUser['name']) ?></div>
+                <div class="dashboard-user-role" id="instructorRoleLabel"><?= e($__sbUser['role']) ?></div>
+                <div class="dashboard-user-role dashboard-user-position" id="instructorPositionLabel"><?= e($__sbUser['position']) ?></div>
             </div>
         </div>
     </div>

@@ -12,12 +12,14 @@ $__glass = strpos((string) ($page['body_class'] ?? ''), 'dash-glass') !== false;
         <span><?= e(brand_name()) ?></span>
     </a>
 <?php endif; ?>
+<?php $__sbUser = function_exists('elips_sidebar_user') ? elips_sidebar_user() : ['name' => 'Siswa', 'role' => 'Siswa', 'position' => 'Siswa', 'initials' => 'BS']; ?>
     <div class="dashboard-sidebar-header">
         <div class="dashboard-user">
-            <div class="dashboard-avatar" id="studentAvatar">BS</div>
+            <div class="dashboard-avatar" id="studentAvatar"><?= e($__sbUser['initials']) ?></div>
             <div class="dashboard-user-info">
-                <div class="dashboard-user-name" id="studentName">Budi Santoso</div>
-                <div class="dashboard-user-role"><?= $__glass ? 'Siswa' : 'Peserta' ?></div>
+                <div class="dashboard-user-name" id="studentName"><?= e($__sbUser['name']) ?></div>
+                <div class="dashboard-user-role" id="studentRoleLabel"><?= e($__sbUser['role']) ?></div>
+                <div class="dashboard-user-role dashboard-user-position" id="studentPositionLabel"><?= e($__sbUser['position']) ?></div>
             </div>
         </div>
     </div>

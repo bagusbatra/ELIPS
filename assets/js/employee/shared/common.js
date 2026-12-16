@@ -23,14 +23,17 @@
         opts = opts || {};
         if (!user) return;
         var name = user.name || 'Karyawan';
-        var initials = name.substring(0, 2).toUpperCase();
+        var parts = String(name).trim().split(/\s+/).filter(Boolean);
+        var initials = ((parts[0] || 'K').charAt(0) + ((parts[1] || parts[0] || '').charAt(parts.length > 1 ? 0 : 1) || '')).toUpperCase();
         var div = ELIPS.divisionLabel ? (ELIPS.divisionLabel(user.division) || user.division || '') : (user.division || '');
-        var divisionLabel = (user.role === 'admin' ? 'Admin' : 'Karyawan') + (div ? (' • ' + div) : '');
+        var roleLabel = user.role === 'admin' ? 'Admin' : (user.role === 'karyawan' ? 'Karyawan' : (user.role === 'instruktur' ? 'Tentor' : (user.role === 'peserta' ? 'Siswa' : 'Pengguna')));
+        var position = user.role === 'admin' ? 'Administrator' : (user.role === 'karyawan' ? (div || 'Karyawan') : (user.role === 'instruktur' ? 'Tentor' : (user.role === 'peserta' ? 'Siswa' : '-')));
         var set = function (id, val) { var el = document.getElementById(id); if (el) el.textContent = val; };
         set('employeeName', name);
         set('employeeSidebarName', name);
         set('employeeAvatar', initials);
-        set('employeeDivision', divisionLabel);
+        set('employeeRoleLabel', roleLabel);
+        set('employeeDivision', position);
 
         var sidebar = document.querySelector('.dashboard-sidebar');
         var toggle = document.getElementById(opts.toggleId || 'opsSidebarToggle') || document.getElementById('keuSidebarToggle');

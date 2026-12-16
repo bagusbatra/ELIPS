@@ -64,12 +64,14 @@ $__renderLink = function (array $it) use ($__badges, $__badgeMeta): void {
         <span><?= e(brand_name()) ?></span>
     </a>
 <?php endif; ?>
+<?php $__sbUser = function_exists('elips_sidebar_user') ? elips_sidebar_user() : ['name' => 'Administrator', 'role' => 'Admin', 'position' => 'Administrator', 'initials' => 'AD']; ?>
     <div class="dashboard-sidebar-header">
         <div class="dashboard-user">
-            <div class="dashboard-avatar">AD</div>
+            <div class="dashboard-avatar" id="adminAvatar"><?= e($__sbUser['initials']) ?></div>
             <div class="dashboard-user-info">
-                <div class="dashboard-user-name">Administrator</div>
-                <div class="dashboard-user-role">Admin</div>
+                <div class="dashboard-user-name" id="adminSidebarName"><?= e($__sbUser['name']) ?></div>
+                <div class="dashboard-user-role" id="adminSidebarRole"><?= e($__sbUser['role']) ?></div>
+                <div class="dashboard-user-role dashboard-user-position" id="adminSidebarPosition"><?= e($__sbUser['position']) ?></div>
             </div>
         </div>
     </div>

@@ -6,12 +6,14 @@
         <span><?= e(brand_name()) ?></span>
     </a>
 <?php endif; ?>
+<?php $__sbUser = function_exists('elips_sidebar_user') ? elips_sidebar_user() : ['name' => 'Karyawan', 'role' => 'Karyawan', 'position' => 'Karyawan', 'initials' => 'K']; ?>
     <div class="dashboard-sidebar-header">
         <div class="dashboard-user">
-            <div class="dashboard-avatar" id="employeeAvatar">K</div>
+            <div class="dashboard-avatar" id="employeeAvatar"><?= e($__sbUser['initials']) ?></div>
             <div class="dashboard-user-info">
-                <div class="dashboard-user-name" id="employeeSidebarName">Karyawan</div>
-                <div class="dashboard-user-role" id="employeeDivision">Karyawan</div>
+                <div class="dashboard-user-name" id="employeeSidebarName"><?= e($__sbUser['name']) ?></div>
+                <div class="dashboard-user-role" id="employeeRoleLabel"><?= e($__sbUser['role']) ?></div>
+                <div class="dashboard-user-role dashboard-user-position" id="employeeDivision"><?= e($__sbUser['position']) ?></div>
             </div>
         </div>
     </div>

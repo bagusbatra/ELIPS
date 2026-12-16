@@ -53,3 +53,46 @@ function nav_active(string $path): string
 {
     return is_current($path) ? ' active' : '';
 }
+
+/**
+ * Info user untuk header sidebar (nama, role, posisi, inisial).
+ */
+function elips_sidebar_user(): array
+{
+    $u = function_exists('elips_current_user') ? elips_current_user() : null;
+    $name = is_array($u) ? trim((string) ($u['name'] ?? '')) : '';
+    $role = is_array($u) ? (string) ($u['role'] ?? '') : '';
+    $division = is_array($u) ? (string) ($u['division'] ?? '') : '';
+
+    $roleLabel = 'Pengguna';
+    $position = '-';
+    if ($role === 'admin') {
+        $roleLabel = 'Admin';
+        $position = 'Administrator';
+    } elseif ($role === 'karyawan') {
+        $roleLabel = 'Karyawan';
+        $map = ['operasional' => 'Operasional', 'marketing' => 'Marketing', 'keuangan' => 'Keuangan'];
+        $position = $map[$division] ?? ($division !== '' ? ucfirst($division) : 'Karyawan');
+    } elseif ($role === 'instruktur') {
+        $roleLabel = 'Tentor';
+        $position = 'Tentor';
+    } elseif ($role === 'peserta') {
+        $roleLabel = 'Siswa';
+        $position = 'Siswa';
+    }
+
+    if ($name === '') {
+        $name = $roleLabel;
+    }
+
+    $initials = '';
+    $parts = preg_split('/\s+/u', trim($name)) ?: [];
+    foreach ($parts as $part) {
+        if ($part === '') continue;
+        $initials .= mb_strtoupper(mb_substr($part, 0, 1));
+        if (mb_strlen($initials) >= 2) break;
+    }
+    if ($initials === '') $initials = 'EL';
+
+    return ['name' => $name, 'role' => $roleLabel, 'position' => $position, 'initials' => $initials];
+}
