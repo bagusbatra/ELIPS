@@ -1,5 +1,6 @@
 # Local environment / secrets (jangan commit)
 api/config.local.php
+api/config.php
 .env
 .env.*
 !.env.example

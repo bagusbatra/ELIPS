@@ -20,7 +20,7 @@ return [
 
     // WAJIB: ganti dengan kode rahasia Anda sendiri sebelum aktif.
     // Hindari spasi; gunakan huruf/angka/simbol sederhana. Contoh: elipsDev-2026-XYZ
-    'dev_code' => 'GANTI_DENGAN_KODE_RAHASIA_ANDA',
+    'dev_code' => 'ujicoba',
 
     // Nama parameter URL & cookie. Bisa diganti bila perlu.
     'query_param' => 'dev',
