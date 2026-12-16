@@ -273,6 +273,22 @@ layout('page', $page);
                 </div>
             </div>
         </section>
+
+        <!-- Modal verifikasi sertifikat (dipicu dari form "Cek Sertifikat") -->
+        <div class="lp-modal" id="certModal" hidden aria-hidden="true">
+            <div class="lp-modal-backdrop" data-cert-close></div>
+            <div class="lp-modal-dialog" role="dialog" aria-modal="true" aria-labelledby="certModalTitle">
+                <button type="button" class="lp-modal-close" id="certModalClose" aria-label="Tutup">
+                    <i class="bi bi-x-lg"></i>
+                </button>
+                <div class="lp-modal-body" id="certModalBody">
+                    <div class="lp-cert-modal-state">
+                        <div class="lp-spinner" aria-hidden="true"></div>
+                        <p class="lp-cert-modal-label">Memeriksa sertifikat...</p>
+                    </div>
+                </div>
+            </div>
+        </div>
     </main>
 <?php /* <!-- landing.js harus dimuat SETELAH ui.js (kartu kursus dirender ui.js lebih dulu) --> */ ?>
 <?php end_layout(); ?>

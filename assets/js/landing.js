@@ -495,3 +495,130 @@
         update();
     });
 })();
+// Verifikasi sertifikat dari beranda: buka modal loading lalu tampilkan hasil.
+(function () {
+    'use strict';
+
+    function ready(fn) {
+        if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', fn);
+        else fn();
+    }
+
+    ready(function () {
+        var form = document.getElementById('certForm');
+        var modal = document.getElementById('certModal');
+        var body = document.getElementById('certModalBody');
+        var closeBtn = document.getElementById('certModalClose');
+        var input = document.getElementById('nomor-sertifikat');
+        if (!form || !modal || !body) return;
+
+        var base = (window.ELIPS && ELIPS.api && ELIPS.api.base) || 'api/index.php';
+        var esc = (window.ELIPS && ELIPS.escapeHtml) ? ELIPS.escapeHtml : function (s) {
+            return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+                return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c];
+            });
+        };
+        var fmtDate = function (iso) {
+            return (iso && window.ELIPS && ELIPS.formatDate) ? ELIPS.formatDate(iso) : (iso || '-');
+        };
+
+        function openModal() {
+            modal.hidden = false;
+            modal.setAttribute('aria-hidden', 'false');
+            document.body.style.overflow = 'hidden';
+        }
+        function closeModal() {
+            modal.hidden = true;
+            modal.setAttribute('aria-hidden', 'true');
+            document.body.style.overflow = '';
+        }
+        function renderLoading() {
+            body.innerHTML = '<div class="lp-cert-modal-state"><div class="lp-spinner" aria-hidden="true"></div><p class="lp-cert-modal-label">Memeriksa sertifikat...</p></div>';
+        }
+        function renderInvalid(message) {
+            body.innerHTML =
+                '<div class="lp-cert-modal-head">' +
+                    '<div class="lp-cert-modal-icon is-invalid"><i class="bi bi-x-circle-fill"></i></div>' +
+                    '<div><p class="lp-cert-modal-kicker">Hasil Verifikasi</p><h2 class="lp-cert-modal-title" id="certModalTitle">Sertifikat Tidak Valid</h2>' +
+                    '<p class="lp-cert-modal-sub">' + esc(message) + '</p></div>' +
+                '</div>' +
+                '<div class="lp-cert-modal-actions"><button type="button" class="lp-btn lp-btn-line" data-cert-close>Tutup</button></div>';
+        }
+        function renderValid(c) {
+            var rows = (c.groups || []).map(function (g) {
+                return '<tr><td colspan="4" style="padding-top:.9rem;font-weight:700;color:#1a1714;">' + esc(g.title) + '</td></tr>' +
+                    (g.items || []).map(function (it, i) {
+                        return '<tr><td>' + (i + 1) + '</td><td>' + esc(it.title) + '</td>' +
+                            '<td class="is-num">' + esc(Math.round(it.score)) + ' (' + esc(it.letter) + ')</td>' +
+                            '<td class="is-num">' + esc(it.jp) + '</td></tr>';
+                    }).join('');
+            }).join('');
+            var expired = !!c.expired;
+            var iconClass = expired ? 'is-warn' : 'is-valid';
+            var icon = expired ? 'exclamation-triangle-fill' : 'patch-check-fill';
+            var title = expired ? 'Sertifikat Asli, Masa Berlaku Berakhir' : 'Sertifikat Asli & Valid';
+            var sub = expired ? 'Sertifikat ini tercatat di sistem, namun masa berlakunya sudah berakhir.' : 'Sertifikat ini tercatat di sistem ELIPS dan datanya sesuai.';
+            body.innerHTML =
+                '<div class="lp-cert-modal-head">' +
+                    '<div class="lp-cert-modal-icon ' + iconClass + '"><i class="bi bi-' + icon + '"></i></div>' +
+                    '<div><p class="lp-cert-modal-kicker">Hasil Verifikasi</p><h2 class="lp-cert-modal-title" id="certModalTitle">' + title + '</h2>' +
+                    '<p class="lp-cert-modal-sub">' + sub + '</p></div>' +
+                '</div>' +
+                '<div class="lp-cert-modal-card"><div class="lp-cert-modal-grid">' +
+                    field('Nomor Sertifikat', c.number) +
+                    field('Nama Peserta', c.name) +
+                    field('Kursus', c.course) +
+                    field('Predikat', esc(c.predicateLabel) + ' (rata-rata ' + esc(Math.round(c.average)) + ', ' + esc(c.averageLetter) + ')') +
+                    field('Durasi Pembelajaran', esc(c.totalJp) + ' jam') +
+                    field('Tanggal Terbit', fmtDate(c.issuedAt)) +
+                    field('Berlaku s/d', c.validText) +
+                '</div></div>' +
+                (rows ? '<div class="lp-cert-modal-table-wrap"><table class="lp-cert-modal-table"><thead><tr><th>No</th><th>Materi</th><th class="is-num">Nilai</th><th class="is-num">JP</th></tr></thead><tbody>' + rows + '</tbody></table></div>' : '') +
+                '<div class="lp-cert-modal-actions"><button type="button" class="lp-btn lp-btn-line" data-cert-close>Tutup</button></div>';
+        }
+        function field(label, value) {
+            return '<div class="lp-cert-field"><span>' + esc(label) + '</span><strong>' + esc(value == null || value === '' ? '-' : value) + '</strong></div>';
+        }
+
+        function verify(number) {
+            renderLoading();
+            openModal();
+            fetch(base, {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ action: 'cert.verify', payload: { number: number } })
+            }).then(function (r) { return r.json(); })
+              .then(function (res) {
+                  if (!res || !res.ok) {
+                      renderInvalid((res && res.message) || 'Sertifikat tidak ditemukan.');
+                      return;
+                  }
+                  renderValid(res.data.certificate);
+              })
+              .catch(function () {
+                  renderInvalid('Tidak dapat menghubungi server. Coba lagi.');
+              });
+        }
+
+        form.addEventListener('submit', function (e) {
+            e.preventDefault();
+            var number = input ? input.value.trim() : '';
+            if (!number) {
+                if (window.ELIPS && ELIPS.toast) ELIPS.toast('Masukkan nomor sertifikat terlebih dahulu');
+                if (input) input.focus();
+                return;
+            }
+            verify(number);
+        });
+
+        function onCloseClick(e) {
+            if (e.target && e.target.closest('[data-cert-close], #certModalClose')) closeModal();
+        }
+        modal.addEventListener('click', onCloseClick);
+        if (closeBtn) closeBtn.addEventListener('click', closeModal);
+        document.addEventListener('keydown', function (e) {
+            if (e.key === 'Escape' && !modal.hidden) closeModal();
+        });
+    });
+})();

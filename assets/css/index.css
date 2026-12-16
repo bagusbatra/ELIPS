@@ -2886,3 +2886,165 @@ body.landing::before {
     .landing .lp-verify-wrap { width: min(1120px, calc(100% - 2rem)); }
     .landing .lp-verify-section { padding: 1.75rem 0 3rem; }
 }
+
+/* ============================================================
+   MODAL VERIFIKASI SERTIFIKAT (index)
+   ============================================================ */
+.landing .lp-modal[hidden] { display: none !important; }
+.landing .lp-modal {
+    position: fixed;
+    inset: 0;
+    z-index: 1000;
+    display: grid;
+    place-items: center;
+    padding: 1.25rem;
+}
+.landing .lp-modal-backdrop {
+    position: absolute;
+    inset: 0;
+    background: rgba(26,23,20,.42);
+    backdrop-filter: blur(4px);
+}
+.landing .lp-modal-dialog {
+    position: relative;
+    width: min(760px, 100%);
+    max-height: calc(100vh - 2.5rem);
+    overflow: auto;
+    background: #fff;
+    border: 1px solid rgba(26,23,20,.08);
+    border-radius: 24px;
+    box-shadow: 0 24px 60px rgba(26,23,20,.18);
+    padding: 1.5rem;
+}
+.landing .lp-modal-close {
+    position: absolute;
+    top: 1rem;
+    right: 1rem;
+    width: 40px;
+    height: 40px;
+    border: 0;
+    border-radius: 999px;
+    background: #f5f1ec;
+    color: #5f5852;
+    cursor: pointer;
+    display: inline-grid;
+    place-items: center;
+    z-index: 2;
+}
+.landing .lp-modal-close:hover { background: #efe8e1; color: #1a1714; }
+.landing .lp-modal-body { padding: .25rem; }
+.landing .lp-cert-modal-state {
+    min-height: 220px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 1rem;
+    text-align: center;
+    padding: 2rem 1rem;
+}
+.landing .lp-spinner {
+    width: 54px;
+    height: 54px;
+    border: 4px solid rgba(241,107,42,.16);
+    border-top-color: #f16b2a;
+    border-radius: 50%;
+    animation: lp-spin .8s linear infinite;
+}
+@keyframes lp-spin { to { transform: rotate(360deg); } }
+.landing .lp-cert-modal-label {
+    margin: 0;
+    font-size: 1rem;
+    color: #5f5852;
+    font-weight: 500;
+}
+.landing .lp-cert-modal-head {
+    display: flex;
+    align-items: flex-start;
+    gap: 1rem;
+    margin-bottom: 1.25rem;
+    padding-right: 2.5rem;
+}
+.landing .lp-cert-modal-icon {
+    width: 52px;
+    height: 52px;
+    border-radius: 16px;
+    display: grid;
+    place-items: center;
+    font-size: 1.5rem;
+    flex: none;
+}
+.landing .lp-cert-modal-icon.is-valid { background: #ecfdf3; color: #16a34a; }
+.landing .lp-cert-modal-icon.is-invalid { background: #fef2f2; color: #dc2626; }
+.landing .lp-cert-modal-icon.is-warn { background: #fffbeb; color: #d97706; }
+.landing .lp-cert-modal-kicker {
+    margin: 0 0 .2rem;
+    font-size: .78rem;
+    font-weight: 700;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+    color: #8a827a;
+}
+.landing .lp-cert-modal-title {
+    margin: 0;
+    font-family: "Bricolage Grotesque", sans-serif;
+    font-size: 1.75rem;
+    line-height: 1.15;
+    color: #1a1714;
+}
+.landing .lp-cert-modal-sub {
+    margin: .45rem 0 0;
+    color: #5f5852;
+    line-height: 1.6;
+}
+.landing .lp-cert-modal-card {
+    background: #fcfaf8;
+    border: 1px solid rgba(26,23,20,.08);
+    border-radius: 18px;
+    padding: 1rem 1.1rem;
+}
+.landing .lp-cert-modal-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: .85rem 1rem;
+}
+.landing .lp-cert-field span {
+    display: block;
+    font-size: .75rem;
+    color: #7a736c;
+    margin-bottom: .2rem;
+}
+.landing .lp-cert-field strong {
+    display: block;
+    font-size: .95rem;
+    color: #1a1714;
+    line-height: 1.45;
+    word-break: break-word;
+}
+.landing .lp-cert-modal-table-wrap { margin-top: 1rem; overflow-x: auto; }
+.landing .lp-cert-modal-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: .875rem;
+}
+.landing .lp-cert-modal-table th,
+.landing .lp-cert-modal-table td {
+    padding: .65rem .5rem;
+    border-bottom: 1px solid rgba(26,23,20,.08);
+    text-align: left;
+    vertical-align: top;
+}
+.landing .lp-cert-modal-table th { color: #6f675f; font-weight: 600; font-size: .78rem; }
+.landing .lp-cert-modal-table td.is-num, .landing .lp-cert-modal-table th.is-num { text-align: center; white-space: nowrap; }
+.landing .lp-cert-modal-actions {
+    margin-top: 1.25rem;
+    display: flex;
+    gap: .75rem;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+}
+@media (max-width: 640px) {
+    .landing .lp-modal-dialog { padding: 1rem; border-radius: 20px; }
+    .landing .lp-cert-modal-grid { grid-template-columns: 1fr; }
+    .landing .lp-cert-modal-title { font-size: 1.45rem; }
+}
