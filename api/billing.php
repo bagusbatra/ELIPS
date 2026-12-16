@@ -1021,19 +1021,22 @@ function elips_badge_counts(?array $user): array
     }
     $isAdmin = ($user['role'] ?? '') === 'admin';
     $isFinance = ($user['role'] ?? '') === 'karyawan' && ($user['division'] ?? '') === 'keuangan';
-    if (!$isAdmin && !$isFinance) {
+    $isOperasional = ($user['role'] ?? '') === 'karyawan' && ($user['division'] ?? '') === 'operasional';
+    if (!$isAdmin && !$isFinance && !$isOperasional) {
         return [];
     }
     elips_migrate_activation_schema();
     $db = elips_db();
     $counts = [];
-    if ($isAdmin) {
+    if ($isAdmin || $isOperasional) {
         $counts['registrationsNew'] = (int) $db->query("SELECT COUNT(*) FROM course_registrations WHERE status = 'baru'")->fetchColumn();
         $counts['resetRequests'] = (int) $db->query("SELECT COUNT(*) FROM password_reset_requests WHERE status IN ('pending', 'sent')")->fetchColumn();
     }
-    $counts['unpaidInvoices'] = (int) $db->query(
-        "SELECT COUNT(*) FROM invoices i JOIN users u ON u.id = i.student_id
-         WHERE i.status <> 'paid' AND u.status = 'aktif'"
-    )->fetchColumn();
+    if ($isAdmin || $isFinance) {
+        $counts['unpaidInvoices'] = (int) $db->query(
+            "SELECT COUNT(*) FROM invoices i JOIN users u ON u.id = i.student_id
+             WHERE i.status <> 'paid' AND u.status = 'aktif'"
+        )->fetchColumn();
+    }
     return $counts;
 }

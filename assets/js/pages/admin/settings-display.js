@@ -6,7 +6,7 @@
 // Membutuhkan: image-compress.js, image-crop.js.
 document.addEventListener('DOMContentLoaded', function () {
     if (!document.getElementById('hmSlides')) return;
-    ELIPS.requireRole('admin');
+    var __u=ELIPS.getSessionUser?ELIPS.getSessionUser():(ELIPS.getCurrentUser?ELIPS.getCurrentUser():null); if(!__u || (__u.role!=='admin' && !(__u.role==='karyawan' && __u.division==='operasional'))) { ELIPS.requireRole('admin'); return; }
 
     var $ = function (id) { return document.getElementById(id); };
     var esc = function (v) { return ELIPS.escapeHtml(v === null || v === undefined ? '' : String(v)); };

@@ -389,7 +389,7 @@
     // ---------- Inisialisasi ----------
 
     document.addEventListener('DOMContentLoaded', function () {
-        if (!ELIPS.requireRole('admin')) return;
+        var __u=ELIPS.getSessionUser?ELIPS.getSessionUser():(ELIPS.getCurrentUser?ELIPS.getCurrentUser():null); if(!__u || (__u.role!=='admin' && !(__u.role==='karyawan' && __u.division==='operasional'))) { ELIPS.requireRole('admin'); return; }
         if (!$('usRegPanel')) return;
 
         $('regStatusChips').addEventListener('click', function (e) {

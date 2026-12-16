@@ -299,7 +299,12 @@ function elips_action_course_register(array $p): array
 
 function elips_action_course_registration_list(array $p): array
 {
-    elips_require_marketing_access();
+    $actor = elips_require_login();
+    $role = (string) ($actor['role'] ?? '');
+    $div = (string) ($actor['division'] ?? '');
+    if (!($role === 'admin' || ($role === 'karyawan' && in_array($div, ['marketing', 'operasional'], true)))) {
+        throw new ElipsError('Anda tidak berhak melakukan tindakan ini.');
+    }
     elips_registrations_expire_stale();
 
     $where = [];
@@ -351,7 +356,7 @@ function elips_registration_wa_message(array $reg, string $link, string $siteNam
  */
 function elips_action_registration_send_activation(array $p): array
 {
-    $actor = elips_require_admin();
+    $actor = elips_require_admin_or_operasional();
     elips_ensure_course_registration_table();
     elips_registrations_expire_stale();
 
@@ -481,7 +486,7 @@ function elips_action_registration_send_activation(array $p): array
 
 function elips_action_registration_cancel(array $p): array
 {
-    $actor = elips_require_admin();
+    $actor = elips_require_admin_or_operasional();
     elips_ensure_course_registration_table();
     $id = (int) ($p['id'] ?? 0);
     $reason = trim((string) ($p['reason'] ?? ''));

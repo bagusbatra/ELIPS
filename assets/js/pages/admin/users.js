@@ -323,6 +323,7 @@ function saveAssignment() {
 let activeRole = 'all';
 let visibleUserIds = [];
 
+function __isOpsUsers(){ try{ var u=ELIPS.getSessionUser?ELIPS.getSessionUser():(ELIPS.getCurrentUser?ELIPS.getCurrentUser():null); return !!(u && u.role==='karyawan' && u.division==='operasional'); }catch(e){ return false; } }
 const CATEGORY_META = {
     all: { title: 'Semua Pengguna', add: 'Tambah Pengguna', role: null, slug: 'semua' },
     admin: { title: 'Admin', add: 'Tambah Admin', role: 'admin', slug: 'admin' },
@@ -360,7 +361,10 @@ function updateUserStats(users) {
         if (tab) tab.textContent = b.total;
     });
     const all = document.querySelector('.us-tab [data-count="all"]');
-    if (all) all.textContent = users.length;
+    if (all) {
+        var totalAll = __isOpsUsers() ? users.filter(function (u) { return u.role !== 'admin' && u.role !== 'karyawan'; }).length : users.length;
+        all.textContent = totalAll;
+    }
 }
 
 /** Terapkan kategori aktif, status, dan pencarian pada baris tabel akun. */
@@ -380,13 +384,16 @@ function applyUserFilters() {
             || (status === 'reset' ? row.hasAttribute('data-reset')
                 : status === 'dormant' ? row.hasAttribute('data-dormant')
                     : row.getAttribute('data-status') === status);
+        const opsBlocked = __isOpsUsers() && (role === 'admin' || role === 'karyawan');
         const matchRole = activeRole === 'all' || role === activeRole;
-        const visible = matchQuery && matchStatus && matchRole;
+        const visible = !opsBlocked && matchQuery && matchStatus && matchRole;
         row.style.display = visible ? '' : 'none';
         if (visible) { shown++; visibleUserIds.push(Number(row.getAttribute('data-id'))); }
     });
     const total = Array.prototype.filter.call(rows, function (row) {
-        return activeRole === 'all' || row.getAttribute('data-role') === activeRole;
+        const r = row.getAttribute('data-role');
+        if (__isOpsUsers() && (r === 'admin' || r === 'karyawan')) return false;
+        return activeRole === 'all' || r === activeRole;
     }).length;
     const label = (CATEGORY_META[activeRole] || CATEGORY_META.all).title.toLowerCase();
     const countEl = document.getElementById('usCount');
@@ -401,6 +408,7 @@ function applyUserFilters() {
 /** Pindah kategori: Semua, Admin, Tentor, Siswa, Karyawan, atau Pendaftar. */
 function showCategory(cat) {
     if (!CATEGORY_META[cat]) cat = 'all';
+    if (__isOpsUsers() && (cat === 'admin' || cat === 'karyawan')) cat = 'all';
     const isReg = cat === 'pendaftar';
     if (!isReg) activeRole = cat;
     document.querySelectorAll('.us-tab').forEach(function (tab) {
@@ -620,7 +628,7 @@ function removeEnrollment(id) {
 }
 
 document.addEventListener('DOMContentLoaded', function () {
-    if (!ELIPS.requireRole('admin')) return;
+    var __u=ELIPS.getSessionUser?ELIPS.getSessionUser():(ELIPS.getCurrentUser?ELIPS.getCurrentUser():null); if(!__u || (__u.role!=='admin' && !(__u.role==='karyawan' && __u.division==='operasional'))) { ELIPS.requireRole('admin'); return; }
     renderUsers();
     showCategory(initialCategory());
     const enrollModal = document.getElementById('enrollModal');
