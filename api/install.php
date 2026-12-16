@@ -38,7 +38,7 @@ try {
     // Buang komentar baris agar pemisahan pernyataan SQL tetap bersih.
     $schema = preg_replace('/^\s*--.*$/m', '', $schema);
     // Nama database mengikuti config/env (ELIPS_DB_NAME), bukan nilai tetap di schema.sql.
-    $schema = str_replace('`elips_lms`', '`' . $dbConfig['name'] . '`', (string) $schema);
+    $schema = str_replace('`u403525286_elips_lms`', '`' . $dbConfig['name'] . '`', (string) $schema);
     $statements = array_filter(array_map('trim', explode(';', (string) $schema)));
     $server = elips_db(false);
     foreach ($statements as $statement) {

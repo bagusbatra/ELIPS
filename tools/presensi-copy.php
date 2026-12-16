@@ -9,8 +9,8 @@ declare(strict_types=1);
 //   php tools/presensi-copy.php --direction=forward [--tables=a,b] [--chunk=N] [--dry-run]
 //   php tools/presensi-copy.php --direction=reverse --sync-deletes     (rollback)
 //
-// forward  = elips_lms -> elips_lms_presensi (cutover)
-// reverse  = elips_lms_presensi -> elips_lms (rollback)
+// forward  = u403525286_elips_lms -> u403525286_elips_lms_presensi (cutover)
+// reverse  = u403525286_elips_lms_presensi -> u403525286_elips_lms (rollback)
 // --sync-deletes  hapus baris tujuan yang sudah tidak ada di sumber (wajib untuk rollback
 //                 dan untuk salinan selisih akhir sebelum cutover)
 // Aman dijalankan berulang: baris yang sudah ada diperbarui, id asli dipertahankan.

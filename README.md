@@ -6,7 +6,7 @@ PHP 8.3 + MySQL (Laragon). Semua halaman `.php`, memakai layout & komponen bersa
 ```bash
 php api/install.php          # buat DB + data demo (sekali; menulis storage/install.lock)
 php api/seed-karyawan.php    # opsional: akun karyawan demo (password demo ada di api/config.php)
-php tests/run.php            # pengujian otomatis (DB terpisah elips_lms_test)
+php tests/run.php            # pengujian otomatis (DB terpisah u403525286_elips_lms_test)
 ```
 Akses `http://elips.test/` atau `http://localhost/ELIPS/` (BASE_URL terdeteksi otomatis).
 

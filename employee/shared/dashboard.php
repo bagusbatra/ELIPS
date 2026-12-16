@@ -4,7 +4,8 @@ $u = function_exists('elips_current_user') ? elips_current_user() : null;
 $division = is_array($u) ? (string) ($u['division'] ?? '') : '';
 $isOperasional = is_array($u) && ($u['role'] ?? '') === 'karyawan' && $division === 'operasional';
 $isKeuangan = is_array($u) && ($u['role'] ?? '') === 'karyawan' && $division === 'keuangan';
-$isNoNavbar = $isOperasional || $isKeuangan;
+$isMarketing = is_array($u) && ($u['role'] ?? '') === 'karyawan' && $division === 'marketing';
+$isNoNavbar = $isOperasional || $isKeuangan || $isMarketing;
 $page = [
     'page_script' => 'employee/shared/dashboard',
     'roles' => ['karyawan'],
@@ -13,7 +14,7 @@ $page = [
         ? ['@crud', 'ui', 'attendance', 'dashboard-analytics', 'certificate-pickup', 'employee/shared/dashboard', 'pages/admin/dashboard']
         : ['@crud', 'crud-marketing', 'ui', 'certificate-pickup', 'employee/shared/dashboard'],
     'navbar' => $isNoNavbar ? 'none' : 'employee-shared',
-    'sidebar' => $isOperasional ? 'employee-operasional' : ($isKeuangan ? 'employee-keuangan' : 'employee-shared'),
+    'sidebar' => $isOperasional ? 'employee-operasional' : ($isKeuangan ? 'employee-keuangan' : ($isMarketing ? 'employee-marketing' : 'employee-shared')),
     'body_class' => 'dash-glass',
     'css' => ['dashboard-glass'],
     'head_extra' => '<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@700;800&display=swap" rel="stylesheet">',

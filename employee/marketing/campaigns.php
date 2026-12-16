@@ -4,10 +4,14 @@ $page = [
     'page_script' => 'employee/marketing/campaigns',
     'roles' => ['karyawan'],
     'divisions' => ['marketing'],
+    'area' => 'employee',
     'title' => 'Campaigns Marketing - ELIPS LMS',
-    'scripts' => ['@crud', 'crud-marketing', 'ui', 'employee/marketing/campaigns'],
-    'navbar' => 'employee-marketing',
+    'scripts' => ['@crud', 'crud-marketing', 'ui', 'employee/shared/common', 'employee/marketing/campaigns'],
+    'navbar' => 'none',
     'sidebar' => 'employee-marketing',
+    'body_class' => 'dash-glass',
+    'css' => ['dashboard-glass'],
+    'head_extra' => '<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@700;800&display=swap" rel="stylesheet">',
 ];
 layout('app', $page);
 ?>

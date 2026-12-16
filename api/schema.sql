@@ -2,13 +2,16 @@
 -- ============================================================
 -- ELIPS LMS - skema database MySQL 8 (v4.0 Phase 1-3 + cabang)
 -- Jalankan melalui api/install.php agar data demo ikut terisi.
+-- nama db = u403525286_elips_lms
+-- username = u403525286_elips_lms
+-- password = Elips123!!
 -- ============================================================
 
-CREATE DATABASE IF NOT EXISTS `elips_lms`
+CREATE DATABASE IF NOT EXISTS `u403525286_elips_lms`
     CHARACTER SET utf8mb4
     COLLATE utf8mb4_unicode_ci;
 
-USE `elips_lms`;
+USE `u403525286_elips_lms`;
 
 CREATE TABLE IF NOT EXISTS `categories` (
     `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,

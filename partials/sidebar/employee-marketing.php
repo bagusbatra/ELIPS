@@ -1,5 +1,15 @@
+<?php
+/* Direktori: partials/sidebar/employee-marketing.php */
+$__glass = strpos((string) ($page['body_class'] ?? ''), 'dash-glass') !== false;
+?>
 <?php $__sbUser = function_exists('elips_sidebar_user') ? elips_sidebar_user() : ['name' => 'Karyawan', 'role' => 'Karyawan', 'position' => 'Marketing', 'initials' => 'KM']; ?>
-<aside class="dashboard-sidebar">
+<aside class="dashboard-sidebar" id="dashboardSidebar">
+<?php if ($__glass): ?>
+    <a href="<?= url('employee/shared/dashboard.php') ?>" class="dashboard-brand">
+        <?= brand_icon('<i class="bi bi-mortarboard-fill"></i>', 30) ?>
+        <span><?= e(brand_name()) ?></span>
+    </a>
+<?php endif; ?>
     <div class="dashboard-sidebar-header">
         <div class="dashboard-user">
             <div class="dashboard-avatar" id="employeeAvatar"><?= e($__sbUser['initials']) ?></div>
@@ -10,18 +20,14 @@
             </div>
         </div>
     </div>
-    <nav class="dashboard-nav">
+    <nav class="dashboard-nav" aria-label="Menu marketing">
         <a href="<?= url('employee/shared/dashboard.php') ?>" class="dashboard-nav-link<?= nav_active('employee/shared/dashboard.php') ?>">
             <i class="bi bi-speedometer2"></i>
             <span>Dashboard</span>
         </a>
         <a href="<?= url('employee/shared/attendance.php') ?>" class="dashboard-nav-link<?= nav_active('employee/shared/attendance.php') ?>">
             <i class="bi bi-camera"></i>
-            <span>Absensi Hari Ini</span>
-        </a>
-        <a href="<?= url('employee/shared/attendance.php') ?>#attendanceHistorySection" class="dashboard-nav-link">
-            <i class="bi bi-clock-history"></i>
-            <span>Riwayat Absensi</span>
+            <span>Absensi</span>
         </a>
         <a href="<?= url('employee/marketing/campaigns.php') ?>" class="dashboard-nav-link<?= nav_active('employee/marketing/campaigns.php') ?>">
             <i class="bi bi-megaphone"></i>
@@ -44,4 +50,12 @@
             <span>Lead Marketing</span>
         </a>
     </nav>
+<?php if ($__glass): ?>
+    <div class="dashboard-sidebar-foot">
+        <a href="<?= url('index.php') ?>" class="dashboard-nav-link dashboard-nav-logout" data-logout><i class="bi bi-box-arrow-right"></i><span>Keluar</span></a>
+    </div>
+<?php endif; ?>
 </aside>
+<?php if ($__glass): ?>
+<script src="<?= asset('js/dashboard-nav.js') ?>" defer></script>
+<?php endif; ?>

@@ -6,7 +6,7 @@ declare(strict_types=1);
 // ELIPS LMS - lokasi tabel absensi karyawan
 //
 // Empat tabel absensi karyawan dapat dipindah ke database terpisah di server
-// MySQL yang sama (mis. elips_lms_presensi) tanpa mengubah perilaku aplikasi:
+// MySQL yang sama (mis. u403525286_elips_lms_presensi) tanpa mengubah perilaku aplikasi:
 //   staff_attendances, staff_shifts, staff_leave_requests, staff_overtime_requests
 //
 // Lokasi dibaca dari config['presensi']['db'] (env ELIPS_PRESENSI_DB).
@@ -41,7 +41,7 @@ function elips_presensi_enabled(): bool
     return elips_presensi_db_name() !== '';
 }
 
-/** Nama tabel absensi karyawan untuk dipakai di SQL, mis. `elips_lms_presensi`.`staff_shifts`. */
+/** Nama tabel absensi karyawan untuk dipakai di SQL, mis. `u403525286_elips_lms_presensi`.`staff_shifts`. */
 function elips_pt(string $table): string
 {
     if (!in_array($table, ELIPS_PRESENSI_TABLES, true)) {
@@ -79,7 +79,7 @@ function elips_presensi_install_schema(PDO $server): string
         throw new RuntimeException('schema-presensi.sql tidak ditemukan.');
     }
     $sql = (string) preg_replace('/^\s*--.*$/m', '', $sql);
-    $sql = str_replace('`elips_lms_presensi`', '`' . $name . '`', $sql);
+    $sql = str_replace('`u403525286_elips_lms_presensi`', '`' . $name . '`', $sql);
     foreach (array_filter(array_map('trim', explode(';', $sql))) as $statement) {
         $server->exec($statement);
     }

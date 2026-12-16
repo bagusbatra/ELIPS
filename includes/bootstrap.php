@@ -44,6 +44,85 @@ function elips_detect_base_url(): string
 
 define('BASE_URL', elips_detect_base_url());
 
+// ============================================================
+// Maintenance mode gate.
+// Ditempatkan sebelum helper/layout agar semua halaman & API terkena.
+// Konfigurasi: includes/maintenance.php
+// ============================================================
+(function (): void {
+    $cfgPath = __DIR__ . '/maintenance.php';
+    if (!is_file($cfgPath)) {
+        return;
+    }
+    $cfg = require $cfgPath;
+    if (!is_array($cfg) || empty($cfg['enabled'])) {
+        return;
+    }
+
+    $script = str_replace('\\', '/', (string) ($_SERVER['SCRIPT_NAME'] ?? ''));
+    $path = str_replace('\\', '/', (string) parse_url($script, PHP_URL_PATH));
+    $base = rtrim(BASE_URL, '/');
+    $rel = ($base !== '' && strpos($path, $base . '/') === 0)
+        ? substr($path, strlen($base))
+        : $path;
+    $normalized = '/' . ltrim($rel, '/');
+
+    $maintenanceFile = '/' . ltrim((string) ($cfg['maintenance_file'] ?? 'maintenance.php'), '/');
+    $param = (string) ($cfg['query_param'] ?? 'dev');
+    $cookieName = (string) ($cfg['cookie_name'] ?? 'elips_dev_access');
+    $days = max(1, (int) ($cfg['cookie_days'] ?? 365));
+    $code = (string) ($cfg['dev_code'] ?? '');
+    $placeholder = 'GANTI_DENGAN_KODE_RAHASIA_ANDA';
+
+    // Kode rahasia belum diisi: jangan aktifkan maintenance (mengunci semua orang).
+    if ($code === '' || $code === $placeholder) {
+        return;
+    }
+
+    $validHash = hash('sha256', $code);
+    $cookieValue = (string) ($_COOKIE[$cookieName] ?? '');
+    $hasAccess = hash_equals($validHash, $cookieValue);
+
+    // Akses dev lewat URL: ?dev=KODE -> set cookie permanen, lalu buang parameter.
+    if (!$hasAccess && $param !== '' && isset($_GET[$param]) && hash_equals($code, (string) $_GET[$param])) {
+        $secure = (!empty($_SERVER['HTTPS']) && strtolower((string) $_SERVER['HTTPS']) !== 'off')
+            || (int) ($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 1
+            || strtolower((string) ($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '')) === 'https';
+        setcookie($cookieName, $validHash, [
+            'expires' => time() + $days * 86400,
+            'path' => $base !== '' ? $base : '/',
+            'secure' => $secure,
+            'httponly' => true,
+            'samesite' => 'Lax',
+        ]);
+        $_COOKIE[$cookieName] = $validHash;
+        $hasAccess = true;
+
+        $query = $_GET;
+        unset($query[$param]);
+        $clean = $normalized . ($query ? '?' . http_build_query($query) : '');
+        header('Location: ' . $base . $clean, true, 302);
+        exit;
+    }
+
+    // Halaman maintenance & aset statis tidak diblokir.
+    $ext = strtolower((string) pathinfo($normalized, PATHINFO_EXTENSION));
+    $assetExt = ['css', 'js', 'mjs', 'map', 'png', 'jpg', 'jpeg', 'gif', 'webp', 'svg', 'ico', 'woff', 'woff2', 'ttf', 'eot', 'json', 'webmanifest', 'txt', 'pdf'];
+    $isMaintenance = rtrim($normalized, '/') === rtrim($maintenanceFile, '/');
+    $isAsset = $ext !== '' && in_array($ext, $assetExt, true);
+
+    if ($hasAccess || $isMaintenance || $isAsset) {
+        define('ELIPS_MAINTENANCE_DEV', $hasAccess);
+        return;
+    }
+
+    http_response_code(503);
+    header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
+    header('Retry-After: 3600');
+    header('Location: ' . $base . $maintenanceFile, true, 302);
+    exit;
+})();
+
 require_once __DIR__ . '/helpers.php';
 require_once __DIR__ . '/layout.php';
 require_once __DIR__ . '/auth.php';

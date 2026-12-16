@@ -5,16 +5,16 @@ declare(strict_types=1);
 // ============================================================
 // ELIPS LMS - pengujian otomatis (tanpa dependensi)
 //   php tests/run.php
-// Memakai database terpisah `elips_lms_test` (dibuat ulang tiap run),
+// Memakai database terpisah `u403525286_elips_lms_test` (dibuat ulang tiap run),
 // menjalankan server PHP bawaan, lalu menguji lewat HTTP:
 // login per role, guard server, API, absensi, geofence, rekap.
 // Env: ELIPS_DB_HOST/PORT/USER/PASS bila bukan root tanpa password.
 // ============================================================
 
-const T_DB = 'elips_lms_test';
+const T_DB = 'u403525286_elips_lms_test';
 // ELIPS_TEST_PRESENSI=1 menjalankan seluruh suite dengan tabel absensi karyawan di database
-// terpisah (elips_lms_test_presensi); tanpa itu tabel tetap di database utama (mode lama).
-const T_PRES = 'elips_lms_test_presensi';
+// terpisah (u403525286_elips_lms_test_presensi); tanpa itu tabel tetap di database utama (mode lama).
+const T_PRES = 'u403525286_elips_lms_test_presensi';
 $presMode = getenv('ELIPS_TEST_PRESENSI') === '1';
 $presSchema = $presMode ? T_PRES : T_DB;
 /** Nama tabel absensi karyawan untuk SQL langsung di tes ini (mengikuti mode). */
@@ -2463,7 +2463,7 @@ if ($presMode) {
 
 // alat salin dan verifikasi: salin maju, selisih + hapus, yatim, rollback
 if (!$presMode) {
-    $scratch = 'elips_lms_test_pcopy';
+    $scratch = 'u403525286_elips_lms_test_pcopy';
     $te = ['ELIPS_DB_NAME' => T_DB, 'ELIPS_PRESENSI_DB' => $scratch];
     $pdo->exec("DROP DATABASE IF EXISTS `$scratch`");
     $phpRun(['-r', 'require ' . var_export($root . '/api/db.php', true) . '; elips_presensi_install_schema(elips_db(false));'], $te);

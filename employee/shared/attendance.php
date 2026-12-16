@@ -3,14 +3,15 @@ require_once __DIR__ . '/../../includes/bootstrap.php';
 $u = function_exists('elips_current_user') ? elips_current_user() : null;
 $isOperasional = is_array($u) && ($u['role'] ?? '') === 'karyawan' && ($u['division'] ?? '') === 'operasional';
 $isKeuangan = is_array($u) && ($u['role'] ?? '') === 'karyawan' && ($u['division'] ?? '') === 'keuangan';
-$isGlass = $isOperasional || $isKeuangan;
+$isMarketing = is_array($u) && ($u['role'] ?? '') === 'karyawan' && ($u['division'] ?? '') === 'marketing';
+$isGlass = $isOperasional || $isKeuangan || $isMarketing;
 $page = [
     'page_script' => 'employee/shared/attendance',
     'roles' => ['karyawan'],
     'title' => 'Absensi Karyawan - ELIPS LMS',
     'scripts' => ['@crud', 'ui', 'attendance'],
     'navbar' => $isGlass ? 'none' : 'employee-attendance',
-    'sidebar' => $isOperasional ? 'employee-operasional' : ($isKeuangan ? 'employee-keuangan' : null),
+    'sidebar' => $isOperasional ? 'employee-operasional' : ($isKeuangan ? 'employee-keuangan' : ($isMarketing ? 'employee-marketing' : null)),
     'body_class' => $isGlass ? 'dash-glass' : '',
     'css' => $isGlass ? ['dashboard-glass'] : [],
     'head_extra' => $isGlass ? '<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@700;800&display=swap" rel="stylesheet">' : '',

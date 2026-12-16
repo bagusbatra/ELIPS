@@ -3714,7 +3714,7 @@ Dengan demikian, inti model data ELIPS LMS adalah:
 
 ## 16. Skema Fisik MySQL 8 (Terimplementasi)
 
-Bagian ini mendokumentasikan skema yang benar-benar dieksekusi oleh `api/schema.sql` (database `elips_lms`, `ENGINE=InnoDB`, `utf8mb4_unicode_ci`, timezone koneksi UTC), ditambah tujuh tabel yang dibuat oleh `api/migrations.php` setelah skema dijalankan. Installer `api/install.php` membuat database, menjalankan skema, menjalankan migrasi aktivasi/tagihan, lalu mengisi data demo. Tabel yang dibuat dinamis oleh fitur tertentu (mis. tutor dan sertifikat) tidak termasuk daftar inti ini.
+Bagian ini mendokumentasikan skema yang benar-benar dieksekusi oleh `api/schema.sql` (database `u403525286_elips_lms`, `ENGINE=InnoDB`, `utf8mb4_unicode_ci`, timezone koneksi UTC), ditambah tujuh tabel yang dibuat oleh `api/migrations.php` setelah skema dijalankan. Installer `api/install.php` membuat database, menjalankan skema, menjalankan migrasi aktivasi/tagihan, lalu mengisi data demo. Tabel yang dibuat dinamis oleh fitur tertentu (mis. tutor dan sertifikat) tidak termasuk daftar inti ini.
 
 ### 16.1 Ringkasan Tabel
 

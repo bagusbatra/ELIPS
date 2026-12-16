@@ -4,10 +4,14 @@ $page = [
     'page_script' => 'employee/marketing/clients',
     'roles' => ['karyawan'],
     'divisions' => ['marketing'],
+    'area' => 'employee',
     'title' => 'Clients Marketing - ELIPS LMS',
-    'scripts' => ['@crud', 'crud-marketing', 'ui', 'employee/marketing/clients'],
-    'navbar' => 'employee-marketing',
+    'scripts' => ['@crud', 'crud-marketing', 'ui', 'employee/shared/common', 'employee/marketing/clients'],
+    'navbar' => 'none',
     'sidebar' => 'employee-marketing',
+    'body_class' => 'dash-glass',
+    'css' => ['dashboard-glass'],
+    'head_extra' => '<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@700;800&display=swap" rel="stylesheet">',
 ];
 layout('app', $page);
 ?>

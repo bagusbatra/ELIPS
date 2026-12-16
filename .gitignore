@@ -1,0 +1,29 @@
+# Local environment / secrets (jangan commit)
+api/config.local.php
+.env
+.env.*
+!.env.example
+
+# Dependencies / build
+node_modules/
+/vendor/
+
+# OS / editor
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Logs / runtime
+*.log
+
+# Local archives / dumps
+*.zip
+*.sql.gz
+*.bak
+
+# PHPUnit / test cache
+.phpunit.result.cache

@@ -5,14 +5,14 @@
 -- Berisi empat tabel absensi karyawan. TIDAK ada foreign key ke database
 -- utama: kolom user_id, branch_id, created_by, decided_by hanya penunjuk,
 -- integritasnya dijaga kode (lihat elips_purge_staff_presensi di api/presensi_db.php).
--- Struktur kolom, indeks, dan unique key identik dengan tabel di elips_lms.
+-- Struktur kolom, indeks, dan unique key identik dengan tabel di u403525286_elips_lms.
 -- ============================================================
 
-CREATE DATABASE IF NOT EXISTS `elips_lms_presensi`
+CREATE DATABASE IF NOT EXISTS `u403525286_elips_lms_presensi`
     CHARACTER SET utf8mb4
     COLLATE utf8mb4_unicode_ci;
 
-USE `elips_lms_presensi`;
+USE `u403525286_elips_lms_presensi`;
 
 CREATE TABLE IF NOT EXISTS `staff_attendances` (
     `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
