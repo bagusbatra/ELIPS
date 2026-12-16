@@ -4,7 +4,7 @@
         <nav class="nav-menu" id="navMenu">
             <a href="<?= url('index.php') ?>" class="nav-link<?= nav_active('index.php') ?>">Beranda</a>
             <a href="<?= url('employee/shared/dashboard.php') ?>" class="nav-link<?= nav_active('employee/shared/dashboard.php') ?>">Dashboard</a>
-            <a href="<?= url('employee/keuangan/dashboard.php') ?>" class="nav-link<?= nav_active('employee/keuangan/dashboard.php') ?>">Keuangan</a>
+            <a href="<?= url('employee/keuangan/payments.php') ?>" class="nav-link<?= nav_active('employee/keuangan/payments.php') ?>">Pembayaran</a>
             <a href="<?= url('employee/keuangan/payments.php') ?>" class="nav-link<?= nav_active('employee/keuangan/payments.php') ?>">Pembayaran</a>
         </nav>
         <div class="nav-actions">

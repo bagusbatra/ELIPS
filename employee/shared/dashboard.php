@@ -3,6 +3,8 @@ require_once __DIR__ . '/../../includes/bootstrap.php';
 $u = function_exists('elips_current_user') ? elips_current_user() : null;
 $division = is_array($u) ? (string) ($u['division'] ?? '') : '';
 $isOperasional = is_array($u) && ($u['role'] ?? '') === 'karyawan' && $division === 'operasional';
+$isKeuangan = is_array($u) && ($u['role'] ?? '') === 'karyawan' && $division === 'keuangan';
+$isNoNavbar = $isOperasional || $isKeuangan;
 $page = [
     'page_script' => 'employee/shared/dashboard',
     'roles' => ['karyawan'],
@@ -10,8 +12,8 @@ $page = [
     'scripts' => $isOperasional
         ? ['@crud', 'ui', 'attendance', 'dashboard-analytics', 'certificate-pickup', 'employee/shared/dashboard', 'pages/admin/dashboard']
         : ['@crud', 'crud-marketing', 'ui', 'certificate-pickup', 'employee/shared/dashboard'],
-    'navbar' => $isOperasional ? 'none' : 'employee-shared',
-    'sidebar' => $isOperasional ? 'employee-operasional' : 'employee-shared',
+    'navbar' => $isNoNavbar ? 'none' : 'employee-shared',
+    'sidebar' => $isOperasional ? 'employee-operasional' : ($isKeuangan ? 'employee-keuangan' : 'employee-shared'),
     'body_class' => 'dash-glass',
     'css' => ['dashboard-glass'],
     'head_extra' => '<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@700;800&display=swap" rel="stylesheet">',
@@ -602,7 +604,7 @@ layout('app', $page);
                     <div class="dashboard-section-body">
                         <p style="margin: 0; color: var(--text-secondary);">Modul dan dashboard khusus divisi <strong>Keuangan</strong> sedang disiapkan. Struktur folder dan navigasi telah dirapikan agar pengembangan fitur keuangan (mis. pencatatan transaksi, tagihan, laporan keuangan) dapat ditambahkan dengan mudah.</p>
                         <div style="margin-top: .75rem;">
-                            <a href="<?= url('employee/keuangan/dashboard.php') ?>" class="btn btn-outline"><i class="bi bi-arrow-right-circle"></i> Buka Halaman Keuangan</a>
+                            <a href="<?= url('employee/keuangan/payments.php') ?>" class="btn btn-outline"><i class="bi bi-receipt"></i> Buka Pembayaran Siswa</a>
                         </div>
                     </div>
                 </div>
