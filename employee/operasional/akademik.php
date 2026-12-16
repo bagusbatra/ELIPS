@@ -6,11 +6,12 @@ $page = [
     'roles' => ['admin', 'karyawan'],
     'divisions' => ['operasional'],
     'title' => 'Kurikulum &amp; Kelas - Operasional - ELIPS LMS',
-    'body_class' => 'page-academic',
-    'css' => ['academic'],
+    'body_class' => 'page-academic dash-glass',
+    'css' => ['academic', 'dashboard-glass'],
     'scripts' => ['@crud', 'crud-academic', 'ui', 'employee/shared/common'],
     'navbar' => 'employee-operasional',
     'sidebar' => 'employee-operasional',
+    'head_extra' => '<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@700;800&display=swap" rel="stylesheet">',
 ];
 layout('app', $page);
 include __DIR__ . '/../../partials/academic/academic.php';

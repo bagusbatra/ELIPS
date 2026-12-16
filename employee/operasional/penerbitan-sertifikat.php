@@ -1,20 +1,21 @@
 <?php
 // Direktori: employee/operasional/penerbitan-sertifikat.php
+// Halaman Sertifikat operasional (registri + penerbitan), memakai partial yang sama dengan admin.
 require_once __DIR__ . '/../../includes/bootstrap.php';
 $page = [
-    'page_script' => 'admin/certificate-issue',
+    'page_script' => 'admin/certificates',
     'roles' => ['admin', 'karyawan'],
     'divisions' => ['operasional'],
     'title' => 'Penerbitan Sertifikat - Operasional - ELIPS LMS',
     'active' => 'employee/operasional/penerbitan-sertifikat.php',
-    'css' => ['admin-registrations', 'academic', 'certificate-issue'],
-    'scripts' => ['ui', 'employee/shared/common', 'certificate-pickup'],
+    'area' => 'employee',
+    'css' => ['admin-registrations', 'dashboard-glass'],
+    'scripts' => ['@crud', 'ui', 'certificate-pickup'],
     'navbar' => 'employee-operasional',
     'sidebar' => 'employee-operasional',
+    'body_class' => 'dash-glass',
+    'head_extra' => '<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@700;800&display=swap" rel="stylesheet">',
 ];
 layout('app', $page);
-include __DIR__ . '/../../partials/academic/certificate-issue.php';
-?>
-        <button class="dashboard-sidebar-toggle" id="opsSidebarToggle" type="button" aria-label="Buka menu"><i class="bi bi-list"></i></button>
-        <div class="dashboard-sidebar-backdrop" id="opsSidebarBackdrop"></div>
-<?php end_layout(); ?>
+include __DIR__ . '/../../partials/academic/certificates.php';
+end_layout(); ?>

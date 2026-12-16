@@ -6,10 +6,12 @@ $page = [
     'roles' => ['admin', 'karyawan'],
     'divisions' => ['operasional'],
     'title' => 'Kelola Kursus - Operasional - ELIPS LMS',
-    'css' => ['admin-registrations', 'academic', 'course-angkatan'],
+    'body_class' => 'dash-glass',
+    'css' => ['admin-registrations', 'academic', 'course-angkatan', 'dashboard-glass'],
     'scripts' => ['@crud', 'ui', 'employee/shared/common'],
     'navbar' => 'employee-operasional',
     'sidebar' => 'employee-operasional',
+    'head_extra' => '<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@700;800&display=swap" rel="stylesheet">',
 ];
 layout('app', $page);
 include __DIR__ . '/../../partials/academic/courses.php';

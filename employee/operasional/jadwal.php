@@ -7,6 +7,9 @@ $page = [
     'scripts' => ['ui', 'employee/shared/common', 'employee/operasional/jadwal'],
     'navbar' => 'employee-operasional',
     'sidebar' => 'employee-operasional',
+    'body_class' => 'dash-glass',
+    'css' => ['dashboard-glass'],
+    'head_extra' => '<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@700;800&display=swap" rel="stylesheet">',
 ];
 layout('app', $page);
 ?>
@@ -18,12 +21,13 @@ layout('app', $page);
                 </div>
             </div>
             <div class="dashboard-section">
+                <div class="dashboard-section-header">
+                    <h2 class="dashboard-section-title"><i class="bi bi-calendar-week"></i> Modul Jadwal</h2>
+                    <span class="badge badge-warning">Dalam penyiapan</span>
+                </div>
                 <div class="dashboard-section-body">
-                    <p style="margin:0; color: var(--text-secondary);">Modul <strong>Kalender &amp; Jadwal</strong> (Langkah 4) sedang disiapkan. Halaman ini akan menyediakan tampilan dan pengelolaan penuh (tambah/ubah/hapus) jadwal/sesi di semua cabang menggunakan tabel yang sudah ada.</p>
+                    <p style="margin:0; color: var(--text-secondary);">Halaman ini disiapkan untuk pengelolaan jadwal/sesi lintas cabang (tambah, ubah, hapus, kalender). Untuk sementara, pengelolaan jadwal dapat dilakukan melalui menu admin yang relevan.</p>
                 </div>
             </div>
         </main>
-    </div>
-    <button class="dashboard-sidebar-toggle" id="opsSidebarToggle" type="button" aria-label="Buka menu"><i class="bi bi-list"></i></button>
-    <div class="dashboard-sidebar-backdrop" id="opsSidebarBackdrop">
 <?php end_layout(); ?>

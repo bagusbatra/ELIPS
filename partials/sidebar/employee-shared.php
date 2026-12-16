@@ -1,4 +1,11 @@
-<aside class="dashboard-sidebar">
+<?php $__glass = strpos((string) ($page['body_class'] ?? ''), 'dash-glass') !== false; ?>
+<aside class="dashboard-sidebar" id="dashboardSidebar">
+<?php if ($__glass): ?>
+    <a href="<?= url('employee/shared/dashboard.php') ?>" class="dashboard-brand">
+        <?= brand_icon('<i class="bi bi-mortarboard-fill"></i>', 30) ?>
+        <span><?= e(brand_name()) ?></span>
+    </a>
+<?php endif; ?>
     <div class="dashboard-sidebar-header">
         <div class="dashboard-user">
             <div class="dashboard-avatar" id="employeeAvatar">K</div>
@@ -8,7 +15,7 @@
             </div>
         </div>
     </div>
-    <nav class="dashboard-nav">
+    <nav class="dashboard-nav" aria-label="Menu karyawan">
         <a href="<?= url('employee/shared/dashboard.php') ?>" class="dashboard-nav-link<?= nav_active('employee/shared/dashboard.php') ?>">
             <i class="bi bi-speedometer2"></i>
             <span>Dashboard</span>
@@ -66,4 +73,9 @@
             <span>Lead Marketing</span>
         </a>
     </nav>
+<?php if ($__glass): ?>
+    <div class="dashboard-sidebar-foot">
+        <a href="<?= url('index.php') ?>" class="dashboard-nav-link dashboard-nav-logout" data-logout><i class="bi bi-box-arrow-right"></i><span>Keluar</span></a>
+    </div>
+<?php endif; ?>
 </aside>

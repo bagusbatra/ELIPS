@@ -7,10 +7,12 @@ $page = [
     'divisions' => ['operasional'],
     'title' => 'Publikasi Kursus - Operasional - ELIPS LMS',
     'active' => 'employee/operasional/kursus.php',
-    'css' => ['admin-registrations', 'academic', 'course-publish'],
+    'body_class' => 'dash-glass',
+    'css' => ['admin-registrations', 'academic', 'course-publish', 'dashboard-glass'],
     'scripts' => ['ui', 'employee/shared/common'],
     'navbar' => 'employee-operasional',
     'sidebar' => 'employee-operasional',
+    'head_extra' => '<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@700;800&display=swap" rel="stylesheet">',
 ];
 $cpBackUrl = url('employee/operasional/kursus.php');
 layout('app', $page);

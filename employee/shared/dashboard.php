@@ -1,12 +1,18 @@
 <?php
 require_once __DIR__ . '/../../includes/bootstrap.php';
+$u = function_exists('elips_current_user') ? elips_current_user() : null;
+$division = is_array($u) ? (string) ($u['division'] ?? '') : '';
+$isOperasional = is_array($u) && ($u['role'] ?? '') === 'karyawan' && $division === 'operasional';
 $page = [
     'page_script' => 'employee/shared/dashboard',
     'roles' => ['karyawan'],
     'title' => 'Dashboard Karyawan - ELIPS LMS',
     'scripts' => ['@crud', 'crud-marketing', 'ui', 'certificate-pickup', 'employee/shared/dashboard'],
-    'navbar' => 'employee-shared',
-    'sidebar' => 'employee-shared',
+    'navbar' => $isOperasional ? 'employee-operasional' : 'employee-shared',
+    'sidebar' => $isOperasional ? 'employee-operasional' : 'employee-shared',
+    'body_class' => 'dash-glass',
+    'css' => ['dashboard-glass'],
+    'head_extra' => '<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@700;800&display=swap" rel="stylesheet">',
 ];
 layout('app', $page);
 ?>
