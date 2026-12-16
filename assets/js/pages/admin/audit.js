@@ -3,7 +3,9 @@
 // Statistik ringkas, filter (cari, domain, aksi, aktor, rentang waktu, hanya aksi sensitif),
 // tabel dengan detail per baris, paginasi, dan ekspor CSV. Data dari ELIPS.getAuditLogs (assets/js/audit.js).
 document.addEventListener('DOMContentLoaded', function () {
-    if (!ELIPS.requireRole('admin')) return;
+    var __u = ELIPS.getCurrentUser();
+    var __isOps = __u && __u.role === 'karyawan' && __u.division === 'operasional';
+    if (!__u || (__u.role !== 'admin' && !__isOps)) return;
 
     var $ = function (id) { return document.getElementById(id); };
     var esc = function (v) { return ELIPS.escapeHtml(v === null || v === undefined ? '' : String(v)); };
@@ -77,13 +79,23 @@ document.addEventListener('DOMContentLoaded', function () {
     }
     function filtered() {
         var range = readRange();
+        var actorFilter = __isOps ? ((__u && (__u.name || __u.email)) || '') : $('auActor').value;
         var logs = ELIPS.getAuditLogs({
             search: $('auQ').value.trim(),
             action: $('auAction').value,
-            actor: $('auActor').value,
+            actor: actorFilter,
             from: range.from,
             to: range.to
         });
+        if (__isOps && __u) {
+            var myId = String(__u.id || '');
+            var myName = String(__u.name || '').toLowerCase();
+            logs = logs.filter(function (l) {
+                var aid = String(l.actorId || l.actor_id || '');
+                if (myId && aid) return aid === myId;
+                return String(l.actor || '').toLowerCase() === myName;
+            });
+        }
         var domain = $('auDomain').value;
         if (domain) logs = logs.filter(function (l) { return domainOf(l.entity) === domain; });
         if (state.riskOnly) logs = logs.filter(function (l) { return SENSITIVE_ACTIONS.indexOf(l.action) !== -1; });

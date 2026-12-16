@@ -676,15 +676,17 @@ function elips_report_branch_param(array $p): ?int
 
 function elips_action_report_daily(array $p): array
 {
-    elips_require_admin();
+    $actor = elips_require_admin_or_operasional();
+    $isOps = (($actor['role'] ?? '') === 'karyawan' && ($actor['division'] ?? '') === 'operasional');
     elips_report_boot();
     $w = elips_report_range($p);
     $bf = elips_report_branch_param($p);
     $prev = $w['prev'] + ['mode' => $w['mode'], 'includesToday' => false];
 
+    $domains = $isOps ? ['peserta', 'kursus'] : ELIPS_REPORT_DOMAINS;
     $sections = [];
     $deltas = [];
-    foreach (ELIPS_REPORT_DOMAINS as $key) {
+    foreach ($domains as $key) {
         $fn = 'elips_report_section_' . $key;
         $cur = elips_report_safe($key, $fn, $w, $bf, true);
         $old = $cur['status'] === 'error' ? $cur : elips_report_safe($key, $fn, $prev, $bf, false);
@@ -763,8 +765,18 @@ function elips_report_log_kind(string $action): string
 
 function elips_action_report_log(array $p): array
 {
-    elips_require_admin();
+    $actor = elips_require_admin_or_operasional();
+    $isOps = (($actor['role'] ?? '') === 'karyawan' && ($actor['division'] ?? '') === 'operasional');
     elips_report_boot();
+    if ($isOps) {
+        $allowed = ['peserta', 'kursus'];
+        $dom = (string) ($p['domain'] ?? '');
+        if (!in_array($dom, $allowed, true)) {
+            // default to peserta scope; we'll also constrain below
+            $p['domain'] = $dom === '' ? '' : 'peserta';
+        }
+        $p['_ops_only'] = true;
+    }
     try {
         return elips_report_log_run($p);
     } catch (ElipsError $e) {
@@ -789,19 +801,25 @@ function elips_report_log_run(array $p): array
     $where = ['a.created_at >= ?', 'a.created_at < ?'];
     $args = [$w['uf'], $w['ut']];
 
-    if (in_array($domain, ELIPS_REPORT_DOMAINS, true)) {
+    $opsOnly = !empty($p['_ops_only']);
+    $allowedDomains = $opsOnly ? ['peserta', 'kursus'] : ELIPS_REPORT_DOMAINS;
+    if ($opsOnly && !in_array($domain, $allowedDomains, true)) {
+        $domain = ''; // show both peserta+kursus
+    }
+    if (in_array($domain, $allowedDomains, true)) {
         $in = [];
         foreach (ELIPS_REPORT_ENTITY_DOMAIN as $ent => $dom) {
             if ($dom === $domain) {
                 $in[] = $ent;
             }
         }
-        if ($domain === 'ops') {
-            $notIn = implode(',', array_map(fn($e) => elips_db()->quote($e), array_keys(ELIPS_REPORT_ENTITY_DOMAIN)));
-            $where[] = "a.entity NOT IN ($notIn)";
-        } else {
-            $where[] = 'a.entity IN (' . implode(',', array_map(fn($e) => elips_db()->quote($e), $in)) . ')';
+        $where[] = 'a.entity IN (' . implode(',', array_map(fn($e) => elips_db()->quote($e), $in ?: ['__none__'])) . ')';
+    } elseif ($opsOnly) {
+        $in = [];
+        foreach (ELIPS_REPORT_ENTITY_DOMAIN as $ent => $dom) {
+            if (in_array($dom, $allowedDomains, true)) $in[] = $ent;
         }
+        $where[] = 'a.entity IN (' . implode(',', array_map(fn($e) => elips_db()->quote($e), $in ?: ['__none__'])) . ')';
     }
     $kinds = [
         'Buat' => ['create', 'submit'],

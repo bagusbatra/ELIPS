@@ -3,9 +3,9 @@
 // Satu panggilan attendance.board memuat ringkasan per karyawan, status harian, dan jam masuk vs jadwal.
 // Tampilan: tabel ringkasan (A), kalender kehadiran karyawan x tanggal (B), grafik jam masuk (E).
 document.addEventListener('DOMContentLoaded', function () {
-    if (!ELIPS.requireRole('admin')) return;
     var user = ELIPS.getSessionUser();
-    if (!user || user.role !== 'admin') return;
+    var __isOps = !!(user && user.role === 'karyawan' && user.division === 'operasional');
+    if (!user || (user.role !== 'admin' && !__isOps)) return;
 
     var $ = function (id) { return document.getElementById(id); };
     var esc = function (v) { return ELIPS.escapeHtml(v === null || v === undefined ? '' : String(v)); };

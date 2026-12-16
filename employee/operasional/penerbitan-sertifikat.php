@@ -11,7 +11,7 @@ $page = [
     'area' => 'employee',
     'css' => ['admin-registrations', 'dashboard-glass'],
     'scripts' => ['@crud', 'ui', 'certificate-pickup'],
-    'navbar' => 'employee-operasional',
+    'navbar' => 'none',
     'sidebar' => 'employee-operasional',
     'body_class' => 'dash-glass',
     'head_extra' => '<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@700;800&display=swap" rel="stylesheet">',

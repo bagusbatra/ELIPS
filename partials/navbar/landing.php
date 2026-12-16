@@ -9,7 +9,7 @@
             <a href="<?= url('index.php') ?>" class="lp-menu-link<?= is_current('index.php') ? ' is-current' : '' ?>" data-section="beranda"<?= is_current('index.php') ? ' aria-current="location"' : '' ?>>Beranda</a>
             <a href="<?= $lpHome ?>#pelatihan" class="lp-menu-link" data-section="pelatihan">Pelatihan</a>
             <a href="<?= $lpHome ?>#unggulan" class="lp-menu-link" data-section="unggulan">Program Unggulan</a>
-            <a href="<?= $lpHome ?>#sertifikat" class="lp-menu-link" data-section="sertifikat">Cek Sertifikat</a>
+            <a href="<?= $lpHome ?>#sertifikat" class="lp-menu-link<?= is_current('verify-certificate.php') ? ' is-current' : '' ?>" data-section="sertifikat"<?= is_current('verify-certificate.php') ? ' aria-current="location"' : '' ?>>Cek Sertifikat</a>
             <a href="<?= $lpHome ?>#profil" class="lp-menu-link" data-section="profil">Profil</a>
             <a href="<?= $lpHome ?>#kontak" class="lp-menu-link" data-section="kontak">Kontak</a>
             <div class="lp-menu-actions lp-mobile-auth">

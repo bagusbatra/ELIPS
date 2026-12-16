@@ -4,9 +4,9 @@
 // Karyawan tidak terikat cabang: admin menempatkan siapa pun di cabang mana pun per tanggal.
 // Aturan: tiap tanggal di tiap cabang wajib punya minimal satu Pagi dan satu Sore (malam).
 document.addEventListener('DOMContentLoaded', function () {
-    ELIPS.requireRole('admin');
+    var __u=ELIPS.getSessionUser?ELIPS.getSessionUser():ELIPS.getCurrentUser(); if(!__u || (__u.role!=='admin' && !(__u.role==='karyawan' && __u.division==='operasional'))) { ELIPS.requireRole('admin'); return; }
     var user = ELIPS.getSessionUser();
-    if (!user || user.role !== 'admin') return;
+    if (!user || (user.role !== 'admin' && !(user.role === 'karyawan' && user.division === 'operasional'))) return;
 
     var $ = function (id) { return document.getElementById(id); };
     var esc = function (v) { return ELIPS.escapeHtml(v === null || v === undefined ? '' : String(v)); };

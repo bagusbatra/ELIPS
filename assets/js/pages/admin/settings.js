@@ -3,9 +3,9 @@
 // Aksi: settings.general.get/save, settings.logo, settings.branches, branch.create/update/status/delete.
 // Peta: Leaflet + OpenStreetMap dimuat dari CDN saat dibutuhkan; bila gagal, koordinat tetap bisa diisi manual.
 document.addEventListener('DOMContentLoaded', function () {
-    ELIPS.requireRole('admin');
+    var __u=ELIPS.getSessionUser?ELIPS.getSessionUser():ELIPS.getCurrentUser(); if(!__u || (__u.role!=='admin' && !(__u.role==='karyawan' && __u.division==='operasional'))) { ELIPS.requireRole('admin'); return; }
     var user = ELIPS.getSessionUser();
-    if (!user || user.role !== 'admin') return;
+    if (!user || (user.role !== 'admin' && !(user.role === 'karyawan' && user.division === 'operasional'))) return;
 
     var $ = function (id) { return document.getElementById(id); };
     var esc = function (v) { return ELIPS.escapeHtml(v === null || v === undefined ? '' : String(v)); };

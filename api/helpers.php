@@ -110,6 +110,28 @@ function elips_require_admin(): array
 }
 
 /**
+ * Guard admin atau karyawan divisi Operasional (akses operasional penuh).
+ */
+function elips_require_admin_or_operasional(): array
+{
+    $user = elips_require_login();
+    $role = (string) ($user['role'] ?? '');
+    $division = (string) ($user['division'] ?? '');
+    if ($role === 'admin' || ($role === 'karyawan' && $division === 'operasional')) {
+        return $user;
+    }
+    throw new ElipsError('Anda tidak berhak melakukan tindakan ini.');
+}
+
+function elips_is_admin_or_operasional(?array $user): bool
+{
+    if (!$user) return false;
+    $role = (string) ($user['role'] ?? '');
+    $division = (string) ($user['division'] ?? '');
+    return $role === 'admin' || ($role === 'karyawan' && $division === 'operasional');
+}
+
+/**
  * Guard absensi harian: hanya admin dan karyawan yang boleh mencatat
  * absensi. Tentor dan peserta tetap memakai alur LMS masing-masing.
  */

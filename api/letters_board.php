@@ -11,7 +11,7 @@ const ELIPS_CERT_SOON_DAYS = 60;
 
 function elips_action_letter_stats(array $p): array
 {
-    elips_require_admin();
+    elips_require_admin_or_operasional();
     $db = elips_db();
     $tz = new DateTimeZone(elips_attendance_timezone());
     $thisYear = (int) (new DateTimeImmutable('now', $tz))->format('Y');
@@ -69,7 +69,7 @@ function elips_action_letter_stats(array $p): array
 
 function elips_action_letter_certificates(array $p): array
 {
-    elips_require_admin();
+    elips_require_admin_or_operasional();
     $db = elips_db();
     $tz = new DateTimeZone('Asia/Jakarta');
     $today = new DateTimeImmutable('today', $tz);

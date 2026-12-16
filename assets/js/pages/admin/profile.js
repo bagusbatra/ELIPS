@@ -85,6 +85,16 @@ function pfFillAccount(user) {
     document.getElementById('pfSince').textContent = user.createdAt ? pfDate(user.createdAt) : '-';
     document.getElementById('pfStatus').innerHTML = user.status === 'aktif'
         ? '<i class="bi bi-check-circle"></i> Aktif' : '<i class="bi bi-slash-circle"></i> Nonaktif';
+    var rb = document.getElementById('pfRoleBadge');
+    if (rb) {
+        var role = user.role || '';
+        var div = user.division || '';
+        if (role === 'admin') rb.innerHTML = '<i class="bi bi-shield-check"></i> Admin';
+        else if (role === 'karyawan') rb.innerHTML = '<i class="bi bi-person-badge"></i> ' + (div ? ('Karyawan ' + div.charAt(0).toUpperCase() + div.slice(1)) : 'Karyawan');
+        else if (role === 'instruktur') rb.innerHTML = '<i class="bi bi-easel"></i> Tentor';
+        else if (role === 'peserta') rb.innerHTML = '<i class="bi bi-mortarboard"></i> Peserta';
+        else rb.innerHTML = '<i class="bi bi-person"></i> ' + (role || 'Pengguna');
+    }
     document.getElementById('pfNameInput').value = user.name || '';
     document.getElementById('pfEmailInput').value = user.email || '';
     document.getElementById('pfPhoneInput').value = user.phone || '';

@@ -615,7 +615,7 @@ function elips_generate_branch_code(string $name): string
 
 function elips_action_branch_create(array $p): array
 {
-    $actor = elips_require_admin();
+    $actor = elips_require_admin_or_operasional();
     $name = trim((string) ($p['name'] ?? ''));
     if ($name === '') return elips_fail('Nama cabang wajib diisi.');
     $geo = elips_branch_geo_input($p);
@@ -664,7 +664,7 @@ function elips_action_branch_create(array $p): array
 
 function elips_action_branch_update(array $p): array
 {
-    $actor = elips_require_admin();
+    $actor = elips_require_admin_or_operasional();
     $id = (int) ($p['id'] ?? 0);
     $data = elips_payload_array($p, 'data');
     $branch = elips_branch_row($id);
@@ -720,7 +720,7 @@ function elips_action_branch_update(array $p): array
 
 function elips_action_branch_status(array $p): array
 {
-    $actor = elips_require_admin();
+    $actor = elips_require_admin_or_operasional();
     $id = (int) ($p['id'] ?? 0);
     $status = (string) ($p['status'] ?? '');
     if (!in_array($status, ['active', 'inactive'], true)) {
@@ -747,7 +747,7 @@ function elips_action_branch_status(array $p): array
 
 function elips_action_branch_delete(array $p): array
 {
-    $actor = elips_require_admin();
+    $actor = elips_require_admin_or_operasional();
     $id = (int) ($p['id'] ?? 0);
     $branch = elips_branch_row($id);
     if (!$branch) return elips_fail('Cabang tidak ditemukan.');
@@ -966,7 +966,7 @@ function elips_action_user_update(array $p): array
 
 function elips_action_user_delete(array $p): array
 {
-    $actor = elips_require_admin();
+    $actor = elips_require_admin_or_operasional();
     $id = (int) ($p['id'] ?? 0);
     $user = elips_user_row($id);
     if (!$user) return elips_fail('Pengguna tidak ditemukan.');
@@ -1010,7 +1010,7 @@ function elips_action_user_delete(array $p): array
 
 function elips_action_user_reset_device(array $p): array
 {
-    $actor = elips_require_admin();
+    $actor = elips_require_admin_or_operasional();
     $id = (int) ($p['id'] ?? 0);
     $user = elips_user_row($id);
     if (!$user) return elips_fail('Pengguna tidak ditemukan.');
@@ -1036,7 +1036,7 @@ function elips_action_user_reset_device(array $p): array
 
 function elips_action_user_assign_courses(array $p): array
 {
-    $actor = elips_require_admin();
+    $actor = elips_require_admin_or_operasional();
     $instructorId = (int) ($p['instructorId'] ?? 0);
     $instructor = elips_user_row($instructorId);
 
@@ -2047,7 +2047,7 @@ function elips_action_class_delete(array $p): array
 
 function elips_action_enrollment_assign(array $p): array
 {
-    $actor = elips_require_admin();
+    $actor = elips_require_admin_or_operasional();
     $studentId = (int) ($p['studentId'] ?? 0);
     $student = elips_user_row($studentId);
 
@@ -2117,7 +2117,7 @@ function elips_action_enrollment_assign(array $p): array
 
 function elips_action_enrollment_assign_class(array $p): array
 {
-    $actor = elips_require_admin();
+    $actor = elips_require_admin_or_operasional();
     $classId = (int) ($p['classId'] ?? 0);
     $class = elips_class_row($classId);
     if (!$class) return elips_fail('Kelas tidak ditemukan.');
@@ -2193,7 +2193,7 @@ function elips_action_enrollment_assign_class(array $p): array
 
 function elips_action_enrollment_class_status(array $p): array
 {
-    $actor = elips_require_admin();
+    $actor = elips_require_admin_or_operasional();
     $id = (int) ($p['id'] ?? 0);
     $status = (string) ($p['status'] ?? '');
     $allowed = ['pending', 'active', 'completed', 'withdrawn', 'suspended', 'cancelled', 'dihentikan'];
@@ -2228,7 +2228,7 @@ function elips_action_enrollment_class_status(array $p): array
 
 function elips_action_enrollment_status(array $p): array
 {
-    $actor = elips_require_admin();
+    $actor = elips_require_admin_or_operasional();
     $id = (int) ($p['id'] ?? 0);
     $status = (string) ($p['status'] ?? '');
 
@@ -2263,7 +2263,7 @@ function elips_action_enrollment_status(array $p): array
 
 function elips_action_enrollment_delete(array $p): array
 {
-    $actor = elips_require_admin();
+    $actor = elips_require_admin_or_operasional();
     $id = (int) ($p['id'] ?? 0);
     $enrollment = elips_enrollment_row($id);
     if (!$enrollment) return elips_fail('Penugasan tidak ditemukan.');
@@ -5495,7 +5495,7 @@ function elips_action_predicate_list(): array
 
 function elips_action_predicate_save(array $p): array
 {
-    $actor = elips_require_admin();
+    $actor = elips_require_admin_or_operasional();
     $ranges = $p['ranges'] ?? null;
     if (!is_array($ranges) || count($ranges) === 0) {
         return elips_fail('Daftar rentang predikat wajib diisi.');
@@ -6426,7 +6426,7 @@ function elips_action_certificate_draft(array $p): array
 
 function elips_action_certificate_approve(array $p): array
 {
-    $actor = elips_require_admin();
+    $actor = elips_require_admin_or_operasional();
     $id = (int) ($p['id'] ?? 0);
 
     $stmt = elips_db()->prepare('SELECT * FROM certificates WHERE id = ? LIMIT 1');
@@ -6928,7 +6928,7 @@ function elips_staff_shift_row(int $id): ?array
 
 function elips_action_staff_shift_list(array $p): array
 {
-    elips_require_admin();
+    elips_require_admin_or_operasional();
     elips_ensure_shift_branch_schema();
 
     // Default menampilkan seluruh bulan berjalan agar shift yang sudah
@@ -6993,7 +6993,7 @@ function elips_action_staff_shift_list(array $p): array
 
 function elips_action_staff_shift_save(array $p): array
 {
-    $actor = elips_require_admin();
+    $actor = elips_require_admin_or_operasional();
     if ($frozen = elips_presensi_freeze_error()) {
         return $frozen;
     }
@@ -7115,7 +7115,7 @@ function elips_action_staff_shift_save(array $p): array
 
 function elips_action_staff_shift_delete(array $p): array
 {
-    $actor = elips_require_admin();
+    $actor = elips_require_admin_or_operasional();
     if ($frozen = elips_presensi_freeze_error()) {
         return $frozen;
     }
@@ -7163,7 +7163,7 @@ function elips_letter_row(int $id): ?array
 
 function elips_action_letter_list(array $p): array
 {
-    elips_require_admin();
+    elips_require_admin_or_operasional();
 
     $direction = strtolower(trim((string) ($p['direction'] ?? '')));
     if ($direction !== '' && !in_array($direction, ['masuk', 'keluar'], true)) {
@@ -7241,7 +7241,7 @@ function elips_action_letter_list(array $p): array
 
 function elips_action_letter_save(array $p): array
 {
-    $actor = elips_require_admin();
+    $actor = elips_require_admin_or_operasional();
 
     $id = (int) ($p['id'] ?? 0);
     $direction = strtolower(trim((string) ($p['direction'] ?? '')));
@@ -7378,7 +7378,7 @@ function elips_action_letter_save(array $p): array
 
 function elips_action_letter_delete(array $p): array
 {
-    $actor = elips_require_admin();
+    $actor = elips_require_admin_or_operasional();
     $id = (int) ($p['id'] ?? 0);
     $row = elips_letter_row($id);
     if (!$row) {

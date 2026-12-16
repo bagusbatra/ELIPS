@@ -9,7 +9,7 @@ $page = [
     'body_class' => 'dash-glass',
     'css' => ['admin-registrations', 'academic', 'course-angkatan', 'dashboard-glass'],
     'scripts' => ['@crud', 'ui', 'employee/shared/common'],
-    'navbar' => 'employee-operasional',
+    'navbar' => 'none',
     'sidebar' => 'employee-operasional',
     'head_extra' => '<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@700;800&display=swap" rel="stylesheet">',
 ];
