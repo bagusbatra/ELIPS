@@ -336,6 +336,56 @@
         </div>
     </div>
 
+    <!-- Modal Tambah Karyawan (nama + divisi) -->
+    <div id="karyawanModal" class="dg-modal" style="display: none;">
+        <form id="karyawanForm" class="dg-modal-card" style="max-width: 460px;" onsubmit="saveKaryawan(event)">
+            <div class="dg-modal-head">
+                <div>
+                    <h3 class="dg-modal-title">Tambah Karyawan</h3>
+                    <p class="dg-modal-sub">Isi nama dan divisi. Data lain (no. telepon &amp; sandi) dilengkapi karyawan sendiri lewat link aktivasi.</p>
+                </div>
+                <button type="button" class="dg-modal-close" onclick="closeKaryawanModal()" aria-label="Tutup">
+                    <i class="bi bi-x"></i>
+                </button>
+            </div>
+            <div class="dg-modal-body">
+                <div class="form-group">
+                    <label class="form-label" for="karyawanName">Nama Karyawan *</label>
+                    <input type="text" id="karyawanName" class="form-input" maxlength="150" placeholder="Masukkan nama karyawan" autocomplete="off" required>
+                </div>
+                <div class="form-group">
+                    <label class="form-label" for="karyawanDivision">Divisi *</label>
+                    <select id="karyawanDivision" class="form-input" required>
+                        <option value="marketing">Marketing</option>
+                        <option value="operasional">Operasional</option>
+                        <option value="keuangan">Keuangan</option>
+                    </select>
+                </div>
+            </div>
+            <div class="dg-modal-foot">
+                <button type="button" class="btn btn-ghost" onclick="closeKaryawanModal()">Batal</button>
+                <button type="submit" class="btn btn-primary" id="karyawanSaveBtn">Simpan</button>
+            </div>
+        </form>
+    </div>
+
+    <!-- Modal Link Aktivasi Karyawan -->
+    <div id="karyawanLinkModal" class="dg-modal" style="display: none;">
+        <div class="dg-modal-card dg-pad" style="max-width: 520px;">
+            <h3 class="dg-modal-title">Link Aktivasi Karyawan</h3>
+            <p id="karyawanLinkInfo" class="dg-modal-sub"></p>
+            <div class="form-group">
+                <label class="form-label" for="karyawanLinkInput">Link aktivasi</label>
+                <input type="text" id="karyawanLinkInput" class="form-input" readonly onclick="this.select()">
+            </div>
+            <div class="dg-modal-actions">
+                <button class="btn btn-ghost" type="button" onclick="closeKaryawanLinkModal()">Tutup</button>
+                <button class="btn btn-ghost" type="button" onclick="copyKaryawanLink()"><i class="bi bi-clipboard"></i> Salin</button>
+                <a class="btn btn-primary" id="karyawanWaBtn" href="#" target="_blank" rel="noopener noreferrer"><i class="bi bi-whatsapp"></i> Kirim lewat WhatsApp</a>
+            </div>
+        </div>
+    </div>
+
     <!-- Modal Data & Berkas Tentor -->
     <div id="tentorDocsModal" class="dg-modal" style="display: none;">
         <div class="dg-modal-card" style="max-width: 600px;">

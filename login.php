@@ -83,30 +83,6 @@ layout('page', $page);
 
                 <div class="auth-divider"><span>atau</span></div>
                 <p class="auth-signup">Belum punya akun? <a href="<?= url('index.php#pelatihan') ?>">Pilih program &amp; daftar</a></p>
-
-                <?php if (strtolower((string) getenv('ELIPS_ENV')) !== 'production'): ?>
-                <details class="auth-demo">
-                    <summary>
-                        <span><i class="bi bi-lightbulb" aria-hidden="true"></i> Akun demo untuk mencoba</span>
-                        <i class="bi bi-chevron-down" aria-hidden="true"></i>
-                    </summary>
-                    <div class="auth-demo-body">
-                        <button type="button" class="auth-demo-account" data-demo-email="admin@example.com">
-                            <span><i class="bi bi-shield-check" aria-hidden="true"></i> Admin</span>
-                            <span>admin@example.com</span>
-                        </button>
-                        <button type="button" class="auth-demo-account" data-demo-email="ahmad@example.com">
-                            <span><i class="bi bi-person-badge" aria-hidden="true"></i> Instruktur</span>
-                            <span>ahmad@example.com</span>
-                        </button>
-                        <button type="button" class="auth-demo-account" data-demo-email="budi.student@example.com">
-                            <span><i class="bi bi-person" aria-hidden="true"></i> Peserta</span>
-                            <span>budi.student@example.com</span>
-                        </button>
-                        <p class="auth-demo-note">Password semua akun demo: <strong>elips123</strong></p>
-                    </div>
-                </details>
-                <?php endif; ?>
             </div>
 
             <a class="auth-back" href="<?= url('index.php') ?>">

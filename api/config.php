@@ -17,13 +17,7 @@ return [
         'user' => getenv('ELIPS_DB_USER') ?: 'root',
         'pass' => getenv('ELIPS_DB_PASS') !== false ? (string) getenv('ELIPS_DB_PASS') : '',
     ],
-    // Database terpisah untuk absensi karyawan (staff_attendances, staff_shifts,
-    // staff_leave_requests, staff_overtime_requests). Kosong = tabel tetap di database
-    // utama (perilaku lama). Isi dengan nama database di server MySQL yang sama,
-    // mis. u403525286_elips_lms_presensi, setelah data disalin dengan tools/presensi-copy.php.
-    'presensi' => [
-        'db' => getenv('ELIPS_PRESENSI_DB') ?: 'u403525286_elips_lms_presensi',
-    ],
+    // Mode 1 database: semua tabel (termasuk presensi karyawan) disimpan di database utama.
     // Password akun demo. Dipakai hanya oleh installer.
     'demo_password' => 'elips123',
     // Batas jumlah entri audit/notifikasi yang disimpan di database.

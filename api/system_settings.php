@@ -312,10 +312,15 @@ function elips_action_settings_branches(array $p): array
         $classes[(int) $r['branch_id']] = (int) $r['n'];
     }
     $staff = [];
-    $stmt = $db->prepare('SELECT branch_id, COUNT(DISTINCT user_id) AS n FROM ' . elips_pt('staff_shifts') . ' WHERE branch_id IS NOT NULL AND shift_date BETWEEN ? AND ? GROUP BY branch_id');
-    $stmt->execute([$monthStart, $monthEnd]);
-    foreach ($stmt->fetchAll() as $r) {
-        $staff[(int) $r['branch_id']] = (int) $r['n'];
+    try {
+        $stmt = $db->prepare('SELECT branch_id, COUNT(DISTINCT user_id) AS n FROM ' . elips_pt('staff_shifts') . ' WHERE branch_id IS NOT NULL AND shift_date BETWEEN ? AND ? GROUP BY branch_id');
+        $stmt->execute([$monthStart, $monthEnd]);
+        foreach ($stmt->fetchAll() as $r) {
+            $staff[(int) $r['branch_id']] = (int) $r['n'];
+        }
+    } catch (Throwable $e) {
+        // Tabel presensi mungkin belum ada di DB utama sebelum skrip migrasi dijalankan.
+        error_log('[ELIPS] settings.branches: hitung staf shift dilewati: ' . $e->getMessage());
     }
     $rows = [];
     foreach ($db->query('SELECT * FROM branches ORDER BY id ASC') as $row) {

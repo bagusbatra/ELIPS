@@ -21,7 +21,15 @@ function elips_ensure_shift_branch_schema(): void
         return;
     }
     $db = elips_db();
-    // Tabel staff_shifts berada di database presensi bila ELIPS_PRESENSI_DB diisi.
+    // Pastikan tabel ada dulu (mode 1 DB; migrasi one-off mungkin belum dijalankan).
+    $tableExists = (int) $db->query(
+        "SELECT COUNT(*) FROM information_schema.TABLES
+         WHERE TABLE_SCHEMA = " . elips_presensi_schema_sql() . " AND TABLE_NAME = 'staff_shifts'"
+    )->fetchColumn();
+    if ($tableExists === 0) {
+        $done = true;
+        return;
+    }
     $has = (int) $db->query(
         "SELECT COUNT(*) FROM information_schema.COLUMNS
          WHERE TABLE_SCHEMA = " . elips_presensi_schema_sql() . " AND TABLE_NAME = 'staff_shifts' AND COLUMN_NAME = 'branch_id'"

@@ -95,10 +95,14 @@ function chooseUserRole(role) {
         openTentorModal();
         return;
     }
+    if (role === 'karyawan') {
+        openKaryawanModal();
+        return;
+    }
     openUserModal(null, role);
 }
 
-// Email sementara tentor yang belum aktivasi tidak ditampilkan.
+// Email sementara akun yang belum aktivasi tidak ditampilkan.
 function displayEmail(user) {
     const email = user.email || '';
     if (/@pending\.invalid$/i.test(email)) return '<span class="us-dash">Belum diisi</span>';
@@ -107,6 +111,10 @@ function displayEmail(user) {
 
 function isPendingTentor(user) {
     return user.role === 'instruktur' && user.status === 'menunggu';
+}
+
+function isPendingKaryawan(user) {
+    return user.role === 'karyawan' && user.status === 'menunggu';
 }
 
 function renderUsers() {
@@ -135,6 +143,7 @@ function renderUsers() {
             '    <div class="table-course-info">',
             '      <div class="table-course-title">' + ELIPS.escapeHtml(user.name) + '</div>',
             user.role === 'instruktur' ? '      <div class="table-course-meta">' + (isPendingTentor(user) ? 'Belum melengkapi data' : assignedCourses.length + ' kursus diampu') + '</div>' : '',
+            (user.role === 'karyawan' && isPendingKaryawan(user)) ? '      <div class="table-course-meta">Belum melengkapi data</div>' : '',
             '    </div>',
             '  </div>',
             '</td>',
@@ -152,9 +161,10 @@ function renderUsers() {
             '  <div class="us-actions">',
             user.role === 'peserta' && user.status === 'aktif' ? '    <button class="btn btn-ghost us-act" aria-label="Kelas dan penugasan" title="Kelas &amp; penugasan" onclick="openEnrollModal(' + user.id + ')"><i class="bi bi-journal-plus"></i></button>' : '',
             isPendingTentor(user) ? '    <button class="btn btn-primary us-act-text" title="Buat link aktivasi untuk tentor" data-act="tentor-link" onclick="openTentorLink(' + user.id + ')"><i class="bi bi-send"></i> Kirim link</button>' : '',
+            isPendingKaryawan(user) ? '    <button class="btn btn-primary us-act-text" title="Buat link aktivasi untuk karyawan" data-act="employee-link" onclick="openKaryawanLink(' + user.id + ')"><i class="bi bi-send"></i> Kirim link</button>' : '',
             user.role === 'instruktur' && !isPendingTentor(user) ? '    <button class="btn btn-ghost us-act" aria-label="Lihat data dan berkas" title="Lihat data dan berkas" data-act="tentor-docs" onclick="openTentorDocs(' + user.id + ')"><i class="bi bi-folder2-open"></i></button>' : '',
             user.role === 'instruktur' && !isPendingTentor(user) ? '    <button class="btn btn-ghost us-act" aria-label="Tugaskan ke kursus" title="Tugaskan ke kursus" onclick="openAssignModal(' + user.id + ')"><i class="bi bi-journal-check"></i></button>' : '',
-            isPendingTentor(user) ? '' : '    <button class="btn btn-ghost us-act" aria-label="Ubah pengguna" title="Ubah" onclick="openUserModal(' + user.id + ')"><i class="bi bi-pencil"></i></button>',
+            (isPendingTentor(user) || isPendingKaryawan(user)) ? '' : '    <button class="btn btn-ghost us-act" aria-label="Ubah pengguna" title="Ubah" onclick="openUserModal(' + user.id + ')"><i class="bi bi-pencil"></i></button>',
             passwordRequests[user.id] ? '    <button class="btn btn-primary us-act-text" title="Siswa meminta reset sandi" onclick="openResetModal(' + user.id + ')"><i class="bi bi-key"></i> Reset Sandi</button>' : '',
             '    <button class="btn btn-ghost us-act" aria-label="Reset perangkat" title="Reset perangkat" onclick="resetUserDevice(' + user.id + ')"><i class="bi bi-phone"></i></button>',
             '    <button class="btn btn-ghost us-act us-act-danger" aria-label="Hapus pengguna" title="Hapus" onclick="deleteUser(' + user.id + ')"><i class="bi bi-trash"></i></button>',
@@ -784,6 +794,85 @@ function closeTentorLinkModal() {
 
 function copyTentorLink() {
     const input = document.getElementById('tentorLinkInput');
+    if (!input.value) return;
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(input.value).then(function () { ELIPS.toast('Link disalin.'); });
+    } else {
+        input.select();
+        try { document.execCommand('copy'); } catch (err) { /* abaikan */ }
+        ELIPS.toast('Link disalin.');
+    }
+}
+
+// ---------- Akun karyawan: dibuat admin (nama + divisi), dilengkapi karyawan lewat link ----------
+
+let currentKaryawanId = null;
+
+function openKaryawanModal() {
+    document.getElementById('karyawanName').value = '';
+    document.getElementById('karyawanDivision').value = 'marketing';
+    document.getElementById('karyawanModal').style.display = 'flex';
+    document.getElementById('karyawanName').focus();
+}
+
+function closeKaryawanModal() {
+    document.getElementById('karyawanModal').style.display = 'none';
+}
+
+function saveKaryawan(event) {
+    if (event) event.preventDefault();
+    const name = document.getElementById('karyawanName').value.trim();
+    const division = document.getElementById('karyawanDivision').value;
+    if (!name) {
+        ELIPS.toast('Nama karyawan wajib diisi.');
+        return;
+    }
+    if (!division) {
+        ELIPS.toast('Divisi karyawan wajib dipilih.');
+        return;
+    }
+    const btn = document.getElementById('karyawanSaveBtn');
+    btn.disabled = true;
+    const result = ELIPS.api.call('employee.create', { name: name, division: division });
+    btn.disabled = false;
+    if (!result.ok) {
+        ELIPS.toast(result.message || 'Gagal menyimpan karyawan.');
+        return;
+    }
+    closeKaryawanModal();
+    renderUsers();
+    ELIPS.toast('Akun karyawan dibuat (belum aktif). Kirim link aktivasi agar karyawan melengkapi data.');
+}
+
+function openKaryawanLink(userId) {
+    const user = ELIPS.getUserById(userId);
+    if (!user) return;
+    const result = ELIPS.api.call('employee.sendActivation', { userId: userId });
+    if (!result.ok) {
+        ELIPS.toast(result.message || 'Gagal membuat link aktivasi.');
+        return;
+    }
+    const data = result.data || {};
+    currentKaryawanId = userId;
+    document.getElementById('karyawanLinkInfo').innerHTML = 'Kirim link ini ke <strong>' + ELIPS.escapeHtml(user.name)
+        + '</strong> (' + ELIPS.escapeHtml(ELIPS.divisionLabel(user.division || '')) + '). Link sekali pakai'
+        + (data.expiresAt ? ' dan berlaku sampai ' + ELIPS.escapeHtml(ELIPS.formatDate(data.expiresAt)) : '')
+        + '. Membuat link baru akan membatalkan link sebelumnya.';
+    document.getElementById('karyawanLinkInput').value = data.link || '';
+    const wa = document.getElementById('karyawanWaBtn');
+    wa.href = data.waUrl || '#';
+    wa.hidden = !data.waUrl;
+    document.getElementById('karyawanLinkModal').style.display = 'flex';
+}
+
+function closeKaryawanLinkModal() {
+    document.getElementById('karyawanLinkModal').style.display = 'none';
+    document.getElementById('karyawanLinkInput').value = '';
+    currentKaryawanId = null;
+}
+
+function copyKaryawanLink() {
+    const input = document.getElementById('karyawanLinkInput');
     if (!input.value) return;
     if (navigator.clipboard && navigator.clipboard.writeText) {
         navigator.clipboard.writeText(input.value).then(function () { ELIPS.toast('Link disalin.'); });

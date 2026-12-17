@@ -3,20 +3,13 @@
 declare(strict_types=1);
 
 // ============================================================
-// ELIPS LMS - lokasi tabel absensi karyawan
+// ELIPS LMS - tabel absensi karyawan (mode 1 database)
 //
-// Empat tabel absensi karyawan dapat dipindah ke database terpisah di server
-// MySQL yang sama (mis. u403525286_elips_lms_presensi) tanpa mengubah perilaku aplikasi:
+// Semua tabel absensi karyawan disimpan di database utama aplikasi:
 //   staff_attendances, staff_shifts, staff_leave_requests, staff_overtime_requests
 //
-// Lokasi dibaca dari config['presensi']['db'] (env ELIPS_PRESENSI_DB).
-//   kosong -> tabel tetap di database utama (perilaku lama)
-//   terisi -> tabel dibaca dan ditulis di database itu lewat koneksi PDO yang sama,
-//             sehingga JOIN ke users/branches dan transaksi tetap berjalan.
-//
-// Semua query ke keempat tabel WAJIB memakai elips_pt('nama_tabel').
-// Tidak ada foreign key lintas database; penjagaan hapus akun ada di
-// elips_purge_staff_presensi().
+// Mode database presensi terpisah sudah dihapus. Fungsi-fungsi di bawah
+// dipertahankan sebagai kompatibilitas agar pemanggil lama tetap aman.
 // ============================================================
 
 const ELIPS_PRESENSI_TABLES = [
@@ -26,64 +19,60 @@ const ELIPS_PRESENSI_TABLES = [
     'staff_overtime_requests',
 ];
 
-/** Nama database presensi, '' bila tidak dipakai. Divalidasi agar aman dipakai di SQL. */
+/** Selalu kosong: tidak ada database presensi terpisah. */
 function elips_presensi_db_name(): string
 {
-    $name = trim((string) (elips_config()['presensi']['db'] ?? ''));
-    if ($name !== '' && !preg_match('/^[A-Za-z0-9_]{1,64}$/', $name)) {
-        throw new RuntimeException('ELIPS_PRESENSI_DB hanya boleh berisi huruf, angka, dan garis bawah (maks. 64 karakter).');
-    }
-    return $name;
+    return '';
 }
 
+/** Selalu false: mode database terpisah sudah tidak dipakai. */
 function elips_presensi_enabled(): bool
 {
-    return elips_presensi_db_name() !== '';
+    return false;
 }
 
-/** Nama tabel absensi karyawan untuk dipakai di SQL, mis. `u403525286_elips_lms_presensi`.`staff_shifts`. */
+/** Nama tabel absensi karyawan di database utama. */
 function elips_pt(string $table): string
 {
     if (!in_array($table, ELIPS_PRESENSI_TABLES, true)) {
         throw new LogicException('Bukan tabel absensi karyawan: ' . $table);
     }
-    $db = elips_presensi_db_name();
-    return $db === '' ? '`' . $table . '`' : '`' . $db . '`.`' . $table . '`';
+    return '`' . $table . '`';
 }
 
-/** Seperti elips_pt() untuk tabel absensi, dan `nama` biasa untuk tabel lain (seed, reset data). */
+/** Referensi tabel (absensi maupun tabel lain) di database utama. */
 function elips_table_ref(string $table): string
 {
-    return in_array($table, ELIPS_PRESENSI_TABLES, true) ? elips_pt($table) : '`' . $table . '`';
+    return '`' . $table . '`';
 }
 
-/** Ekspresi SQL nama skema tempat tabel absensi berada, untuk information_schema. */
+/** Skema aktif untuk information_schema (selalu database utama). */
 function elips_presensi_schema_sql(): string
 {
-    $db = elips_presensi_db_name();
-    return $db === '' ? 'DATABASE()' : elips_db()->quote($db);
+    return 'DATABASE()';
 }
 
 /**
- * Membuat database presensi dan keempat tabelnya (idempoten). Dipakai installer.
- * Butuh hak CREATE DATABASE; bila ditolak, buat database kosongnya lebih dulu.
+ * Memastikan tabel presensi ada di database utama (idempoten).
+ * Dipakai installer dan skrip migrasi satu-kali.
  */
 function elips_presensi_install_schema(PDO $server): string
 {
-    $name = elips_presensi_db_name();
-    if ($name === '') {
-        return '';
-    }
     $sql = file_get_contents(__DIR__ . '/schema-presensi.sql');
     if ($sql === false) {
         throw new RuntimeException('schema-presensi.sql tidak ditemukan.');
     }
+    // Buang komentar dan perintah CREATE DATABASE/USE (mode 1 DB).
     $sql = (string) preg_replace('/^\s*--.*$/m', '', $sql);
-    $sql = str_replace('`u403525286_elips_lms_presensi`', '`' . $name . '`', $sql);
+    $sql = (string) preg_replace('/^\s*CREATE\s+DATABASE\b[^;]*;/mi', '', $sql);
+    $sql = (string) preg_replace('/^\s*USE\b[^;]*;/mi', '', $sql);
     foreach (array_filter(array_map('trim', explode(';', $sql))) as $statement) {
+        if ($statement === '') {
+            continue;
+        }
         $server->exec($statement);
     }
-    return $name;
+    return '';
 }
 
 // ---------- Tulis-beku saat cutover ----------
@@ -105,50 +94,23 @@ function elips_presensi_freeze_error(): ?array
     if (!elips_presensi_frozen()) {
         return null;
     }
-    return elips_fail('Data absensi sedang dipindahkan ke database baru. Coba lagi dalam beberapa menit.');
+    return elips_fail('Data absensi sedang dipindahkan. Coba lagi dalam beberapa menit.');
 }
 
-// ---------- Penjagaan pengganti foreign key ----------
+// ---------- Penjagaan pengganti foreign key (kompatibilitas) ----------
 
 /**
- * Menghapus data absensi milik satu akun, menggantikan ON DELETE CASCADE / SET NULL
- * yang tidak berlaku lintas database. Panggil di transaksi yang sama dengan
- * DELETE FROM users. Tidak berbuat apa-apa bila database presensi tidak dipakai
- * (foreign key lama masih bekerja).
+ * Pada mode 1 DB, FK/cascade database utama yang menangani. Fungsi dipertahankan
+ * agar pemanggil lama tidak error.
  *
- * @return array<string,int> jumlah baris terhapus per tabel
+ * @return array<string,int>
  */
 function elips_purge_staff_presensi(int $userId): array
 {
-    if (!elips_presensi_enabled()) {
-        return [];
-    }
-    $db = elips_db();
-    $out = [];
-    foreach (['staff_attendances', 'staff_shifts', 'staff_leave_requests', 'staff_overtime_requests'] as $table) {
-        $stmt = $db->prepare('DELETE FROM ' . elips_pt($table) . ' WHERE user_id = ?');
-        $stmt->execute([$userId]);
-        $out[$table] = $stmt->rowCount();
-    }
-    $stmt = $db->prepare('UPDATE ' . elips_pt('staff_shifts') . ' SET created_by = NULL WHERE created_by = ?');
-    $stmt->execute([$userId]);
-    return $out;
+    return [];
 }
 
-/**
- * Sama dengan elips_purge_staff_presensi() untuk semua akun ber-role tertentu.
- * Dipakai reset data yang menghapus akun per role (mengandalkan CASCADE sebelumnya).
- */
 function elips_purge_staff_presensi_by_role(string $role): void
 {
-    if (!elips_presensi_enabled()) {
-        return;
-    }
-    $db = elips_db();
-    foreach (['staff_attendances', 'staff_shifts', 'staff_leave_requests', 'staff_overtime_requests'] as $table) {
-        $stmt = $db->prepare('DELETE FROM ' . elips_pt($table) . ' WHERE user_id IN (SELECT id FROM users WHERE role = ?)');
-        $stmt->execute([$role]);
-    }
-    $stmt = $db->prepare('UPDATE ' . elips_pt('staff_shifts') . ' SET created_by = NULL WHERE created_by IN (SELECT id FROM users WHERE role = ?)');
-    $stmt->execute([$role]);
+    // no-op: single DB
 }

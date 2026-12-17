@@ -73,6 +73,14 @@ function elips_dispatch_core(string $action, array $payload): array
             return elips_action_tutor_document_remove($payload);
         case 'tutor.activationComplete':
             return elips_action_tutor_activation_complete($payload);
+        case 'employee.create':
+            return elips_action_employee_create($payload);
+        case 'employee.sendActivation':
+            return elips_action_employee_send_activation($payload);
+        case 'employee.activationInfo':
+            return elips_action_employee_activation_info($payload);
+        case 'employee.activationComplete':
+            return elips_action_employee_activation_complete($payload);
         case 'class.close':
             return elips_action_class_close($payload);
         case 'class.reopen':
@@ -760,11 +768,16 @@ function elips_action_branch_delete(array $p): array
     }
 
     elips_ensure_shift_branch_schema();
-    $stmt = elips_db()->prepare('SELECT COUNT(*) FROM ' . elips_pt('staff_shifts') . ' WHERE branch_id = ?');
-    $stmt->execute([$id]);
-    $shiftCount = (int) $stmt->fetchColumn();
-    if ($shiftCount > 0) {
-        return elips_fail('Cabang tidak dapat dihapus karena masih dipakai oleh ' . $shiftCount . ' jadwal shift. Nonaktifkan cabang bila tidak dipakai lagi.');
+    try {
+        $stmt = elips_db()->prepare('SELECT COUNT(*) FROM ' . elips_pt('staff_shifts') . ' WHERE branch_id = ?');
+        $stmt->execute([$id]);
+        $shiftCount = (int) $stmt->fetchColumn();
+        if ($shiftCount > 0) {
+            return elips_fail('Cabang tidak dapat dihapus karena masih dipakai oleh ' . $shiftCount . ' jadwal shift. Nonaktifkan cabang bila tidak dipakai lagi.');
+        }
+    } catch (Throwable $e) {
+        // Tabel presensi belum ada di DB utama: tidak ada shift yang perlu dicek.
+        error_log('[ELIPS] branch.delete: cek shift dilewati: ' . $e->getMessage());
     }
 
     $stmt = elips_db()->prepare('DELETE FROM branches WHERE id = ?');
@@ -8446,6 +8459,7 @@ require_once __DIR__ . '/registrations.php';
 require_once __DIR__ . '/academic.php';
 require_once __DIR__ . '/maintenance.php';
 require_once __DIR__ . '/tutors.php';
+require_once __DIR__ . '/employees.php';
 require_once __DIR__ . '/tutor_portal.php';
 require_once __DIR__ . '/course_publish.php';
 require_once __DIR__ . '/class_lifecycle.php';

@@ -98,6 +98,7 @@ try {
         'payment.mine', 'payment.submit', 'payment.invoices', 'payment.invoice', 'payment.record',
         'tutor.sendActivation', 'tutor.profile', 'tutor.activationInfo', 'tutor.document.upload',
         'tutor.document.remove', 'tutor.activationComplete',
+        'employee.sendActivation', 'employee.activationInfo', 'employee.activationComplete',
         'cert.queue', 'cert.registry', 'cert.issue', 'cert.mine', 'cert.verify', 'cert.pickup.lookup', 'cert.pickup.confirm',
         'payment.markPaid', 'payment.verify', 'payment.void', 'payment.setNumber', 'payment.settings.get', 'payment.settings.save',
         'payment.summary', 'payment.target.save', 'report.daily', 'report.log', 'shift.board', 'shift.copy', 'attendance.board', 'letter.stats', 'letter.certificates', 'letter.list',
