@@ -20,7 +20,7 @@ document.addEventListener('DOMContentLoaded', function () {
     const rupiah = function (n) { return 'Rp ' + Number(n).toLocaleString('id-ID'); };
     const iconPin = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s7-6.2 7-11.5A7 7 0 0 0 5 9.5C5 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>';
     const iconQuota = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>';
-    // Cadangan bila server belum mengirim locationShort: satu kata terakhir dari tiap nama cabang.
+    // Cadangan bila server belum mengirim locationShort (nama kecamatan cabang): satu kata terakhir nama.
     function shortLocationName(raw) {
         var out = [];
         String(raw || '').split(',').forEach(function (part) {
@@ -235,7 +235,7 @@ document.addEventListener('DOMContentLoaded', function () {
     // Informasi katalog tambahan dari courses (lihat seed-all.php).
     const heroImage = document.getElementById('courseImage');
     if (heroImage && course.image) heroImage.src = course.image;
-    // Lokasi: satu kata terakhir nama cabang dari kelas terdekat (dihitung server).
+    // Lokasi: nama kecamatan cabang dari kelas terdekat (dihitung server).
     const locationShort = course.locationShort || shortLocationName(course.location || '');
     document.getElementById('courseLocation').textContent = locationShort || '-';
 

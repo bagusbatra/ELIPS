@@ -1166,6 +1166,23 @@ function elips_location_short(string $name): string
     return implode(', ', $out);
 }
 
+/**
+ * Nama kecamatan cabang untuk tag lokasi, dibaca dari alamat cabang:
+ * "..., Kecamatan Candi, Kabupaten Sidoarjo, ..." -> "Candi" (juga "Kec. Candi").
+ * Bila alamat tidak memuat kecamatan, pakai satu kata terakhir nama cabang
+ * ("Elips Academy Candi" -> "Candi").
+ */
+function elips_branch_kecamatan(string $address, string $name): string
+{
+    if (preg_match('/\bKec(?:amatan|\.)\s*([^,;\r\n]+)/iu', $address, $m)) {
+        $kecamatan = trim($m[1]);
+        if ($kecamatan !== '') {
+            return $kecamatan;
+        }
+    }
+    return elips_location_short($name);
+}
+
 function elips_course_public(int $id): ?array
 {
     $course = elips_course_row($id);
@@ -1229,26 +1246,32 @@ function elips_course_public(int $id): ?array
     $catalogStart = elips_date_only($course['start_date'] ?? null);
     $catalogQuota = 0;
     $catalogSessions = 0;
-    $branchName = '';
     if ($classRow) {
         $catalogStart = elips_date_only($classRow['period_start'] ?? null) ?: $catalogStart;
         $catalogQuota = (int) ($classRow['quota'] ?? 0);
         $catalogSessions = (int) ($classRow['session_count'] ?? 0);
+    }
 
-        // Lokasi diambil dari NAMA CABANG (tabel branches), bukan dari teks lokasi kelas yang bisa
-        // berisi alamat lengkap. Cabang dicari lewat branch_id; bila kosong, dicocokkan dari teks lokasi.
-        $branchId = (int) ($classRow['branch_id'] ?? 0);
-        if ($branchId <= 0) {
-            $branchId = (int) elips_branch_id_for_class((string) ($classRow['location'] ?? ''), $courseLocation);
-        }
-        if ($branchId > 0) {
-            $stmt = $db->prepare('SELECT name FROM branches WHERE id = ? LIMIT 1');
-            $stmt->execute([$branchId]);
-            $branchName = trim((string) $stmt->fetchColumn());
+    // Tag lokasi = nama KECAMATAN cabang, diambil dari alamat cabang (tabel branches), bukan dari teks
+    // lokasi kelas yang bisa berisi alamat lengkap. Cabang dicari lewat branch_id kelas; bila kosong,
+    // dicocokkan dari teks lokasi kelas/kursus.
+    $branchId = $classRow ? (int) ($classRow['branch_id'] ?? 0) : 0;
+    if ($branchId <= 0) {
+        $branchId = (int) elips_branch_id_for_class((string) ($classRow['location'] ?? ''), $courseLocation);
+    }
+    $locationShort = '';
+    if ($branchId > 0) {
+        $stmt = $db->prepare('SELECT name, address FROM branches WHERE id = ? LIMIT 1');
+        $stmt->execute([$branchId]);
+        $branchRow = $stmt->fetch();
+        if ($branchRow) {
+            $locationShort = elips_branch_kecamatan((string) $branchRow['address'], (string) $branchRow['name']);
         }
     }
-    // Tanpa angkatan/cabang, pakai lokasi yang diisi pada kursus (kini berupa nama cabang dari dropdown).
-    $locationShort = elips_location_short($branchName !== '' ? $branchName : $courseLocation);
+    // Tanpa cabang yang cocok, pakai lokasi yang diisi pada kursus (satu kata terakhir tiap nama).
+    if ($locationShort === '') {
+        $locationShort = elips_location_short($courseLocation);
+    }
 
     return [
         'id' => (int) $course['id'],

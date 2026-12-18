@@ -159,7 +159,7 @@
             const pinIcon = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="Lokasi"><path d="M12 21s7-6.2 7-11.5A7 7 0 0 0 5 9.5C5 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>';
             const quotaIcon = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="Kuota"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>';
             const rupiah = function (n) { return 'Rp ' + Number(n).toLocaleString('id-ID'); };
-            // Cadangan bila server belum mengirim locationShort: satu kata terakhir dari tiap nama cabang.
+            // Cadangan bila server belum mengirim locationShort (nama kecamatan cabang): satu kata terakhir nama.
             // "Elips Academy Candi, Elips Academy Gubeng" -> "Candi, Gubeng".
             function shortLocationName(raw) {
                 var out = [];
@@ -193,7 +193,7 @@
                 const lessons = ELIPS.getLessonsByCourse(course.id).length;
                 const isEnrolled = enrollments.some(function (e) { return e.courseId === course.id; });
 
-                // Data kartu dari server: locationShort (satu kata terakhir nama cabang), startDate,
+                // Data kartu dari server: locationShort (nama kecamatan cabang), startDate,
                 // quota, meetings/sessionCount, price, discountPrice, image.
                 const locationShort = course.locationShort || shortLocationName(course.location);
                 const image = course.image || dummyImages[index % dummyImages.length];
