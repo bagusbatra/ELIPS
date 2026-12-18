@@ -124,6 +124,9 @@
             const published = ELIPS.getCourses()
                 .filter(function (c) {
                     if (c.status !== 'published') return false;
+                    // Kuota semua kelas yang dibuka sudah penuh: kartu tidak ditampilkan.
+                    // Pengecualian: siswa yang sudah ditugaskan ke kursus itu tetap melihatnya.
+                    if (c.seatsFull === true && !enrollments.some(function (e) { return e.courseId === c.id; })) return false;
                     // Pengunjung belum login: kursus tanpa kelas yang dibuka tidak ditampilkan.
                     return user || !(c.openClasses === 0);
                 })

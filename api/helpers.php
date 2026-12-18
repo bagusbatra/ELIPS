@@ -1183,6 +1183,79 @@ function elips_branch_kecamatan(string $address, string $name): string
     return elips_location_short($name);
 }
 
+/**
+ * Kelas yang jadi kandidat data kartu katalog, urut dari yang paling cocok, lengkap dengan kursi terpakai.
+ * Kursi terpakai = enrollment aktif/pending + pendaftar berstatus 'menunggu' yang masih ditahan
+ * (sama dengan elips_class_seats di registrations.php, tetapi hanya membaca, tanpa menulis ke database).
+ * @return array<int, array<string, mixed>>
+ */
+function elips_catalog_class_rows(int $courseId, string $today): array
+{
+    $holdDays = defined('ELIPS_ACTIVATION_SEAT_DAYS') ? (int) ELIPS_ACTIVATION_SEAT_DAYS : 14;
+    $select = "SELECT cl.status, cl.period_start, cl.quota, cl.location, cl.branch_id,
+                (SELECT COUNT(*) FROM class_sessions cs
+                  WHERE cs.class_id = cl.id AND cs.status <> 'cancelled') AS session_count,
+                (SELECT COUNT(*) FROM enrollments e
+                  WHERE e.class_id = cl.id AND e.status IN ('active', 'pending')) AS enrolled,
+                %s AS reserved
+         FROM classes cl
+         WHERE cl.course_id = ? AND cl.status IN ('open', 'ready', 'ongoing')
+         ORDER BY (cl.status = 'open') DESC,
+                  (cl.period_start IS NULL) ASC,
+                  (cl.period_start >= ?) DESC,
+                  ABS(DATEDIFF(cl.period_start, ?)) ASC,
+                  cl.id DESC";
+    $reservedSql = "(SELECT COUNT(*) FROM course_registrations r
+                      WHERE r.class_id = cl.id AND r.status = 'menunggu'
+                        AND (r.activation_sent_at IS NULL
+                             OR r.activation_sent_at >= DATE_SUB(UTC_TIMESTAMP(), INTERVAL " . $holdDays . " DAY)))";
+    $db = elips_db();
+    try {
+        $stmt = $db->prepare(sprintf($select, $reservedSql));
+        $stmt->execute([$courseId, $today, $today]);
+    } catch (Throwable $e) {
+        // Tabel pendaftaran belum ada (database lama): hitung kursi dari enrollment saja.
+        $stmt = $db->prepare(sprintf($select, '0'));
+        $stmt->execute([$courseId, $today, $today]);
+    }
+    return $stmt->fetchAll();
+}
+
+/** Kelas penuh bila kuota > 0 dan kursi terpakai sudah mencapai kuota. Kuota 0 = tanpa batas. */
+function elips_catalog_class_full(array $classRow): bool
+{
+    $quota = (int) ($classRow['quota'] ?? 0);
+    if ($quota <= 0) {
+        return false;
+    }
+    return ((int) ($classRow['enrolled'] ?? 0) + (int) ($classRow['reserved'] ?? 0)) >= $quota;
+}
+
+/**
+ * Pilih kelas untuk kartu katalog dari daftar yang sudah terurut: kelas pertama yang belum penuh;
+ * bila semuanya penuh, kelas pertama. Juga menghitung kelas 'open' yang masih punya kursi.
+ * @param array<int, array<string, mixed>> $classRows
+ * @return array{0: ?array<string, mixed>, 1: int} [kelas terpilih, jumlah kelas open yang masih ada kursi]
+ */
+function elips_catalog_pick_class(array $classRows): array
+{
+    $chosen = null;
+    $openAvailable = 0;
+    foreach ($classRows as $row) {
+        $isFull = elips_catalog_class_full($row);
+        if ($chosen === null && !$isFull) {
+            $chosen = $row;
+        }
+        if (($row['status'] ?? '') === 'open' && !$isFull) {
+            $openAvailable++;
+        }
+    }
+    if ($chosen === null && $classRows) {
+        $chosen = $classRows[0];
+    }
+    return [$chosen, $openAvailable];
+}
+
 function elips_course_public(int $id): ?array
 {
     $course = elips_course_row($id);
@@ -1225,22 +1298,11 @@ function elips_course_public(int $id): ?array
     // Data kartu katalog diambil dari SATU angkatan (kelas), supaya lokasi, tanggal mulai, dan kuota
     // yang tampil selalu berasal dari kelas yang sama. Prioritas: kelas yang masih berjalan/dibuka,
     // lalu yang tanggal mulainya paling dekat dengan hari ini (yang akan datang didahulukan).
+    // Kelas yang kuotanya sudah penuh dilewati selama masih ada kelas lain yang punya kursi.
     $todayJakarta = (new DateTimeImmutable('now', new DateTimeZone('Asia/Jakarta')))->format('Y-m-d');
-    $stmt = $db->prepare(
-        "SELECT cl.period_start, cl.quota, cl.location, cl.branch_id,
-                (SELECT COUNT(*) FROM class_sessions cs
-                  WHERE cs.class_id = cl.id AND cs.status <> 'cancelled') AS session_count
-         FROM classes cl
-         WHERE cl.course_id = ? AND cl.status IN ('open', 'ready', 'ongoing')
-         ORDER BY (cl.status = 'open') DESC,
-                  (cl.period_start IS NULL) ASC,
-                  (cl.period_start >= ?) DESC,
-                  ABS(DATEDIFF(cl.period_start, ?)) ASC,
-                  cl.id DESC
-         LIMIT 1"
-    );
-    $stmt->execute([$id, $todayJakarta, $todayJakarta]);
-    $classRow = $stmt->fetch();
+    [$classRow, $openAvailable] = elips_catalog_pick_class(elips_catalog_class_rows($id, $todayJakarta));
+    // Kursus penuh = punya kelas dibuka, tetapi semuanya sudah tidak punya kursi.
+    $seatsFull = $openClassCount > 0 && $openAvailable === 0;
 
     $courseLocation = trim((string) ($course['location'] ?? ''));
     $catalogStart = elips_date_only($course['start_date'] ?? null);
@@ -1286,6 +1348,8 @@ function elips_course_public(int $id): ?array
         'curriculumVersionStatus' => $version ? $version['status'] : null,
         'classes' => $classCount,
         'openClasses' => $openClassCount,
+        'openClassesAvailable' => $openAvailable,
+        'seatsFull' => $seatsFull,
         'enrollments' => $enrollmentCount,
         'modules' => $moduleCount,
         'lessons' => $lessonCount,
