@@ -18,6 +18,22 @@ document.addEventListener('DOMContentLoaded', function () {
     const iconCalendar = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>';
     const iconBoard = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4h18v12H3z"/><path d="M12 16v4M8 20h8"/></svg>';
     const rupiah = function (n) { return 'Rp ' + Number(n).toLocaleString('id-ID'); };
+    function shortLocationName(raw) {
+        return String(raw || '').split(',').map(function (part) {
+            var words = part.trim().split(/\s+/).filter(Boolean);
+            return words.length ? words[words.length - 1] : '';
+        }).filter(Boolean).join(', ');
+    }
+    function daysLeftText(startDate) {
+        var d = new Date(startDate);
+        if (isNaN(d.getTime())) return '';
+        var start = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+        var now = new Date(); now.setHours(0,0,0,0);
+        var diff = Math.round((start.getTime() - now.getTime()) / 86400000);
+        if (diff > 0) return diff + ' hari lagi';
+        if (diff === 0) return 'Mulai hari ini';
+        return 'Sudah berjalan';
+    }
 
     if (!course) {
         document.getElementById('courseTitle').textContent = 'Kursus Tidak Ditemukan';
@@ -203,14 +219,21 @@ document.addEventListener('DOMContentLoaded', function () {
     // Informasi katalog tambahan dari courses (lihat seed-all.php).
     const heroImage = document.getElementById('courseImage');
     if (heroImage && course.image) heroImage.src = course.image;
-    document.getElementById('courseLocation').textContent = course.location || '-';
+    const locationShort = shortLocationName(course.location || '');
+    document.getElementById('courseLocation').textContent = locationShort || course.location || '-';
 
     const startEl = document.getElementById('courseStartDate');
     if (course.startDate) {
         const startDate = new Date(course.startDate);
-        startEl.textContent = isNaN(startDate.getTime())
-            ? course.startDate
-            : startDate.toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' });
+        if (isNaN(startDate.getTime())) {
+            startEl.textContent = course.startDate;
+        } else {
+            const sisa = daysLeftText(course.startDate);
+            startEl.innerHTML = ELIPS.escapeHtml(startDate.toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' })) +
+                (sisa ? '<small class="cd-meta-sisa">' + ELIPS.escapeHtml(sisa) + '</small>' : '');
+        }
+    } else {
+        startEl.textContent = '-';
     }
     document.getElementById('courseMeetings').textContent = course.meetings
         ? Number(course.meetings) + ' Pertemuan' : '-';

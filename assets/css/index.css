@@ -3048,3 +3048,9 @@ body.landing::before {
     .landing .lp-cert-modal-grid { grid-template-columns: 1fr; }
     .landing .lp-cert-modal-title { font-size: 1.45rem; }
 }
+
+/* Kartu pelatihan: meta mulai + sisa hari */
+.landing .lp-meta-start { display: inline-flex; align-items: flex-start; gap: .35rem; }
+.landing .lp-meta-start > svg { flex: none; margin-top: .15rem; }
+.landing .lp-meta-start-txt { display: flex; flex-direction: column; line-height: 1.25; }
+.landing .lp-meta-sisa { font-size: .72rem; color: #8a827a; font-weight: 500; margin-top: .1rem; }

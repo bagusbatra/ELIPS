@@ -611,6 +611,28 @@
         return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
     }
 
+    function branchAddressById(id) {
+        var branches = (server && server.branches) || [];
+        var bid = Number(id);
+        for (var i = 0; i < branches.length; i++) {
+            if (Number(branches[i].id) === bid) {
+                return String(branches[i].address || branches[i].name || '');
+            }
+        }
+        return '';
+    }
+
+    function syncLocationFromBranch() {
+        var val = $('angBranch').value;
+        if (!val) return;
+        if (val === 'none') {
+            $('angLocation').value = 'Online';
+            return;
+        }
+        var addr = branchAddressById(val);
+        if (addr) $('angLocation').value = addr;
+    }
+
     function openAngkatan() {
         var s = server.suggest;
         var d = s.defaults;
@@ -624,10 +646,11 @@
         var branches = server.branches || [];
         $('angBranch').innerHTML = (branches.length === 1 ? '' : '<option value="">-- Pilih cabang --</option>')
             + branches.map(function (b) {
-                return '<option value="' + b.id + '">' + esc(b.name + (b.city ? ' — ' + b.city : '')) + '</option>';
+                return '<option value="' + b.id + '">' + esc(b.name + (b.city ? ' – ' + b.city : '')) + '</option>';
             }).join('')
             + '<option value="none">Online / tanpa cabang</option>';
         $('angBranch').value = branches.length === 1 ? String(branches[0].id) : '';
+        if ($('angBranch').value) syncLocationFromBranch();
         $('angTentor').innerHTML = (server.course.instructorId ? '' : '<option value="">-- Pilih tentor --</option>') + server.tentors.map(function (t) {
             return '<option value="' + t.id + '"' + (t.id === server.course.instructorId ? ' selected' : '') + '>' + esc(t.name) + '</option>';
         }).join('');
@@ -733,6 +756,7 @@
         $('cpbCopyApply').addEventListener('click', applyCopy);
         $('cpbNewAngkatan').addEventListener('click', openAngkatan);
         $('angSubmit').addEventListener('click', submitAngkatan);
+        $('angBranch').addEventListener('change', syncLocationFromBranch);
         $('angDays').addEventListener('click', function (e) {
             var b = e.target.closest('[data-day]');
             if (!b) return;

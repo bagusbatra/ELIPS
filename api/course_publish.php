@@ -251,10 +251,19 @@ function elips_cp_payload(int $courseId): array
         'angkatan' => $classes,
         'suggest' => ['name' => $name, 'defaults' => $defaults],
         'tentors' => $tentors,
-        'branches' => array_map(
-            static fn (array $b): array => ['id' => (int) $b['id'], 'name' => (string) $b['name'], 'city' => (string) $b['city']],
-            $db->query("SELECT id, name, city FROM branches WHERE status = 'active' ORDER BY name")->fetchAll()
-        ),
+        'branches' => (function () use ($db): array {
+            try {
+                $rows = $db->query("SELECT id, name, city, address FROM branches WHERE status = 'active' ORDER BY name")->fetchAll();
+            } catch (Throwable $e) {
+                $rows = $db->query("SELECT id, name, city FROM branches WHERE status = 'active' ORDER BY name")->fetchAll();
+            }
+            return array_map(static fn (array $b): array => [
+                'id' => (int) $b['id'],
+                'name' => (string) $b['name'],
+                'city' => (string) ($b['city'] ?? ''),
+                'address' => (string) ($b['address'] ?? ''),
+            ], $rows);
+        })(),
         'copySources' => $copy,
     ];
 }

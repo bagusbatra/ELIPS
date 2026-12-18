@@ -156,7 +156,25 @@
             ];
             const calendarIcon = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="Tanggal mulai"><rect x="3" y="5" width="18" height="16" rx="3"></rect><path d="M3 10h18M8 3v4M16 3v4"></path></svg>';
             const boardIcon = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="Jumlah pertemuan"><path d="M3 4h18v12H3z"></path><path d="M12 16v4M8 20h8"></path></svg>';
+            const pinIcon = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="Lokasi"><path d="M12 21s7-6.2 7-11.5A7 7 0 0 0 5 9.5C5 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>';
+            const quotaIcon = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="Kuota"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>';
             const rupiah = function (n) { return 'Rp ' + Number(n).toLocaleString('id-ID'); };
+            function shortLocationName(raw) {
+                return String(raw || '').split(',').map(function (part) {
+                    var words = part.trim().split(/\s+/).filter(Boolean);
+                    return words.length ? words[words.length - 1] : '';
+                }).filter(Boolean).join(', ');
+            }
+            function daysLeftText(startDate) {
+                var d = new Date(startDate);
+                if (isNaN(d.getTime())) return '';
+                var start = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+                var now = new Date(); now.setHours(0,0,0,0);
+                var diff = Math.round((start.getTime() - now.getTime()) / 86400000);
+                if (diff > 0) return diff + ' hari lagi';
+                if (diff === 0) return 'Mulai hari ini';
+                return 'Sudah berjalan';
+            }
 
             published.forEach(function (course, index) {
                 const modules = ELIPS.getModulesByCourse(course.id).length;
@@ -165,14 +183,19 @@
 
                 // Kolom opsional pada data kursus: location, startDate, meetings, price, discountPrice, image.
                 const location = course.location ? String(course.location) : '';
-                const chip = location || course.category || '';
+                const locationShort = shortLocationName(location);
+                const chip = locationShort || course.category || '';
                 const image = course.image || dummyImages[index % dummyImages.length];
 
                 const metaParts = [];
+                if (locationShort) {
+                    metaParts.push('<span>' + pinIcon + ELIPS.escapeHtml(locationShort) + '</span>');
+                }
                 if (course.startDate) {
                     const d = new Date(course.startDate);
                     if (!isNaN(d.getTime())) {
-                        metaParts.push('<span>' + calendarIcon + d.toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' }) + '</span>');
+                        const sisa = daysLeftText(course.startDate);
+                        metaParts.push('<span class="lp-meta-start">' + calendarIcon + '<span class="lp-meta-start-txt"><span>' + d.toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' }) + '</span>' + (sisa ? '<small class="lp-meta-sisa">' + ELIPS.escapeHtml(sisa) + '</small>' : '') + '</span></span>');
                     }
                 }
                 if (course.meetings) {
@@ -180,6 +203,10 @@
                 } else if (metaParts.length === 0 && modules > 0) {
                     // Tanpa jadwal: tampilkan jumlah modul dan pelajaran sebagai gantinya.
                     metaParts.push('<span>' + boardIcon + modules + ' modul, ' + lessons + ' pelajaran</span>');
+                }
+                const quota = Number(course.quota || course.classQuota || 0);
+                if (quota > 0) {
+                    metaParts.push('<span>' + quotaIcon + 'Kuota ' + quota + '</span>');
                 }
 
                 let priceHtml = '';

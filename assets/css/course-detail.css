@@ -999,3 +999,12 @@ body.lp-modal-open {
 /* Modul tampil datar (tanpa buka-tutup); materi hanya di dashboard siswa. */
 .landing .lp-module-head--static { cursor: default; }
 .landing .lp-module-head--static:hover { background: transparent; }
+/* Sisa hari di bawah tanggal mulai */
+.landing .cd-meta-sisa {
+    display: block;
+    font-size: .72rem;
+    color: #8a827a;
+    font-weight: 500;
+    margin-top: 2px;
+    line-height: 1.3;
+}
