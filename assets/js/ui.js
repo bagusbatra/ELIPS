@@ -188,9 +188,6 @@
                 const image = course.image || dummyImages[index % dummyImages.length];
 
                 const metaParts = [];
-                if (locationShort) {
-                    metaParts.push('<span>' + pinIcon + ELIPS.escapeHtml(locationShort) + '</span>');
-                }
                 if (course.startDate) {
                     const d = new Date(course.startDate);
                     if (!isNaN(d.getTime())) {
