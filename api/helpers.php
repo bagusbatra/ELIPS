@@ -1148,6 +1148,24 @@ function elips_public_user(int $id): ?array
     return $row ? elips_serialize_user($row) : null;
 }
 
+/**
+ * Singkatan lokasi untuk kartu: ambil SATU kata terakhir dari nama cabang.
+ * "Elips Academy Candi" -> "Candi". Beberapa nama dipisah koma diproses satu per satu
+ * ("Elips Academy Candi, Elips Academy Gubeng" -> "Candi, Gubeng"); duplikat dibuang.
+ */
+function elips_location_short(string $name): string
+{
+    $out = [];
+    foreach (explode(',', $name) as $part) {
+        $words = preg_split('/\s+/u', trim($part), -1, PREG_SPLIT_NO_EMPTY) ?: [];
+        $last = $words ? (string) end($words) : '';
+        if ($last !== '' && !in_array($last, $out, true)) {
+            $out[] = $last;
+        }
+    }
+    return implode(', ', $out);
+}
+
 function elips_course_public(int $id): ?array
 {
     $course = elips_course_row($id);
@@ -1187,29 +1205,50 @@ function elips_course_public(int $id): ?array
     $stmt->execute([$id]);
     $enrollmentCount = (int) $stmt->fetchColumn();
 
-    // Fallback tampilan katalog: ambil dari angkatan (kelas) terdekat bila field kursus kosong.
-    $classFallback = ['startDate' => '', 'location' => '', 'quota' => 0];
+    // Data kartu katalog diambil dari SATU angkatan (kelas), supaya lokasi, tanggal mulai, dan kuota
+    // yang tampil selalu berasal dari kelas yang sama. Prioritas: kelas yang masih berjalan/dibuka,
+    // lalu yang tanggal mulainya paling dekat dengan hari ini (yang akan datang didahulukan).
+    $todayJakarta = (new DateTimeImmutable('now', new DateTimeZone('Asia/Jakarta')))->format('Y-m-d');
     $stmt = $db->prepare(
-        "SELECT period_start, location, quota
-         FROM classes
-         WHERE course_id = ?
-         ORDER BY (status = 'open') DESC,
-                  (period_start IS NULL) ASC,
-                  period_start ASC,
-                  id DESC
+        "SELECT cl.period_start, cl.quota, cl.location, cl.branch_id,
+                (SELECT COUNT(*) FROM class_sessions cs
+                  WHERE cs.class_id = cl.id AND cs.status <> 'cancelled') AS session_count
+         FROM classes cl
+         WHERE cl.course_id = ? AND cl.status IN ('open', 'ready', 'ongoing')
+         ORDER BY (cl.status = 'open') DESC,
+                  (cl.period_start IS NULL) ASC,
+                  (cl.period_start >= ?) DESC,
+                  ABS(DATEDIFF(cl.period_start, ?)) ASC,
+                  cl.id DESC
          LIMIT 1"
     );
-    $stmt->execute([$id]);
+    $stmt->execute([$id, $todayJakarta, $todayJakarta]);
     $classRow = $stmt->fetch();
-    if ($classRow) {
-        $classFallback['startDate'] = elips_date_only($classRow['period_start'] ?? null);
-        $classFallback['location'] = (string) ($classRow['location'] ?? '');
-        $classFallback['quota'] = (int) ($classRow['quota'] ?? 0);
-    }
 
     $courseLocation = trim((string) ($course['location'] ?? ''));
-    $courseStart = elips_date_only($course['start_date'] ?? null);
-    $courseMeetings = (int) ($course['meetings'] ?? 0);
+    $catalogStart = elips_date_only($course['start_date'] ?? null);
+    $catalogQuota = 0;
+    $catalogSessions = 0;
+    $branchName = '';
+    if ($classRow) {
+        $catalogStart = elips_date_only($classRow['period_start'] ?? null) ?: $catalogStart;
+        $catalogQuota = (int) ($classRow['quota'] ?? 0);
+        $catalogSessions = (int) ($classRow['session_count'] ?? 0);
+
+        // Lokasi diambil dari NAMA CABANG (tabel branches), bukan dari teks lokasi kelas yang bisa
+        // berisi alamat lengkap. Cabang dicari lewat branch_id; bila kosong, dicocokkan dari teks lokasi.
+        $branchId = (int) ($classRow['branch_id'] ?? 0);
+        if ($branchId <= 0) {
+            $branchId = (int) elips_branch_id_for_class((string) ($classRow['location'] ?? ''), $courseLocation);
+        }
+        if ($branchId > 0) {
+            $stmt = $db->prepare('SELECT name FROM branches WHERE id = ? LIMIT 1');
+            $stmt->execute([$branchId]);
+            $branchName = trim((string) $stmt->fetchColumn());
+        }
+    }
+    // Tanpa angkatan/cabang, pakai lokasi yang diisi pada kursus (kini berupa nama cabang dari dropdown).
+    $locationShort = elips_location_short($branchName !== '' ? $branchName : $courseLocation);
 
     return [
         'id' => (int) $course['id'],
@@ -1229,11 +1268,15 @@ function elips_course_public(int $id): ?array
         'lessons' => $lessonCount,
         'totalLessons' => $lessonCount,
         'status' => $course['status'],
-        // Field tampilan katalog (index.html -> ui.js -> landing.js).
-        'location' => $courseLocation !== '' ? $courseLocation : $classFallback['location'],
-        'startDate' => $courseStart !== '' ? $courseStart : $classFallback['startDate'],
-        'meetings' => $courseMeetings,
-        'quota' => $classFallback['quota'],
+        // Field tampilan katalog (index.php -> ui.js -> landing.js, course-detail.php).
+        // 'location' dan 'meetings' sengaja tetap nilai asli kursus: form Ubah Kursus di admin membaca lalu
+        // menyimpannya kembali, jadi tidak boleh terisi nilai turunan dari kelas.
+        'location' => $courseLocation,
+        'locationShort' => $locationShort,
+        'startDate' => $catalogStart,
+        'meetings' => (int) ($course['meetings'] ?? 0),
+        'sessionCount' => $catalogSessions,
+        'quota' => $catalogQuota,
         'price' => (float) ($course['price'] ?? 0),
         'discountPrice' => (float) ($course['discount_price'] ?? 0),
         'image' => (string) ($course['image'] ?? ''),

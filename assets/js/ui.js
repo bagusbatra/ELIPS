@@ -159,17 +159,29 @@
             const pinIcon = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="Lokasi"><path d="M12 21s7-6.2 7-11.5A7 7 0 0 0 5 9.5C5 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>';
             const quotaIcon = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="Kuota"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>';
             const rupiah = function (n) { return 'Rp ' + Number(n).toLocaleString('id-ID'); };
+            // Cadangan bila server belum mengirim locationShort: satu kata terakhir dari tiap nama cabang.
+            // "Elips Academy Candi, Elips Academy Gubeng" -> "Candi, Gubeng".
             function shortLocationName(raw) {
-                return String(raw || '').split(',').map(function (part) {
+                var out = [];
+                String(raw || '').split(',').forEach(function (part) {
                     var words = part.trim().split(/\s+/).filter(Boolean);
-                    return words.length ? words[words.length - 1] : '';
-                }).filter(Boolean).join(', ');
+                    var last = words.length ? words[words.length - 1] : '';
+                    if (last && out.indexOf(last) === -1) out.push(last);
+                });
+                return out.join(', ');
+            }
+            // "2026-12-20" dibaca sebagai tanggal LOKAL (bukan UTC) agar tidak bergeser sehari.
+            function parseLocalDate(value) {
+                if (!value) return null;
+                var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(value));
+                if (m) return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+                var d = new Date(value);
+                return isNaN(d.getTime()) ? null : d;
             }
             function daysLeftText(startDate) {
-                var d = new Date(startDate);
-                if (isNaN(d.getTime())) return '';
-                var start = new Date(d.getFullYear(), d.getMonth(), d.getDate());
-                var now = new Date(); now.setHours(0,0,0,0);
+                var start = parseLocalDate(startDate);
+                if (!start) return '';
+                var now = new Date(); now.setHours(0, 0, 0, 0);
                 var diff = Math.round((start.getTime() - now.getTime()) / 86400000);
                 if (diff > 0) return diff + ' hari lagi';
                 if (diff === 0) return 'Mulai hari ini';
@@ -181,23 +193,24 @@
                 const lessons = ELIPS.getLessonsByCourse(course.id).length;
                 const isEnrolled = enrollments.some(function (e) { return e.courseId === course.id; });
 
-                // Kolom opsional pada data kursus: location, startDate, meetings, price, discountPrice, image.
-                const location = course.location ? String(course.location) : '';
-                const locationShort = shortLocationName(location);
-                const chip = locationShort || course.category || '';
+                // Data kartu dari server: locationShort (satu kata terakhir nama cabang), startDate,
+                // quota, meetings/sessionCount, price, discountPrice, image.
+                const locationShort = course.locationShort || shortLocationName(course.location);
                 const image = course.image || dummyImages[index % dummyImages.length];
 
                 const metaParts = [];
-                if (course.startDate) {
-                    const d = new Date(course.startDate);
-                    if (!isNaN(d.getTime())) {
-                        const sisa = daysLeftText(course.startDate);
-                        metaParts.push('<span class="lp-meta-start">' + calendarIcon + '<span class="lp-meta-start-txt"><span>' + d.toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' }) + '</span>' + (sisa ? '<small class="lp-meta-sisa">' + ELIPS.escapeHtml(sisa) + '</small>' : '') + '</span></span>');
-                    }
+                if (locationShort) {
+                    metaParts.push('<span class="lp-meta-lokasi">' + pinIcon + ELIPS.escapeHtml(locationShort) + '</span>');
                 }
-                if (course.meetings) {
-                    metaParts.push('<span>' + boardIcon + Number(course.meetings) + ' pertemuan</span>');
-                } else if (metaParts.length === 0 && modules > 0) {
+                const startDate = parseLocalDate(course.startDate);
+                if (startDate) {
+                    const sisa = daysLeftText(course.startDate);
+                    metaParts.push('<span class="lp-meta-start">' + calendarIcon + '<span class="lp-meta-start-txt"><span>' + startDate.toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' }) + '</span>' + (sisa ? '<small class="lp-meta-sisa">' + ELIPS.escapeHtml(sisa) + '</small>' : '') + '</span></span>');
+                }
+                const meetings = Number(course.meetings) || Number(course.sessionCount) || 0;
+                if (meetings > 0) {
+                    metaParts.push('<span>' + boardIcon + meetings + ' pertemuan</span>');
+                } else if (!startDate && modules > 0) {
                     // Tanpa jadwal: tampilkan jumlah modul dan pelajaran sebagai gantinya.
                     metaParts.push('<span>' + boardIcon + modules + ' modul, ' + lessons + ' pelajaran</span>');
                 }
@@ -219,11 +232,12 @@
 
                 const card = document.createElement('article');
                 card.className = 'lp-card';
-                if (location) card.setAttribute('data-lokasi', location);
+                // Filter lokasi di landing.js memakai nilai ini, jadi pilihannya "Candi", "Buduran", "Gubeng".
+                if (locationShort) card.setAttribute('data-lokasi', locationShort);
                 card.innerHTML = [
                     '<div class="lp-card-media">',
                     '  <img src="' + ELIPS.escapeHtml(image) + '" alt="" loading="lazy" width="600" height="400">',
-                    chip ? '  <span class="lp-chip">' + ELIPS.escapeHtml(chip) + '</span>' : '',
+                    course.category ? '  <span class="lp-chip">' + ELIPS.escapeHtml(course.category) + '</span>' : '',
                     '</div>',
                     '<div class="lp-card-body">',
                     '  <h3 class="lp-card-title">' + ELIPS.escapeHtml(course.title) + '</h3>',

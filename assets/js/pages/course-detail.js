@@ -18,17 +18,33 @@ document.addEventListener('DOMContentLoaded', function () {
     const iconCalendar = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>';
     const iconBoard = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4h18v12H3z"/><path d="M12 16v4M8 20h8"/></svg>';
     const rupiah = function (n) { return 'Rp ' + Number(n).toLocaleString('id-ID'); };
+    const iconPin = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s7-6.2 7-11.5A7 7 0 0 0 5 9.5C5 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>';
+    const iconQuota = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>';
+    // Cadangan bila server belum mengirim locationShort: satu kata terakhir dari tiap nama cabang.
     function shortLocationName(raw) {
-        return String(raw || '').split(',').map(function (part) {
+        var out = [];
+        String(raw || '').split(',').forEach(function (part) {
             var words = part.trim().split(/\s+/).filter(Boolean);
-            return words.length ? words[words.length - 1] : '';
-        }).filter(Boolean).join(', ');
+            var last = words.length ? words[words.length - 1] : '';
+            if (last && out.indexOf(last) === -1) out.push(last);
+        });
+        return out.join(', ');
+    }
+    // "2026-12-20" dibaca sebagai tanggal LOKAL (bukan UTC) agar tidak bergeser sehari.
+    function parseLocalDate(value) {
+        if (!value) return null;
+        var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(value));
+        if (m) return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+        var d = new Date(value);
+        return isNaN(d.getTime()) ? null : d;
+    }
+    function formatStart(date) {
+        return date.toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' });
     }
     function daysLeftText(startDate) {
-        var d = new Date(startDate);
-        if (isNaN(d.getTime())) return '';
-        var start = new Date(d.getFullYear(), d.getMonth(), d.getDate());
-        var now = new Date(); now.setHours(0,0,0,0);
+        var start = parseLocalDate(startDate);
+        if (!start) return '';
+        var now = new Date(); now.setHours(0, 0, 0, 0);
         var diff = Math.round((start.getTime() - now.getTime()) / 86400000);
         if (diff > 0) return diff + ' hari lagi';
         if (diff === 0) return 'Mulai hari ini';
@@ -219,24 +235,25 @@ document.addEventListener('DOMContentLoaded', function () {
     // Informasi katalog tambahan dari courses (lihat seed-all.php).
     const heroImage = document.getElementById('courseImage');
     if (heroImage && course.image) heroImage.src = course.image;
-    const locationShort = shortLocationName(course.location || '');
-    document.getElementById('courseLocation').textContent = locationShort || course.location || '-';
+    // Lokasi: satu kata terakhir nama cabang dari kelas terdekat (dihitung server).
+    const locationShort = course.locationShort || shortLocationName(course.location || '');
+    document.getElementById('courseLocation').textContent = locationShort || '-';
 
+    // Mulai: tanggal mulai kelas terdekat, dengan sisa hari di bawahnya.
     const startEl = document.getElementById('courseStartDate');
-    if (course.startDate) {
-        const startDate = new Date(course.startDate);
-        if (isNaN(startDate.getTime())) {
-            startEl.textContent = course.startDate;
-        } else {
-            const sisa = daysLeftText(course.startDate);
-            startEl.innerHTML = ELIPS.escapeHtml(startDate.toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' })) +
-                (sisa ? '<small class="cd-meta-sisa">' + ELIPS.escapeHtml(sisa) + '</small>' : '');
-        }
+    const startDate = parseLocalDate(course.startDate);
+    if (startDate) {
+        const sisa = daysLeftText(course.startDate);
+        startEl.innerHTML = ELIPS.escapeHtml(formatStart(startDate)) +
+            (sisa ? '<small class="cd-meta-sisa">' + ELIPS.escapeHtml(sisa) + '</small>' : '');
     } else {
         startEl.textContent = '-';
     }
-    document.getElementById('courseMeetings').textContent = course.meetings
-        ? Number(course.meetings) + ' Pertemuan' : '-';
+
+    // Durasi: jumlah pertemuan pada kursus; bila kosong, pakai jumlah sesi pada jadwal kelas.
+    const meetingCount = Number(course.meetings) || Number(course.sessionCount) || 0;
+    document.getElementById('courseMeetings').textContent = meetingCount > 0
+        ? meetingCount + ' Pertemuan' : '-';
 
     // Harga kini tampil di hero, bukan di kartu samping.
     const price = Number(course.price) || 0;
@@ -322,16 +339,20 @@ document.addEventListener('DOMContentLoaded', function () {
         related.innerHTML = '<p class="lp-related-empty">Belum ada pelatihan lain yang tersedia.</p>';
     } else {
     related.innerHTML = published.map(function (item) {
-        const chip = item.location || item.category || '';
         const image = item.image || 'assets/img/course-laptop.svg';
         const meta = [];
-        if (item.startDate) {
-            const d = new Date(item.startDate);
-            if (!isNaN(d.getTime())) {
-                meta.push('<span>' + iconCalendar + d.toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' }) + '</span>');
-            }
+        const itemLocation = item.locationShort || shortLocationName(item.location || '');
+        if (itemLocation) meta.push('<span>' + iconPin + ELIPS.escapeHtml(itemLocation) + '</span>');
+        const itemStart = parseLocalDate(item.startDate);
+        if (itemStart) {
+            const itemSisa = daysLeftText(item.startDate);
+            meta.push('<span class="lp-meta-start">' + iconCalendar + '<span class="lp-meta-start-txt"><span>' + formatStart(itemStart) + '</span>' +
+                (itemSisa ? '<small class="lp-meta-sisa">' + ELIPS.escapeHtml(itemSisa) + '</small>' : '') + '</span></span>');
         }
-        if (item.meetings) meta.push('<span>' + iconBoard + Number(item.meetings) + ' pertemuan</span>');
+        const itemMeetings = Number(item.meetings) || Number(item.sessionCount) || 0;
+        if (itemMeetings > 0) meta.push('<span>' + iconBoard + itemMeetings + ' pertemuan</span>');
+        const itemQuota = Number(item.quota) || 0;
+        if (itemQuota > 0) meta.push('<span>' + iconQuota + 'Kuota ' + itemQuota + '</span>');
 
         const p = Number(item.price) || 0;
         const disc = Number(item.discountPrice) || 0;
@@ -347,7 +368,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
         return '<article class="lp-card">' +
             '<div class="lp-card-media"><img src="' + ELIPS.escapeHtml(image) + '" alt="" loading="lazy" width="600" height="400">' +
-            (chip ? '<span class="lp-chip">' + ELIPS.escapeHtml(chip) + '</span>' : '') + '</div>' +
+            (item.category ? '<span class="lp-chip">' + ELIPS.escapeHtml(item.category) + '</span>' : '') + '</div>' +
             '<div class="lp-card-body">' +
             '<h3 class="lp-card-title">' + ELIPS.escapeHtml(item.title) + '</h3>' +
             (meta.length ? '<div class="lp-card-meta">' + meta.join('') + '</div>' : '') +
