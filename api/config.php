@@ -14,8 +14,8 @@ return [
         'host' => getenv('ELIPS_DB_HOST') ?: '127.0.0.1',
         'port' => (int) (getenv('ELIPS_DB_PORT') ?: 3306),
         'name' => getenv('ELIPS_DB_NAME') ?: 'u403525286_elips_lms',
-        'user' => getenv('ELIPS_DB_USER') ?: 'root',
-        'pass' => getenv('ELIPS_DB_PASS') !== false ? (string) getenv('ELIPS_DB_PASS') : '',
+        'user' => getenv('ELIPS_DB_USER') ?: 'u403525286_elips_lms',
+        'pass' => getenv('ELIPS_DB_PASS') ?: 'Elips123!!',
     ],
     // Mode 1 database: semua tabel (termasuk presensi karyawan) disimpan di database utama.
     // Password akun demo. Dipakai hanya oleh installer.

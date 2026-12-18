@@ -6,7 +6,6 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Tidak Ada Koneksi - ELIPS LMS</title>
     <meta name="theme-color" content="#e98c1e">
-    <meta name="robots" content="noindex">
     <link rel="manifest" href="<?= url('manifest.webmanifest') ?>">
     <link rel="icon" type="image/png" sizes="32x32" href="<?= url('assets/icons/favicon-32.png') ?>">
     <link rel="apple-touch-icon" href="<?= url('assets/icons/apple-touch-icon.png') ?>">

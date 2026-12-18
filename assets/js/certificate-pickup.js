@@ -11,22 +11,24 @@
         if ($('certPickupModal')) return;
         var wrap = document.createElement('div');
         wrap.innerHTML = '' +
-        '<div class="modal-backdrop" id="certPickupModal" style="display:none" aria-hidden="true">' +
-        ' <div class="modal" style="max-width:760px;width:min(760px,96vw)">' +
-        '  <div class="modal-header"><h3 class="modal-title"><i class="bi bi-qr-code-scan"></i> Ambil Sertifikat</h3>' +
-        '   <button type="button" class="modal-close" id="certPickupClose"><i class="bi bi-x-lg"></i></button></div>' +
-        '  <div class="modal-body">' +
+        '<div id="certPickupModal" class="cp-backdrop" style="display:none" aria-hidden="true">' +
+        ' <div class="cp-modal-card" role="dialog" aria-modal="true" aria-label="Ambil Sertifikat">' +
+        '  <div class="cp-modal-header">' +
+        '   <h3 class="cp-modal-title"><i class="bi bi-qr-code-scan"></i> Ambil Sertifikat</h3>' +
+        '   <button type="button" class="cp-modal-close" id="certPickupClose" aria-label="Tutup"><i class="bi bi-x-lg"></i></button>' +
+        '  </div>' +
+        '  <div class="cp-modal-body">' +
         '   <div class="cp-steps"><span class="cp-step is-active" data-step="1">1. Scan</span><span class="cp-step" data-step="2">2. Foto bukti</span><span class="cp-step" data-step="3">3. Konfirmasi</span></div>' +
-        '   <div id="cpAlert" class="reg-inline-error" style="display:none;margin-bottom:.75rem"></div>' +
+        '   <div id="cpAlert" class="cp-alert" style="display:none"></div>' +
         '   <div id="cpStep1">' +
-        '    <p class="form-hint" style="margin-top:0">Scan QR/barcode sertifikat, atau masukkan nomor sertifikat secara manual.</p>' +
+        '    <p class="cp-hint" style="margin-top:0">Scan QR/barcode sertifikat, atau masukkan nomor sertifikat secara manual.</p>' +
         '    <div class="cp-scan-grid">' +
         '     <div class="cp-camera"><video id="cpScanVideo" autoplay playsinline muted></video><div class="cp-camera-empty" id="cpScanEmpty"><i class="bi bi-qr-code-scan"></i><span>Arahkan kamera ke QR sertifikat</span></div></div>' +
         '     <div class="cp-side">' +
         '      <label class="form-label" for="cpCodeInput">Kode / Nomor Sertifikat</label>' +
         '      <input id="cpCodeInput" class="form-input" type="text" placeholder="EC / 000001 / ... atau URL QR">' +
         '      <div class="cp-actions"><button type="button" class="btn btn-outline" id="cpStartScan"><i class="bi bi-camera"></i> Mulai Scan</button><button type="button" class="btn btn-primary" id="cpLookup"><i class="bi bi-search"></i> Cari</button></div>' +
-        '      <p class="form-hint" id="cpScanHint">Scanner QR memakai kamera perangkat. Jika tidak didukung, gunakan input manual.</p>' +
+        '      <p class="cp-hint" id="cpScanHint">Scanner QR memakai kamera perangkat. Jika tidak didukung, gunakan input manual.</p>' +
         '     </div>' +
         '    </div>' +
         '   </div>' +
@@ -38,7 +40,7 @@
         '      <label class="form-label" for="cpNote">Catatan (opsional)</label>' +
         '      <textarea id="cpNote" class="form-input" rows="3" placeholder="Contoh: Diambil oleh peserta / orang tua"></textarea>' +
         '      <div class="cp-actions"><button type="button" class="btn btn-outline" id="cpStartPhoto"><i class="bi bi-camera"></i> Buka Kamera</button><button type="button" class="btn btn-outline" id="cpCapturePhoto"><i class="bi bi-circle-fill"></i> Ambil Foto</button><button type="button" class="btn btn-outline" id="cpRetakePhoto"><i class="bi bi-arrow-counterclockwise"></i> Ulangi</button></div>' +
-        '      <p class="form-hint">Foto bukti wajib sebelum konfirmasi.</p>' +
+        '      <p class="cp-hint">Foto bukti wajib sebelum konfirmasi.</p>' +
         '     </div>' +
         '    </div>' +
         '   </div>' +
@@ -46,14 +48,49 @@
         '    <div class="cp-success"><i class="bi bi-check-circle-fill"></i><h4>Pengambilan tercatat</h4><p id="cpSuccessMsg"></p></div>' +
         '   </div>' +
         '  </div>' +
-        '  <div class="modal-footer">' +
+        '  <div class="cp-modal-footer">' +
         '   <button type="button" class="btn btn-outline" id="cpBack">Kembali</button>' +
         '   <button type="button" class="btn btn-primary" id="cpConfirm"><i class="bi bi-check2-circle"></i> Konfirmasi Diambil</button>' +
         '   <button type="button" class="btn btn-primary" id="cpDone" style="display:none">Selesai</button>' +
         '  </div>' +
         ' </div>' +
-        '</div>';
+        '</div>' +
+        '<style id="certPickupStyles">' +
+        '#certPickupModal.cp-backdrop{position:fixed;inset:0;z-index:2000;background:rgba(15,23,42,.48);padding:20px 16px;overflow-y:auto;display:none;align-items:center;justify-content:center;}' +
+        '#certPickupModal .cp-modal-card{background:#fff;border-radius:18px;max-width:760px;width:min(760px,100%);margin:auto;box-shadow:0 24px 70px rgba(0,0,0,.2);position:relative;overflow:hidden;}' +
+        '#certPickupModal .cp-modal-header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:18px 20px;border-bottom:1px solid #ece7e2;}' +
+        '#certPickupModal .cp-modal-title{margin:0;font-size:1.1rem;font-weight:700;color:#1f2937;display:flex;align-items:center;gap:.55rem;}' +
+        '#certPickupModal .cp-modal-close{border:0;background:#f5f1ed;color:#6b7280;width:38px;height:38px;border-radius:10px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;}' +
+        '#certPickupModal .cp-modal-close:hover{background:#efe8e1;color:#111827;}' +
+        '#certPickupModal .cp-modal-body{padding:20px;}' +
+        '#certPickupModal .cp-modal-footer{display:flex;justify-content:flex-end;gap:10px;padding:16px 20px;border-top:1px solid #ece7e2;background:#fcfaf8;flex-wrap:wrap;}' +
+        '#certPickupModal .cp-steps{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px;}' +
+        '#certPickupModal .cp-step{padding:7px 12px;border-radius:999px;background:#f3eeea;color:#7a6a5d;font-size:.82rem;font-weight:600;}' +
+        '#certPickupModal .cp-step.is-active{background:#fff1e8;color:#c75a1a;}' +
+        '#certPickupModal .cp-alert{margin-bottom:12px;padding:10px 12px;border-radius:10px;background:#fff4f2;color:#b42318;border:1px solid #f7d7d2;font-size:.9rem;}' +
+        '#certPickupModal .cp-hint{margin:.65rem 0 0;color:#6b7280;font-size:.84rem;line-height:1.5;}' +
+        '#certPickupModal .cp-scan-grid{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr);gap:16px;align-items:start;}' +
+        '#certPickupModal .cp-camera{position:relative;min-height:280px;background:#111827;border-radius:14px;overflow:hidden;display:flex;align-items:center;justify-content:center;}' +
+        '#certPickupModal .cp-camera video,#certPickupModal .cp-camera img{width:100%;height:100%;min-height:280px;object-fit:cover;display:none;}' +
+        '#certPickupModal .cp-camera-empty{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;color:#e5e7eb;text-align:center;padding:20px;}' +
+        '#certPickupModal .cp-camera-empty i{font-size:2rem;color:#f3c7aa;}' +
+        '#certPickupModal .cp-side{display:flex;flex-direction:column;gap:10px;}' +
+        '#certPickupModal .cp-actions{display:flex;gap:8px;flex-wrap:wrap;}' +
+        '#certPickupModal .cp-cert-card{padding:14px 16px;border:1px solid #ece7e2;border-radius:14px;background:#fcfaf8;}' +
+        '#certPickupModal .cp-cert-top{display:flex;justify-content:space-between;gap:12px;align-items:flex-start;}' +
+        '#certPickupModal .cp-cert-name{font-weight:700;color:#1f2937;font-size:1rem;}' +
+        '#certPickupModal .cp-cert-sub{color:#6b7280;font-size:.88rem;margin-top:4px;}' +
+        '#certPickupModal .cp-cert-meta{display:flex;gap:14px;flex-wrap:wrap;margin-top:10px;font-size:.86rem;color:#4b5563;}' +
+        '#certPickupModal .cp-cert-pickup{margin-top:10px;font-size:.86rem;color:#4b5563;}' +
+        '#certPickupModal .cp-success{text-align:center;padding:28px 10px;}' +
+        '#certPickupModal .cp-success i{font-size:3rem;color:#16a34a;}' +
+        '#certPickupModal .cp-success h4{margin:10px 0 6px;font-size:1.2rem;color:#1f2937;}' +
+        '#certPickupModal .cp-success p{margin:0;color:#6b7280;}' +
+        '@media (max-width: 720px){#certPickupModal .cp-scan-grid{grid-template-columns:1fr;}#certPickupModal .cp-camera,#certPickupModal .cp-camera video,#certPickupModal .cp-camera img{min-height:220px;}#certPickupModal .cp-modal-header,#certPickupModal .cp-modal-body,#certPickupModal .cp-modal-footer{padding-left:16px;padding-right:16px;}}' +
+        '</style>';
         document.body.appendChild(wrap.firstChild);
+        var style = wrap.querySelector('style');
+        if (style) document.head.appendChild(style);
         bindModal();
     }
 
@@ -151,7 +188,6 @@
         }
         if (state.cert.isPickedUp) {
             setAlert('Sertifikat ini sudah tercatat diambil.');
-            // still show card in step 2 for visibility
         }
         stopStream();
         state.photo = '';
@@ -168,7 +204,7 @@
         var html = '<div class="cp-cert-top"><div><div class="cp-cert-name">'+esc(c.name||'-')+'</div><div class="cp-cert-sub">'+esc(c.course||'-')+(c.className?' · '+esc(c.className):'')+'</div></div>'+badge+'</div>' +
             '<div class="cp-cert-meta"><span><b>Nomor:</b> '+esc(c.number||'-')+'</span><span><b>Terbit:</b> '+esc((window.ELIPS&&ELIPS.formatDate?ELIPS.formatDate(c.issuedAt):c.issuedAt)||'-')+'</span></div>';
         if (pickup) {
-            html += '<div class="cp-cert-pickup"><b>Diambil:</b> '+esc((window.ELIPS&&ELIPS.formatDateTime?ELIPS.formatDateTime(pickup.pickedUpAt):pickup.pickedUpAt)||'-')+' oleh '+esc(pickup.pickedUpBy||'-')+(pickup.note?' �?" '+esc(pickup.note):'')+'</div>';
+            html += '<div class="cp-cert-pickup"><b>Diambil:</b> '+esc((window.ELIPS&&ELIPS.formatDateTime?ELIPS.formatDateTime(pickup.pickedUpAt):pickup.pickedUpAt)||'-')+' oleh '+esc(pickup.pickedUpBy||'-')+(pickup.note?' — '+esc(pickup.note):'')+'</div>';
             if (pickup.hasPhoto && c.id) {
                 html += '<div style="margin-top:.5rem"><img src="'+base()+'/api/index.php?action=certificate.pickup_photo&id='+encodeURIComponent(c.id)+'" alt="Bukti ambil" style="max-width:180px;border-radius:8px;border:1px solid #e5e7eb"></div>';
             }
@@ -243,20 +279,25 @@
     function openModal() {
         ensureModal();
         resetModal();
-        var m=$('certPickupModal'); m.style.display='flex'; m.setAttribute('aria-hidden','false');
-        // try to start scan automatically; ignore failure
+        var m=$('certPickupModal');
+        m.style.display='flex';
+        m.setAttribute('aria-hidden','false');
+        document.body.style.overflow='hidden';
         startScan();
     }
 
     function closeModal() {
         stopStream();
-        var m=$('certPickupModal'); if(m){ m.style.display='none'; m.setAttribute('aria-hidden','true'); }
+        var m=$('certPickupModal');
+        if(m){ m.style.display='none'; m.setAttribute('aria-hidden','true'); }
+        document.body.style.overflow='';
     }
 
     function bindModal() {
         $('certPickupClose').addEventListener('click', closeModal);
-        $('certPickupDone').addEventListener('click', closeModal);
+        $('cpDone').addEventListener('click', closeModal);
         $('certPickupModal').addEventListener('click', function(e){ if(e.target === $('certPickupModal')) closeModal(); });
+        document.addEventListener('keydown', function(e){ if(e.key === 'Escape'){ var m=$('certPickupModal'); if(m && m.style.display !== 'none') closeModal(); } });
         $('cpStartScan').addEventListener('click', startScan);
         $('cpLookup').addEventListener('click', function(){ lookupCode($('cpCodeInput').value); });
         $('cpCodeInput').addEventListener('keydown', function(e){ if(e.key==='Enter'){ e.preventDefault(); lookupCode($('cpCodeInput').value); } });

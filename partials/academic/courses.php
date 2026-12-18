@@ -207,7 +207,9 @@
                     </div>
                     <div class="form-group">
                         <label class="form-label" for="courseLocation">Lokasi</label>
-                        <input type="text" id="courseLocation" class="form-input" maxlength="150" placeholder="Online / Cabang Bandung">
+                        <select id="courseLocation" class="form-input">
+                            <option value="">Pilih lokasi...</option>
+                        </select>
                     </div>
                 </div>
                 <div class="<?= $crsGlass ? 'dg-modal-foot' : 'attendance-modal-actions' ?>">
@@ -252,7 +254,9 @@
                         </div>
                         <div class="form-group">
                             <label class="form-label" for="clsLocation">Lokasi</label>
-                            <input type="text" id="clsLocation" class="form-input" maxlength="150">
+                            <select id="clsLocation" class="form-input">
+                                <option value="">Pilih lokasi...</option>
+                            </select>
                         </div>
                         <div class="form-group">
                             <label class="form-label" for="clsRoom">Ruang</label>

@@ -16,7 +16,7 @@
 return [
     // Mode development/maintenance:
     // false = situs normal; true = semua halaman & API dialihkan ke maintenance.php.
-    'enabled' => true,
+    'enabled' => false,
 
     // WAJIB: ganti dengan kode rahasia Anda sendiri sebelum aktif.
     // Hindari spasi; gunakan huruf/angka/simbol sederhana. Contoh: elipsDev-2026-XYZ

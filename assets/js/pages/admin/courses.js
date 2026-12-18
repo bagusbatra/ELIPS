@@ -36,6 +36,27 @@
     var expanded = {};       // id kursus -> true/false (bila belum diatur: terbuka untuk kursus published)
     var editingClassId = null;
 
+    function fillLocationSelect(selectId, currentValue) {
+        var sel = $(selectId);
+        if (!sel) return;
+        var branches = (typeof ELIPS.getActiveBranches === 'function' ? ELIPS.getActiveBranches() : (typeof ELIPS.getBranches === 'function' ? ELIPS.getBranches() : [])) || [];
+        var current = String(currentValue || '').trim();
+        var html = '<option value="">Pilih lokasi...</option>';
+        var found = current === '';
+        branches.forEach(function (b) {
+            var name = String(b.name || '').trim();
+            if (!name) return;
+            var selected = name === current;
+            if (selected) found = true;
+            html += '<option value="' + esc(name) + '"' + (selected ? ' selected' : '') + '>' + esc(name) + '</option>';
+        });
+        if (!found && current) {
+            html += '<option value="' + esc(current) + '" selected>' + esc(current) + ' (tersimpan)</option>';
+        }
+        sel.innerHTML = html;
+        sel.value = current;
+    }
+
     function imageStyle(course) {
         if (!course.image) return '';
         return ' style="background-image:url(\'' + ELIPS.basePathPrefix() + esc(course.image) + '\')"';
@@ -501,7 +522,7 @@
         $('clsModalTitle').textContent = readOnly ? 'Lihat Angkatan' : 'Ubah Angkatan';
         $('clsQuota').value = k.quota || '';
         $('clsTentor').innerHTML = tentorOptions(k.instructorId);
-        $('clsLocation').value = k.location || '';
+        fillLocationSelect('clsLocation', k.location || '');
         $('clsRoom').value = k.room || '';
         $('clsModal').hidden = false;
         $('clsName').focus();
@@ -599,7 +620,7 @@
         $('coursePrice').value = c && Number(c.price) > 0 ? Math.round(c.price) : '';
         $('courseDiscount').value = c && Number(c.discountPrice) > 0 ? Math.round(c.discountPrice) : '';
         $('courseMeetings').value = c && c.meetings ? c.meetings : '';
-        $('courseLocation').value = c ? c.location || '' : '';
+        fillLocationSelect('courseLocation', c ? c.location || '' : '');
         setPreview(c && c.image ? ELIPS.basePathPrefix() + c.image : '');
         $('courseModal').hidden = false;
         $('courseTitle').focus();
