@@ -1187,6 +1187,30 @@ function elips_course_public(int $id): ?array
     $stmt->execute([$id]);
     $enrollmentCount = (int) $stmt->fetchColumn();
 
+    // Fallback tampilan katalog: ambil dari angkatan (kelas) terdekat bila field kursus kosong.
+    $classFallback = ['startDate' => '', 'location' => '', 'quota' => 0];
+    $stmt = $db->prepare(
+        "SELECT period_start, location, quota
+         FROM classes
+         WHERE course_id = ?
+         ORDER BY (status = 'open') DESC,
+                  (period_start IS NULL) ASC,
+                  period_start ASC,
+                  id DESC
+         LIMIT 1"
+    );
+    $stmt->execute([$id]);
+    $classRow = $stmt->fetch();
+    if ($classRow) {
+        $classFallback['startDate'] = elips_date_only($classRow['period_start'] ?? null);
+        $classFallback['location'] = (string) ($classRow['location'] ?? '');
+        $classFallback['quota'] = (int) ($classRow['quota'] ?? 0);
+    }
+
+    $courseLocation = trim((string) ($course['location'] ?? ''));
+    $courseStart = elips_date_only($course['start_date'] ?? null);
+    $courseMeetings = (int) ($course['meetings'] ?? 0);
+
     return [
         'id' => (int) $course['id'],
         'title' => $course['title'],
@@ -1206,9 +1230,10 @@ function elips_course_public(int $id): ?array
         'totalLessons' => $lessonCount,
         'status' => $course['status'],
         // Field tampilan katalog (index.html -> ui.js -> landing.js).
-        'location' => (string) ($course['location'] ?? ''),
-        'startDate' => elips_date_only($course['start_date'] ?? null),
-        'meetings' => (int) ($course['meetings'] ?? 0),
+        'location' => $courseLocation !== '' ? $courseLocation : $classFallback['location'],
+        'startDate' => $courseStart !== '' ? $courseStart : $classFallback['startDate'],
+        'meetings' => $courseMeetings,
+        'quota' => $classFallback['quota'],
         'price' => (float) ($course['price'] ?? 0),
         'discountPrice' => (float) ($course['discount_price'] ?? 0),
         'image' => (string) ($course['image'] ?? ''),
