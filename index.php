@@ -100,7 +100,7 @@ layout('page', $page);
                         <span class="lp-hero-fact-logo"><img src="<?= url('assets/img/legalitas/logo-tut-wuri-handayani.png') ?>" width="211" height="214" alt="Logo Tut Wuri Handayani"></span>
                         <span class="lp-hero-fact-txt">
                             <span class="lp-hero-fact-issuer">SK Dinas Pendidikan</span>
-                            <strong>421.9/194/438.5.1/2021</strong>
+                            <strong>500.16.7.2/1720/438.5.16/2024</strong>
                             <span class="lp-hero-fact-sub">NPSN K9997165</span>
                         </span>
                     </div>
