@@ -115,10 +115,19 @@
             const todayStamp = today.getTime();
 
             function startDateStamp(course) {
-                const raw = course && course.startDate ? String(course.startDate).slice(0, 10) : '';
-                if (!/^\d{4}-\d{2}-\d{2}$/.test(raw)) return null;
-                const stamp = new Date(raw + 'T00:00:00').getTime();
-                return isNaN(stamp) ? null : stamp;
+                const raw = course && course.startDate ? String(course.startDate).trim() : '';
+                if (!raw) return null;
+                // Terima YYYY-MM-DD (dengan atau tanpa waktu) dan format Date yang valid.
+                const m = raw.match(/^(\d{4})-(\d{2})-(\d{2})/);
+                let d;
+                if (m) {
+                    d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+                } else {
+                    d = new Date(raw);
+                    if (!isNaN(d.getTime())) d = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+                }
+                if (isNaN(d.getTime())) return null;
+                return d.getTime();
             }
 
             const published = ELIPS.getCourses()
