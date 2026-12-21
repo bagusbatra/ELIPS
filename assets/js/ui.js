@@ -128,7 +128,11 @@
                     // Pengecualian: siswa yang sudah ditugaskan ke kursus itu tetap melihatnya.
                     if (c.seatsFull === true && !enrollments.some(function (e) { return e.courseId === c.id; })) return false;
                     // Pengunjung belum login: kursus tanpa kelas yang dibuka tidak ditampilkan.
-                    return user || !(c.openClasses === 0);
+                    if (!user && c.openClasses === 0) return false;
+                    // Sembunyikan kursus yang sudah berjalan (tanggal mulai sudah lewat).
+                    const stamp = startDateStamp(c);
+                    if (stamp !== null && stamp < todayStamp) return false;
+                    return true;
                 })
                 .map(function (course) { return { course: course, stamp: startDateStamp(course) }; })
                 .sort(function (a, b) {
