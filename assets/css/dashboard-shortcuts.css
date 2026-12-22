@@ -1,0 +1,79 @@
+/* Direktori: assets/css/dashboard-shortcuts.css */
+/* Shortcut alur utama di dashboard admin. Memakai variabel warna dari dashboard-glass.css. */
+
+body.dash-glass .ds-root { display: flex; flex-direction: column; gap: 1.25rem; margin: 1.25rem 0; }
+body.dash-glass .ds-root [hidden], body.dash-glass .ds-modal[hidden], body.dash-glass .ds-modal [hidden] { display: none !important; }
+
+/* ---------- Kartu absensi & ambil sertifikat: ringkas, berdampingan ---------- */
+body.dash-glass .ds-heroes { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); gap: 0.875rem; align-items: stretch; }
+body.dash-glass .ds-heroes .attendance-hero { margin: 0; flex-wrap: wrap; gap: 0.75rem; padding: 1.125rem 1.25rem; }
+body.dash-glass .ds-heroes .attendance-hero-description { display: none; }
+body.dash-glass .ds-heroes .attendance-hero-icon { display: none; }
+body.dash-glass .ds-heroes .attendance-hero-content { flex: 1 1 200px; }
+
+/* ---------- Judul & kartu ---------- */
+body.dash-glass .ds-title { font-family: 'Bricolage Grotesque', sans-serif; font-size: 1.3rem; margin: 0 0 0.75rem; color: var(--dg-ink); }
+body.dash-glass .ds-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 0.875rem; }
+body.dash-glass .ds-grid-top { align-items: stretch; }
+body.dash-glass .ds-card { background: var(--dg-glass); box-shadow: var(--dg-glass-shadow); border-radius: 24px; padding: 1rem; min-width: 0; }
+body.dash-glass .ds-card-title { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; font-size: 0.9rem; font-weight: 700; margin: 0 0 0.5rem; }
+body.dash-glass .ds-count { background: var(--dg-tint); border-radius: 999px; padding: 0.1rem 0.65rem; font-size: 0.8rem; }
+body.dash-glass .ds-count-ok { background: #e3f1e5; }
+body.dash-glass .ds-line { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; min-height: 48px; padding: 0.3rem 0; }
+body.dash-glass .ds-line-text { min-width: 0; }
+body.dash-glass .ds-line-text strong { display: block; font-size: 0.875rem; }
+body.dash-glass .ds-line-text span { display: block; font-size: 0.75rem; color: var(--dg-muted); }
+body.dash-glass .ds-empty { font-size: 0.8rem; color: var(--dg-muted); margin: 0.4rem 0 0; }
+
+/* ---------- Kolom jadwal ---------- */
+body.dash-glass .ds-column { background: #f6e9d8; border-radius: 24px; padding: 0.875rem; min-width: 0; }
+body.dash-glass .ds-column-late { background: #fbdada; }
+body.dash-glass .ds-column-today { background: #dcebfc; }
+body.dash-glass .ds-column .ds-count { background: #fff; }
+body.dash-glass .ds-session { background: #fff; border-radius: 18px; padding: 0.875rem; margin-top: 0.625rem; box-shadow: 0 4px 14px rgba(154, 70, 7, 0.08); }
+body.dash-glass .ds-session-time { font-size: 0.75rem; font-weight: 700; color: var(--dg-orange-deep); }
+body.dash-glass .ds-session-name { font-size: 0.95rem; font-weight: 700; margin-top: 0.2rem; }
+body.dash-glass .ds-session-meta { font-size: 0.75rem; color: var(--dg-muted); }
+body.dash-glass .ds-session-actions { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-top: 0.6rem; }
+body.dash-glass .ds-tile { border: 1px solid var(--dg-line); border-radius: 18px; padding: 0.35rem 0.875rem; background: #fff; }
+
+/* ---------- Tombol ---------- */
+body.dash-glass .ds-btn { flex: none; display: inline-flex; align-items: center; justify-content: center; min-height: 40px; padding: 0 0.95rem; border: 1px solid transparent; border-radius: 999px; font: inherit; font-size: 0.78rem; font-weight: 700; cursor: pointer; text-decoration: none; }
+body.dash-glass .ds-btn:disabled { opacity: 0.6; cursor: wait; }
+body.dash-glass .ds-btn-primary { background: var(--dg-orange); color: var(--dg-ink); }
+body.dash-glass .ds-btn-dark { background: var(--dg-ink); color: #fff; }
+body.dash-glass .ds-btn-ghost { background: #fff; color: var(--dg-ink); border-color: #d9c6ae; }
+body.dash-glass .ds-link { background: none; border: 0; padding: 0.5rem 0; min-height: 40px; font: inherit; font-size: 0.8rem; font-weight: 600; color: var(--dg-orange-deep); text-decoration: underline; cursor: pointer; }
+body.dash-glass .ds-root :focus-visible, body.dash-glass .ds-modal :focus-visible { outline: 3px solid var(--dg-orange-deep); outline-offset: 2px; }
+
+/* ---------- Kalender di bawah shortcut ---------- */
+body.dash-glass .ds-calendar .sched-card { margin: 0; }
+@media (min-width: 900px) {
+    body.dash-glass .ds-calendar .sched-body { display: grid; grid-template-columns: minmax(260px, 340px) 1fr; gap: 1.25rem; align-items: start; }
+}
+
+/* ---------- Pop-up ---------- */
+body.dash-glass .ds-modal { position: fixed; inset: 0; z-index: 1200; background: rgba(42, 23, 8, 0.45); display: flex; justify-content: center; align-items: flex-start; padding: 5vh 16px 16px; overflow: auto; }
+body.dash-glass .ds-dialog { position: relative; width: min(440px, 100%); background: #fff; border-radius: 24px; padding: 1.4rem; color: var(--dg-ink); box-shadow: 0 24px 70px rgba(0, 0, 0, 0.25); margin: 0; }
+body.dash-glass .ds-close { position: absolute; top: 1.1rem; right: 1.1rem; width: 40px; height: 40px; border: 0; border-radius: 50%; background: var(--dg-tint); color: var(--dg-ink); font-size: 1.3rem; line-height: 1; cursor: pointer; }
+body.dash-glass .ds-dialog-title { font-family: 'Bricolage Grotesque', sans-serif; font-size: 1.35rem; margin: 0; padding-right: 3rem; }
+body.dash-glass .ds-dialog-sub { font-size: 0.82rem; color: var(--dg-muted); margin: 0.2rem 0 0.9rem; padding-right: 3rem; }
+body.dash-glass .ds-note { border-radius: 14px; padding: 0.7rem 0.85rem; font-size: 0.82rem; margin-bottom: 0.75rem; }
+body.dash-glass .ds-note ul { margin: 0.4rem 0 0; padding-left: 1.1rem; }
+body.dash-glass .ds-note-tint { background: var(--dg-tint); }
+body.dash-glass .ds-note-warn { background: #fde4e4; color: #8f1d1d; font-weight: 600; }
+body.dash-glass .ds-label { display: block; font-size: 0.8rem; font-weight: 700; margin: 0.6rem 0 0.25rem; }
+body.dash-glass .ds-input { width: 100%; box-sizing: border-box; min-height: 44px; border: 1px solid var(--dg-line); border-radius: 14px; padding: 0.5rem 0.75rem; font: inherit; font-size: 0.875rem; background: #fff; color: var(--dg-ink); }
+body.dash-glass .ds-row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; }
+body.dash-glass .ds-attend-head { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; margin-bottom: 0.5rem; }
+body.dash-glass .ds-students { max-height: 320px; overflow: auto; border: 1px solid var(--dg-line); border-radius: 16px; }
+body.dash-glass .ds-students > .ds-empty { padding: 0.75rem; margin: 0; }
+body.dash-glass .ds-student { display: flex; align-items: center; gap: 0.75rem; min-height: 44px; padding: 0 0.85rem; border-bottom: 1px solid var(--dg-line); cursor: pointer; margin: 0; }
+body.dash-glass .ds-student:last-child { border-bottom: 0; }
+body.dash-glass .ds-student input { width: 18px; height: 18px; accent-color: var(--dg-orange-deep); flex: none; }
+body.dash-glass .ds-student span { flex: 1; font-size: 0.875rem; }
+body.dash-glass .ds-student em { font-size: 0.72rem; font-style: normal; color: var(--dg-muted); }
+body.dash-glass .ds-hint { font-size: 0.75rem; color: var(--dg-muted); margin: 0.5rem 0 0; }
+body.dash-glass .ds-error { color: #9b1c1c; font-size: 0.82rem; font-weight: 600; margin: 0.6rem 0 0; }
+body.dash-glass .ds-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0.6rem; margin-top: 1rem; }
+body.dash-glass .ds-actions .ds-btn { min-height: 44px; padding: 0 1.2rem; font-size: 0.875rem; }

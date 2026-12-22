@@ -155,6 +155,7 @@ function initDashboardSchedule() {
     try { sessions = ELIPS.getClassSessions() || []; } catch (e) { sessions = []; }
     const shift = function (delta) {
         dashCalMonth = new Date(dashCalMonth.getFullYear(), dashCalMonth.getMonth() + delta, 1);
+        sessions = ELIPS.getClassSessions() || [];
         renderDashboardMiniCal(sessions, dashTodayKey());
     };
     renderDashboardSchedule(sessions);

@@ -6,11 +6,11 @@ $page = [
     'roles' => ['admin'],
     'title' => 'Dashboard Admin - ELIPS LMS',
     'area' => 'admin',
-    'scripts' => ['@crud', 'ui', 'attendance', 'certificate-pickup'],
+    'scripts' => ['@crud', 'ui', 'attendance', 'certificate-pickup', 'pages/admin/dashboard-shortcuts'],
     'sidebar' => 'admin',
     'navbar' => 'none',
     'body_class' => 'dash-glass',
-    'css' => ['dashboard-glass'],
+    'css' => ['dashboard-glass', 'dashboard-shortcuts'],
     'head_extra' => '<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@700;800&display=swap" rel="stylesheet">',
 ];
 layout('app', $page);
@@ -18,12 +18,10 @@ layout('app', $page);
         <main class="dashboard-main">
             <div class="dashboard-header">
                 <h1 class="dashboard-title">Dashboard Admin</h1>
-                <p class="dashboard-subtitle">Ringkasan keseluruhan sistem LMS</p>
+                <p class="dashboard-subtitle" id="dsNow">Yang perlu ditindak hari ini</p>
             </div>
 
-            <div class="dashboard-split">
-            <div class="dashboard-col-main">
-
+            <div class="ds-heroes">
             <section class="attendance-hero" aria-labelledby="attendanceHeroTitle">
                 <div class="attendance-hero-content">
                     <div class="attendance-hero-icon">
@@ -63,7 +61,7 @@ layout('app', $page);
                 </div>
             </section>
 
-            <section class="attendance-hero" aria-labelledby="certPickupHeroTitle" style="margin-top:1rem">
+            <section class="attendance-hero ds-hero-cert" aria-labelledby="certPickupHeroTitle">
                 <div class="attendance-hero-content">
                     <div class="attendance-hero-icon" style="background:linear-gradient(135deg,#0ea5e9,#2563eb)">
                         <i class="bi bi-qr-code-scan"></i>
@@ -84,8 +82,10 @@ layout('app', $page);
             </section>
             </div>
 
-            <aside class="dashboard-col-side" aria-labelledby="schedTitle">
-                <section class="dashboard-section sched-card">
+            <?php partial('dashboard/admin-shortcuts'); ?>
+
+            <section class="ds-calendar" aria-labelledby="schedTitle">
+                <div class="dashboard-section sched-card">
                     <div class="dashboard-section-header">
                         <div>
                             <h2 class="dashboard-section-title" id="schedTitle">Kalender &amp; Jadwal</h2>
@@ -104,9 +104,8 @@ layout('app', $page);
                         </div>
                         <div class="sched-agenda" id="schedAgenda"></div>
                     </div>
-                </section>
-            </aside>
-            </div>
+                </div>
+            </section>
         </main>
     </div>
 

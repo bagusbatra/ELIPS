@@ -215,6 +215,10 @@ function elips_dispatch_core(string $action, array $payload): array
             return elips_action_enrollment_class_status($payload);
         case 'enrollment.delete':
             return elips_action_enrollment_delete($payload);
+        case 'dashboard.shortcuts':
+            return elips_action_dashboard_shortcuts($payload);
+        case 'dashboard.sessionStudents':
+            return elips_action_dashboard_session_students($payload);
         case 'session.create':
             return elips_action_session_create($payload);
         case 'session.createBulk':

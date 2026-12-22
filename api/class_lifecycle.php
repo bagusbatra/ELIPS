@@ -130,13 +130,13 @@ function elips_sync_class_status(): void
 }
 
 /** Peringatan sebelum angkatan ditutup (tidak memblokir, hanya meminta konfirmasi). */
-function elips_class_close_warnings(int $classId): array
+function elips_class_close_warnings(int $classId, int $ignoreSessionId = 0): array
 {
     $db = elips_db();
     $warnings = [];
 
-    $stmt = $db->prepare("SELECT COUNT(*) FROM class_sessions WHERE class_id = ? AND status = 'scheduled'");
-    $stmt->execute([$classId]);
+    $stmt = $db->prepare("SELECT COUNT(*) FROM class_sessions WHERE class_id = ? AND status = 'scheduled' AND id <> ?");
+    $stmt->execute([$classId, $ignoreSessionId]);
     $open = (int) $stmt->fetchColumn();
     if ($open > 0) {
         $warnings[] = $open . ' sesi belum dikonfirmasi.';

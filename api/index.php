@@ -14,6 +14,7 @@ require __DIR__ . '/actions.php';
 require __DIR__ . '/self_service.php';
 require __DIR__ . '/user_activity.php';
 require __DIR__ . '/alerts.php';
+require __DIR__ . '/admin_shortcuts.php';
 
 if (session_status() === PHP_SESSION_NONE) {
     session_set_cookie_params([
@@ -106,6 +107,7 @@ try {
         'settings.branches','settings.certificate.get','settings.certificate.save','settings.certificate.preview',
         'user.activity', 'account.password', 'system.resetPreview', 'request.leave.list', 'request.leave.create', 'request.leave.cancel',
         'request.overtime.list', 'request.overtime.create', 'request.overtime.cancel',
+        'dashboard.shortcuts', 'dashboard.sessionStudents',
     ];
     // Portal tentor (tp.*) dan halaman publikasi (cp.*) memuat datanya sendiri per halaman, tanpa snapshot.
     if ($result['ok'] && !in_array($action, $noSnapshot, true) && strpos($action, 'tp.') !== 0 && strpos($action, 'cp.') !== 0) {
