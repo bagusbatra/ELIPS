@@ -77,6 +77,7 @@ $__renderLink = function (array $it) use ($__badges, $__badgeMeta): void {
     </div>
     <nav class="dashboard-nav" aria-label="Menu admin">
 <?php $__renderLink(['dashboard', 'speedometer2', 'Dashboard', null]); ?>
+<?php $__renderLink(['analytics', 'bar-chart-line', 'Analitik', null]); ?>
 <?php foreach ($__menu as $__g):
     $__hasActive = false;
     foreach ($__g['items'] as $__it) {
