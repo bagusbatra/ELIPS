@@ -100,7 +100,7 @@ try {
         'tutor.sendActivation', 'tutor.profile', 'tutor.activationInfo', 'tutor.document.upload',
         'tutor.document.remove', 'tutor.activationComplete',
         'employee.sendActivation', 'employee.activationInfo', 'employee.activationComplete',
-        'cert.queue', 'cert.registry', 'cert.issue', 'cert.mine', 'cert.verify', 'cert.pickup.lookup', 'cert.pickup.confirm',
+        'cert.queue', 'cert.registry', 'cert.issue', 'cert.mine', 'cert.verify', 'cert.pickup.lookup', 'cert.pickup.confirm', 'cert.pickup.history',
         'payment.markPaid', 'payment.verify', 'payment.void', 'payment.setNumber', 'payment.settings.get', 'payment.settings.save',
         'payment.summary', 'payment.target.save', 'report.daily', 'report.log', 'shift.board', 'shift.copy', 'attendance.board', 'letter.stats', 'letter.certificates', 'letter.list',
         'settings.general.get', 'settings.general.save', 'settings.logo', 'settings.home.get', 'settings.home.upload', 'settings.home.save',

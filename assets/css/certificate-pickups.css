@@ -1,0 +1,53 @@
+/* Direktori: assets/css/certificate-pickups.css
+   Halaman Riwayat Pengambilan Sertifikat (admin). Melengkapi dashboard-glass.css. */
+
+body.dash-glass .ph-filters { justify-content: flex-start; }
+body.dash-glass .ph-filters .us-search { flex: 1 1 260px; max-width: 360px; }
+body.dash-glass .ph-date { display: inline-flex; align-items: center; gap: 0.5rem; font-size: 0.8125rem; font-weight: 600; color: var(--dg-muted); }
+body.dash-glass .ph-error { margin: 0 1.5rem 0.75rem; color: #b3261e; font-weight: 600; }
+body.dash-glass .ph-error[hidden] { display: none; }
+
+body.dash-glass .ph-tablewrap { overflow-x: auto; }
+body.dash-glass .ph-table { width: 100%; border-collapse: collapse; font-size: 0.875rem; }
+body.dash-glass .ph-table th { padding: 0.625rem 0.875rem; text-align: left; font-size: 0.6875rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--dg-muted); white-space: nowrap; }
+body.dash-glass .ph-table td { padding: 0.75rem 0.875rem; border-top: 1px solid var(--dg-line); vertical-align: middle; overflow-wrap: break-word; }
+body.dash-glass .ph-table th:first-child,
+body.dash-glass .ph-table td:first-child { padding-left: 1.5rem; }
+body.dash-glass .ph-table td:nth-child(4) { white-space: nowrap; }
+body.dash-glass .ph-table td small { display: block; color: var(--dg-muted); }
+body.dash-glass .ph-table tbody tr { cursor: pointer; transition: background 0.2s; }
+body.dash-glass .ph-table tbody tr:hover { background: #fffaf4; }
+body.dash-glass .ph-table .btn.ph-view { min-height: 40px; padding: 0 0.875rem; font-size: 0.8125rem; white-space: nowrap; }
+
+body.dash-glass .ph-modal-card { max-width: 640px; }
+body.dash-glass .ph-photo { display: grid; place-items: center; min-height: 200px; border-radius: 18px; background: #1f1812; overflow: hidden; }
+body.dash-glass .ph-photo img { display: block; max-width: 100%; max-height: 60vh; }
+body.dash-glass .ph-photo img[hidden] { display: none; }
+body.dash-glass .ph-photo-status { margin: 0; padding: 1rem; color: #f5ede4; text-align: center; }
+body.dash-glass .ph-photo-status[hidden] { display: none; }
+body.dash-glass .ph-detail { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.625rem; margin: 1rem 0 0; }
+body.dash-glass .ph-detail > div { padding: 0.625rem 0.875rem; border-radius: 14px; background: #fffaf4; box-shadow: inset 0 0 0 1px var(--dg-line); min-width: 0; }
+body.dash-glass .ph-detail dt { font-size: 0.6875rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--dg-muted); }
+body.dash-glass .ph-detail dd { margin: 0.25rem 0 0; font-weight: 700; overflow-wrap: anywhere; }
+
+/* Layar sedang dan sempit: setiap baris menjadi kartu. */
+@media (max-width: 1180px) {
+    body.dash-glass .ph-table thead { display: none; }
+    body.dash-glass .ph-table,
+    body.dash-glass .ph-table tbody,
+    body.dash-glass .ph-table tr,
+    body.dash-glass .ph-table td { display: block; width: 100%; }
+    body.dash-glass .ph-table tr { padding: 0.625rem 0; border-top: 1px solid var(--dg-line); }
+    body.dash-glass .ph-table td,
+    body.dash-glass .ph-table td:first-child { display: flex; justify-content: space-between; gap: 1rem; padding: 0.25rem 1rem; border: 0; text-align: right; }
+    body.dash-glass .ph-table td:nth-child(4) { white-space: normal; }
+    body.dash-glass .ph-table td > * { min-width: 0; }
+    body.dash-glass .ph-table td::before { content: attr(data-label); flex: none; font-weight: 600; color: var(--dg-muted); text-align: left; }
+}
+@media (max-width: 640px) {
+    body.dash-glass .ph-filters .us-search { flex-basis: 100%; max-width: none; }
+    body.dash-glass .ph-date { flex: 1 1 100%; justify-content: space-between; }
+}
+@media (max-width: 480px) {
+    body.dash-glass .ph-detail { grid-template-columns: 1fr; }
+}

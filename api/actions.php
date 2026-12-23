@@ -403,6 +403,8 @@ function elips_dispatch_core(string $action, array $payload): array
             return elips_action_cert_pickup_lookup($payload);
         case 'cert.pickup.confirm':
             return elips_action_cert_pickup_confirm($payload);
+        case 'cert.pickup.history':
+            return elips_action_cert_pickup_history($payload);
         case 'certificate.draft':
             return elips_action_certificate_draft($payload);
         case 'certificate.approve':

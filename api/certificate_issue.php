@@ -715,6 +715,47 @@ function elips_action_cert_pickup_confirm(array $p): array
     return elips_ok('Pengambilan sertifikat berhasil dicatat.', ['certificate' => $fresh ? elips_cert_pickup_payload($fresh) : null]);
 }
 
+/** Riwayat pengambilan sertifikat (khusus admin), pengambilan terbaru di atas. */
+function elips_action_cert_pickup_history(array $p): array
+{
+    elips_require_admin();
+    elips_ensure_cert_schema();
+    $db = elips_db();
+    $total = (int) $db->query('SELECT COUNT(*) FROM certificates WHERE picked_up_at IS NOT NULL')->fetchColumn();
+    $found = $db->query(
+        "SELECT ce.id, ce.certificate_number, ce.snapshot, ce.issued_at, ce.approved_at,
+                ce.picked_up_at, ce.picked_up_note, ce.pickup_photo_path,
+                u.name AS student_name, co.title AS course_title, c.name AS class_name, c.code AS class_code,
+                pu.name AS picked_up_by_name
+         FROM certificates ce
+         LEFT JOIN users u ON u.id = ce.student_id
+         LEFT JOIN courses co ON co.id = ce.course_id
+         LEFT JOIN classes c ON c.id = ce.class_id
+         LEFT JOIN users pu ON pu.id = ce.picked_up_by
+         WHERE ce.picked_up_at IS NOT NULL
+         ORDER BY ce.picked_up_at DESC, ce.id DESC
+         LIMIT 3000"
+    )->fetchAll();
+    $rows = [];
+    foreach ($found as $r) {
+        // Utamakan nama dan kursus yang tercetak pada sertifikat (snapshot saat terbit).
+        $snap = json_decode((string) ($r['snapshot'] ?? ''), true) ?: [];
+        $rows[] = [
+            'id' => (int) $r['id'],
+            'number' => (string) ($r['certificate_number'] ?? ''),
+            'name' => (string) (($snap['name'] ?? '') ?: ($r['student_name'] ?? '')),
+            'course' => (string) (($snap['course'] ?? '') ?: ($r['course_title'] ?? '')),
+            'className' => (string) (($r['class_name'] ?? '') ?: ($r['class_code'] ?? '')),
+            'issuedAt' => elips_iso($r['issued_at'] ?: $r['approved_at']),
+            'pickedUpAt' => elips_iso($r['picked_up_at']),
+            'pickedUpBy' => (string) ($r['picked_up_by_name'] ?? ''),
+            'note' => (string) ($r['picked_up_note'] ?? ''),
+            'hasPhoto' => !empty($r['pickup_photo_path']),
+        ];
+    }
+    return elips_ok('', ['rows' => $rows, 'total' => $total]);
+}
+
 function elips_certificate_pickup_photo_send(int $id): void
 {
     $deny = static function (int $code): void {
