@@ -20,7 +20,7 @@
                     <div class="ds-grid ds-grid-top">
                         <section class="ds-column ds-column-late"><h3 class="ds-card-title">Selesai, perlu ditandai <span class="ds-count" id="dsPendingCount">0</span></h3><div id="dsPending"></div></section>
                         <section class="ds-column ds-column-today"><h3 class="ds-card-title">Dimulai hari ini <span class="ds-count" id="dsTodayCount">0</span></h3><div id="dsToday"></div></section>
-                        <section class="ds-column"><h3 class="ds-card-title">Akan datang (2 hari) <span class="ds-count" id="dsUpcomingCount">0</span></h3><div id="dsUpcoming"></div></section>
+                        <section class="ds-column"><h3 class="ds-card-title">Akan datang <span class="ds-count" id="dsUpcomingCount">0</span></h3><div id="dsUpcoming"></div></section>
                     </div>
                 </section>
 
