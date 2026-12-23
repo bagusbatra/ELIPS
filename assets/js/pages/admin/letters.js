@@ -13,7 +13,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
     var MON3 = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
     var MONTHS = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
-    var PAGE_SIZE = 12;
+    var PAGE_SIZE = 20;
     var CLS = { biasa: ['Biasa', 'mute'], penting: ['Penting', 'warn'], segera: ['Segera', 'bad'], rahasia: ['Rahasia', 'purple'] };
     var STS = { baru: ['Baru', 'info'], diproses: ['Diproses', 'warn'], selesai: ['Selesai', 'ok'], arsip: ['Arsip', 'mute'] };
     var CST = { ok: ['Berlaku', 'ok'], soon: ['Segera kedaluwarsa', 'warn'], exp: ['Kedaluwarsa', 'bad'] };
@@ -22,8 +22,10 @@ document.addEventListener('DOMContentLoaded', function () {
 
     var state = { tab: 'masuk', year: 0, month: 0, q: '', cat: '', cls: '', status: '', certState: '', page: 1 };
     var stats = null;
-    var rows = [];      // surat pada tab aktif (setelah filter server)
-    var certs = null;   // hasil letter.certificates
+    var rows = [];      // surat pada tab aktif (halaman aktif, server-side)
+    var certs = null;   // hasil letter.certificates (halaman aktif)
+    var pagination = { page: 1, pageSize: PAGE_SIZE, total: 0, totalPages: 1 };
+    var catSet = {};
     var detailId = 0;
 
     // ---------- util ----------
@@ -68,14 +70,29 @@ document.addEventListener('DOMContentLoaded', function () {
     }
     function loadLetters() {
         var r = range();
-        var res = call('letter.list', { direction: state.tab, from: r.from, to: r.to, status: state.status, search: state.q });
-        rows = res ? res.data.rows : [];
+        var res = call('letter.list', {
+            direction: state.tab,
+            from: r.from,
+            to: r.to,
+            status: state.status,
+            search: state.q,
+            category: state.cat,
+            classification: state.cls,
+            page: state.page,
+            pageSize: PAGE_SIZE
+        });
+        var data = res ? (res.data || {}) : {};
+        rows = data.rows || [];
+        pagination = data.pagination || { page: state.page, pageSize: PAGE_SIZE, total: rows.length, totalPages: 1 };
+        state.page = pagination.page || state.page;
         buildCategories();
     }
     function loadCerts() {
-        var res = call('letter.certificates', { search: state.q, state: state.certState });
-        certs = res ? res.data : { rows: [], counts: { all: 0, ok: 0, soon: 0, exp: 0 }, soonDays: 60 };
-        $('lmCntCert').textContent = certs.counts.all;
+        var res = call('letter.certificates', { search: state.q, state: state.certState, page: state.page, pageSize: PAGE_SIZE });
+        certs = res ? res.data : { rows: [], counts: { all: 0, ok: 0, soon: 0, exp: 0 }, soonDays: 60, pagination: { page: 1, pageSize: PAGE_SIZE, total: 0, totalPages: 1 } };
+        pagination = certs.pagination || { page: state.page, pageSize: PAGE_SIZE, total: (certs.rows || []).length, totalPages: 1 };
+        state.page = pagination.page || state.page;
+        $('lmCntCert').textContent = (certs.counts && certs.counts.all) || 0;
     }
     function reload(keepPage) {
         if (!keepPage) state.page = 1;
@@ -83,21 +100,18 @@ document.addEventListener('DOMContentLoaded', function () {
         renderAll();
     }
     function buildCategories() {
-        var set = {};
-        DEFAULT_CATS.forEach(function (c) { set[c] = 1; });
-        rows.forEach(function (r) { if (r.category) set[r.category] = 1; });
-        var names = Object.keys(set).sort();
+        DEFAULT_CATS.forEach(function (c) { catSet[c] = 1; });
+        rows.forEach(function (r) { if (r.category) catSet[r.category] = 1; });
+        if (state.cat) catSet[state.cat] = 1;
+        var names = Object.keys(catSet).sort();
         var cur = state.cat;
         $('lmCat').innerHTML = '<option value="">Semua kategori</option>' + names.map(function (c) { return '<option value="' + esc(c) + '">' + esc(c) + '</option>'; }).join('');
         $('lmCat').value = cur;
+        if ($('lmCat').value !== cur) { $('lmCat').value = ''; state.cat = ''; }
         $('lmCatList').innerHTML = names.map(function (c) { return '<option value="' + esc(c) + '"></option>'; }).join('');
     }
     function visibleRows() {
-        return rows.filter(function (r) {
-            if (state.cat && r.category !== state.cat) return false;
-            if (state.cls && r.classification !== state.cls) return false;
-            return true;
-        });
+        return rows;
     }
 
     // ---------- render ----------
@@ -195,12 +209,10 @@ document.addEventListener('DOMContentLoaded', function () {
         } else chipEl.hidden = true;
 
         var list = isCert() ? (certs ? certs.rows : []) : visibleRows();
-        var total = list.length;
-        var pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
-        if (state.page > pages) state.page = pages;
-        var slice = list.slice((state.page - 1) * PAGE_SIZE, state.page * PAGE_SIZE);
+        var total = Number((pagination && pagination.total) || list.length || 0);
+        var pages = Math.max(1, Number((pagination && pagination.totalPages) || 1));
         $('lmCount').textContent = total + (isCert() ? ' nomor' : ' surat');
-        $('lmTable').innerHTML = !total ? emptyHtml(isCert() ? 'Belum ada nomor sertifikat yang cocok.' : 'Belum ada surat yang cocok dengan filter.') : (isCert() ? certTable(slice) : letterTable(slice));
+        $('lmTable').innerHTML = !total ? emptyHtml(isCert() ? 'Belum ada nomor sertifikat yang cocok.' : 'Belum ada surat yang cocok dengan filter.') : (isCert() ? certTable(list) : letterTable(list));
         renderPager(pages, total);
     }
     function letterTable(list) {
@@ -229,12 +241,16 @@ document.addEventListener('DOMContentLoaded', function () {
         return html + '</tbody></table>';
     }
     function renderPager(pages, total) {
-        if (pages <= 1) { $('lmPager').innerHTML = total ? '<span class="us-count">Menampilkan semua ' + total + '</span>' : ''; return; }
-        var from = (state.page - 1) * PAGE_SIZE + 1, to = Math.min(total, state.page * PAGE_SIZE);
-        var h = '<span class="us-count">Menampilkan ' + from + '–' + to + ' dari ' + total + '</span><span class="lm-pages">' +
-            '<button type="button" class="btn btn-outline" data-page="' + (state.page - 1) + '"' + (state.page <= 1 ? ' disabled' : '') + ' aria-label="Halaman sebelumnya"><i class="bi bi-chevron-left"></i></button>' +
-            '<b>' + state.page + ' / ' + pages + '</b>' +
-            '<button type="button" class="btn btn-outline" data-page="' + (state.page + 1) + '"' + (state.page >= pages ? ' disabled' : '') + ' aria-label="Halaman berikutnya"><i class="bi bi-chevron-right"></i></button></span>';
+        if (!total) { $('lmPager').innerHTML = ''; return; }
+        if (pages <= 1) { $('lmPager').innerHTML = '<span class="us-count">Menampilkan semua ' + total + '</span>'; return; }
+        var size = Number((pagination && pagination.pageSize) || PAGE_SIZE);
+        var page = Number((pagination && pagination.page) || state.page || 1);
+        var from = (page - 1) * size + 1;
+        var to = Math.min(total, page * size);
+        var h = '<span class="us-count">Menampilkan ' + from + '-' + to + ' dari ' + total + '</span><span class="lm-pages">' +
+            '<button type="button" class="btn btn-outline" data-page="' + (page - 1) + '"' + (page <= 1 ? ' disabled' : '') + ' aria-label="Halaman sebelumnya"><i class="bi bi-chevron-left"></i></button>' +
+            '<b>' + page + ' / ' + pages + '</b>' +
+            '<button type="button" class="btn btn-outline" data-page="' + (page + 1) + '"' + (page >= pages ? ' disabled' : '') + ' aria-label="Halaman berikutnya"><i class="bi bi-chevron-right"></i></button></span>';
         $('lmPager').innerHTML = h;
     }
 
@@ -367,17 +383,30 @@ document.addEventListener('DOMContentLoaded', function () {
     // ---------- CSV ----------
     function exportCsv() {
         if (isCert()) {
-            var cr = certs ? certs.rows : [];
+            var res = call('letter.certificates', { search: state.q, state: state.certState, all: 1, page: 1 });
+            var cr = res && res.data ? (res.data.rows || []) : [];
             if (!cr.length) { ELIPS.toast('Tidak ada data untuk diekspor.'); return; }
             ElipsCsv.download('nomor-sertifikat-' + ElipsCsv.today() + '.csv', ['Nomor sertifikat', 'Peserta', 'Email', 'Kursus', 'Kelas', 'Cabang', 'Terbit', 'Berlaku s.d.', 'Masa berlaku'],
-                cr.map(function (r) { return [r.number, r.name, r.email, r.course, r.className, r.branchName, String(r.issuedAt || '').slice(0, 10), r.validUntil || '', CST[r.state][0]]; }));
+                cr.map(function (r) { return [r.number, r.name, r.email, r.course, r.className, r.branchName, String(r.issuedAt || '').slice(0, 10), r.validUntil || '', (CST[r.state] || [r.state])[0]]; }));
             return;
         }
-        var list = visibleRows();
+        var r = range();
+        var resL = call('letter.list', {
+            direction: state.tab,
+            from: r.from,
+            to: r.to,
+            status: state.status,
+            search: state.q,
+            category: state.cat,
+            classification: state.cls,
+            all: 1,
+            page: 1
+        });
+        var list = resL && resL.data ? (resL.data.rows || []) : [];
         if (!list.length) { ELIPS.toast('Tidak ada data untuk diekspor.'); return; }
         ElipsCsv.download('surat-' + state.tab + '-' + state.year + (state.month ? '-' + pad(state.month) : '') + '.csv',
             ['Jenis', 'Nomor surat', 'Perihal', 'Pengirim', 'Penerima', 'Tanggal surat', state.tab === 'masuk' ? 'Tanggal diterima' : 'Tanggal dikirim', 'Kategori', 'Sifat', 'Status', 'Ringkasan', 'Lampiran', 'Catatan', 'Dicatat oleh'],
-            list.map(function (r) { return [r.direction === 'masuk' ? 'Surat masuk' : 'Surat keluar', r.letterNumber, r.subject, r.sender, r.recipient, r.letterDate, r.handledDate || '', r.category, CLS[r.classification][0], STS[r.status][0], r.summary || '', r.attachmentUrl, r.notes, r.createdByName]; }));
+            list.map(function (r) { return [r.direction === 'masuk' ? 'Surat masuk' : 'Surat keluar', r.letterNumber, r.subject, r.sender, r.recipient, r.letterDate, r.handledDate || '', r.category, (CLS[r.classification] || [r.classification])[0], (STS[r.status] || [r.status])[0], r.summary || '', r.attachmentUrl, r.notes, r.createdByName]; }));
     }
 
     // ---------- peristiwa ----------
@@ -398,8 +427,8 @@ document.addEventListener('DOMContentLoaded', function () {
     });
     var qTimer = null;
     $('lmQ').addEventListener('input', function () { state.q = this.value.trim(); clearTimeout(qTimer); qTimer = setTimeout(function () { reload(); }, 250); });
-    $('lmCat').addEventListener('change', function () { state.cat = this.value; state.page = 1; renderList(); });
-    $('lmCls').addEventListener('change', function () { state.cls = this.value; state.page = 1; renderList(); });
+    $('lmCat').addEventListener('change', function () { state.cat = this.value; reload(); });
+    $('lmCls').addEventListener('change', function () { state.cls = this.value; reload(); });
     $('lmStatus').addEventListener('change', function () { state.status = this.value; reload(); });
     $('lmCertState').addEventListener('change', function () { state.certState = this.value; reload(); });
     $('lmReset').addEventListener('click', function () {
@@ -437,7 +466,7 @@ document.addEventListener('DOMContentLoaded', function () {
         var row = e.target.closest('.lm-row');
         if (row && !e.target.closest('button,a')) { openDetail(row.getAttribute('data-id')); return; }
         var pg = e.target.closest('[data-page]');
-        if (pg && !pg.disabled) { state.page = Number(pg.getAttribute('data-page')); renderList(); return; }
+        if (pg && !pg.disabled) { state.page = Number(pg.getAttribute('data-page')); reload(true); return; }
         var cp = e.target.closest('[data-copy]');
         if (cp) {
             var txt = cp.getAttribute('data-copy');

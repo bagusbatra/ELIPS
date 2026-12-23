@@ -60,6 +60,7 @@ layout('app', $page);
                         <tbody id="phRows"></tbody>
                     </table>
                 </div>
+                <div id="phPager" class="lm-pager"></div>
                 <p class="us-empty" id="phEmpty" hidden></p>
             </section>
         </main>

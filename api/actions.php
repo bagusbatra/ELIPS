@@ -415,6 +415,8 @@ function elips_dispatch_core(string $action, array $payload): array
             return elips_action_certificate_approve($payload);
         case 'progress.complete':
             return elips_action_progress_complete($payload);
+        case 'audit.list':
+            return elips_action_audit_list($payload);
         case 'audit.clear':
             return elips_action_audit_clear();
         case 'notification.clear':
@@ -7220,6 +7222,20 @@ function elips_action_letter_list(array $p): array
     if (mb_strlen($search) > 100) {
         return elips_fail('Kata kunci pencarian maksimal 100 karakter.');
     }
+    $category = trim((string) ($p['category'] ?? ''));
+    if (mb_strlen($category) > 80) {
+        return elips_fail('Kategori tidak valid.');
+    }
+    $classification = strtolower(trim((string) ($p['classification'] ?? '')));
+    if ($classification !== '' && !in_array($classification, ['biasa', 'penting', 'segera', 'rahasia'], true)) {
+        return elips_fail('Filter klasifikasi tidak valid.');
+    }
+
+    $page = max(1, (int) ($p['page'] ?? 1));
+    $pageSize = (int) ($p['pageSize'] ?? 20);
+    if ($pageSize < 1) $pageSize = 20;
+    if ($pageSize > 20) $pageSize = 20;
+    $all = !empty($p['all']);
 
     $where = [];
     $args = [];
@@ -7230,6 +7246,14 @@ function elips_action_letter_list(array $p): array
     if ($status !== '') {
         $where[] = 'l.status = ?';
         $args[] = $status;
+    }
+    if ($category !== '') {
+        $where[] = 'l.category = ?';
+        $args[] = $category;
+    }
+    if ($classification !== '') {
+        $where[] = 'l.classification = ?';
+        $args[] = $classification;
     }
     if ($from !== null) {
         $where[] = 'l.letter_date >= ?';
@@ -7248,14 +7272,21 @@ function elips_action_letter_list(array $p): array
         }
     }
 
-    $sql = 'SELECT l.*, u.name AS created_by_name
-            FROM letters l
-            LEFT JOIN users u ON u.id = l.created_by';
+    $baseSql = 'FROM letters l LEFT JOIN users u ON u.id = l.created_by';
     if ($where) {
-        $sql .= ' WHERE ' . implode(' AND ', $where);
+        $baseSql .= ' WHERE ' . implode(' AND ', $where);
     }
-    $sql .= ' ORDER BY l.letter_date DESC, l.id DESC';
 
+    $stmt = elips_db()->prepare('SELECT COUNT(*) ' . $baseSql);
+    $stmt->execute($args);
+    $total = (int) $stmt->fetchColumn();
+
+    $totalPages = max(1, (int) ceil($total / $pageSize));
+    if ($page > $totalPages) $page = $totalPages;
+    $offset = ($page - 1) * $pageSize;
+    $limitSql = $all ? '' : (' ORDER BY l.letter_date DESC, l.id DESC LIMIT ' . (int) $pageSize . ' OFFSET ' . (int) $offset);
+
+    $sql = 'SELECT l.*, u.name AS created_by_name ' . $baseSql . ($all ? ' ORDER BY l.letter_date DESC, l.id DESC' : $limitSql);
     $stmt = elips_db()->prepare($sql);
     $stmt->execute($args);
     $rows = [];
@@ -7263,7 +7294,19 @@ function elips_action_letter_list(array $p): array
         $rows[] = elips_letter_public($row);
     }
 
-    return elips_ok('Daftar surat dimuat.', ['rows' => $rows]);
+    $metaPage = $all ? 1 : $page;
+    $metaPages = $all ? 1 : $totalPages;
+    return elips_ok('Daftar surat dimuat.', [
+        'rows' => $rows,
+        'pagination' => [
+            'page' => $metaPage,
+            'pageSize' => $all ? max(1, $total) : $pageSize,
+            'total' => $total,
+            'totalPages' => $metaPages,
+            'hasPrev' => !$all && $metaPage > 1,
+            'hasNext' => !$all && $metaPage < $metaPages,
+        ],
+    ]);
 }
 
 function elips_action_letter_save(array $p): array
@@ -8450,6 +8493,180 @@ function elips_action_marketing_target_save(array $p): array
 }
 
 // ---------- Admin housekeeping ----------
+
+function elips_audit_domain_map(): array
+{
+    return [
+        'akademik' => ['course', 'branch', 'enrollment', 'module', 'lesson', 'session', 'attendance', 'material_settings', 'class_material', 'class_lesson_progress', 'class_material_progress', 'assignment', 'submission', 'exam', 'exam_participant', 'exam_result'],
+        'penilaian' => ['grade', 'grade_scheme', 'grade_component', 'predicate', 'certificate'],
+        'pengguna' => ['user', 'user_device', 'password_reset_link'],
+        'karyawan' => ['staff_attendance', 'staff_shift', 'letter'],
+        'sistem' => ['system'],
+        'marketing' => ['marketing_campaign', 'marketing_task', 'marketing_lead', 'marketing_followup', 'marketing_target'],
+    ];
+}
+
+function elips_audit_sensitive_actions(): array
+{
+    return ['delete', 'correct', 'revoke', 'finalize', 'exempt', 'reset'];
+}
+
+function elips_action_audit_list(array $payload): array
+{
+    $actor = elips_require_admin();
+    $db = elips_db();
+
+    $page = max(1, (int) ($payload['page'] ?? 1));
+    $pageSize = (int) ($payload['pageSize'] ?? 20);
+    if ($pageSize < 1) $pageSize = 20;
+    if ($pageSize > 20) $pageSize = 20;
+    $all = !empty($payload['all']);
+
+    $q = trim((string) ($payload['q'] ?? ''));
+    $action = trim((string) ($payload['action'] ?? ''));
+    $actorFilter = trim((string) ($payload['actor'] ?? ''));
+    $domain = trim((string) ($payload['domain'] ?? ''));
+    $from = trim((string) ($payload['from'] ?? ''));
+    $to = trim((string) ($payload['to'] ?? ''));
+    $riskOnly = !empty($payload['riskOnly']);
+
+    $where = [];
+    $params = [];
+
+    if ($q !== '') {
+        $where[] = '(entity_label LIKE ? OR detail LIKE ? OR actor_name LIKE ? OR action LIKE ? OR entity LIKE ?)';
+        $like = '%' . $q . '%';
+        array_push($params, $like, $like, $like, $like, $like);
+    }
+    if ($action !== '') {
+        $where[] = 'action = ?';
+        $params[] = $action;
+    }
+    if ($actorFilter !== '') {
+        if ($actorFilter === 'system' || $actorFilter === '0') {
+            $where[] = '(actor_id IS NULL OR actor_id = 0)';
+        } else {
+            $where[] = 'actor_id = ?';
+            $params[] = (int) $actorFilter;
+        }
+    }
+    if ($from !== '') {
+        $where[] = 'date(created_at) >= date(?)';
+        $params[] = $from;
+    }
+    if ($to !== '') {
+        $where[] = 'date(created_at) <= date(?)';
+        $params[] = $to;
+    }
+    if ($domain !== '') {
+        $domains = elips_audit_domain_map();
+        if ($domain === 'lainnya') {
+            $known = [];
+            foreach ($domains as $items) {
+                foreach ($items as $ent) $known[$ent] = true;
+            }
+            if ($known) {
+                $placeholders = implode(',', array_fill(0, count($known), '?'));
+                $where[] = '(entity IS NULL OR entity = "" OR entity NOT IN (' . $placeholders . '))';
+                foreach (array_keys($known) as $ent) $params[] = $ent;
+            }
+        } elseif (isset($domains[$domain])) {
+            $ents = $domains[$domain];
+            $placeholders = implode(',', array_fill(0, count($ents), '?'));
+            $where[] = 'entity IN (' . $placeholders . ')';
+            foreach ($ents as $ent) $params[] = $ent;
+        }
+    }
+    if ($riskOnly) {
+        $sensitive = elips_audit_sensitive_actions();
+        $placeholders = implode(',', array_fill(0, count($sensitive), '?'));
+        $where[] = 'action IN (' . $placeholders . ')';
+        foreach ($sensitive as $act) $params[] = $act;
+    }
+
+    $whereSql = $where ? (' WHERE ' . implode(' AND ', $where)) : '';
+
+    $stmt = $db->prepare('SELECT COUNT(*) FROM audit_logs' . $whereSql);
+    $stmt->execute($params);
+    $total = (int) $stmt->fetchColumn();
+
+    $totalPages = max(1, (int) ceil($total / $pageSize));
+    if ($page > $totalPages) $page = $totalPages;
+    $offset = ($page - 1) * $pageSize;
+    $limitSql = $all ? '' : (' LIMIT ' . (int) $pageSize . ' OFFSET ' . (int) $offset);
+
+    $sql = 'SELECT id, action, entity, entity_id, entity_label, actor_id, actor_name, actor_role, detail, created_at
+            FROM audit_logs' . $whereSql . ' ORDER BY id DESC' . $limitSql;
+    $stmt = $db->prepare($sql);
+    $stmt->execute($params);
+    $items = [];
+    foreach ($stmt->fetchAll() as $row) {
+        $items[] = [
+            'id' => (int) $row['id'],
+            'action' => $row['action'],
+            'entity' => $row['entity'],
+            'entityId' => $row['entity_id'] === null ? null : (int) $row['entity_id'],
+            'entityLabel' => $row['entity_label'],
+            'actorId' => $row['actor_id'] === null ? null : (int) $row['actor_id'],
+            'actorName' => $row['actor_name'],
+            'actorRole' => $row['actor_role'],
+            'detail' => $row['detail'],
+            'createdAt' => elips_iso($row['created_at']),
+        ];
+    }
+
+    // Stats global (untuk kartu ringkasan) - tanpa filter halaman.
+    $today = gmdate('Y-m-d');
+    $weekStart = gmdate('Y-m-d', strtotime('-6 days'));
+    $sensitive = elips_audit_sensitive_actions();
+    $sensPh = implode(',', array_fill(0, count($sensitive), '?'));
+
+    $stmt = $db->prepare('SELECT COUNT(*) FROM audit_logs WHERE date(created_at) = ?');
+    $stmt->execute([$today]);
+    $todayCount = (int) $stmt->fetchColumn();
+
+    $stmt = $db->prepare('SELECT COUNT(*) FROM audit_logs WHERE date(created_at) >= ? AND action IN (' . $sensPh . ')');
+    $stmt->execute(array_merge([$weekStart], $sensitive));
+    $riskCount = (int) $stmt->fetchColumn();
+
+    $actorRows = $db->query("SELECT actor_id, actor_name, actor_role, COUNT(*) AS c
+        FROM audit_logs
+        GROUP BY actor_id, actor_name, actor_role
+        ORDER BY c DESC, actor_name ASC
+        LIMIT 200")->fetchAll();
+    $actors = [];
+    foreach ($actorRows as $r) {
+        $actors[] = [
+            'id' => $r['actor_id'] === null ? null : (int) $r['actor_id'],
+            'name' => (string) $r['actor_name'],
+            'role' => (string) $r['actor_role'],
+            'count' => (int) $r['c'],
+        ];
+    }
+
+    $totalAll = (int) $db->query('SELECT COUNT(*) FROM audit_logs')->fetchColumn();
+
+    $metaPage = $all ? 1 : $page;
+    $metaPages = $all ? 1 : $totalPages;
+    return elips_ok('', [
+        'items' => $items,
+        'pagination' => [
+            'page' => $metaPage,
+            'pageSize' => $all ? max(1, $total) : $pageSize,
+            'total' => $total,
+            'totalPages' => $metaPages,
+            'hasPrev' => !$all && $metaPage > 1,
+            'hasNext' => !$all && $metaPage < $metaPages,
+        ],
+        'stats' => [
+            'totalAll' => $totalAll,
+            'todayCount' => $todayCount,
+            'riskCount' => $riskCount,
+            'actorCount' => count($actors),
+        ],
+        'actors' => $actors,
+    ]);
+}
 
 function elips_action_audit_clear(): array
 {

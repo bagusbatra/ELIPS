@@ -806,7 +806,7 @@ function elips_report_log_run(array $p): array
     $kind = (string) ($p['kind'] ?? '');
     $q = trim((string) ($p['q'] ?? ''));
     $actor = (int) ($p['actor'] ?? 0);
-    $perPage = max(5, min(50, (int) ($p['perPage'] ?? 12)));
+    $perPage = max(5, min(50, (int) ($p['perPage'] ?? 20)));
     $page = max(1, (int) ($p['page'] ?? 1));
 
     $where = ['a.created_at >= ?', 'a.created_at < ?'];

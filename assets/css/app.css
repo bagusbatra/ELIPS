@@ -1,0 +1,9 @@
+﻿
+/* Pagination reusable (tabel/list record) */
+.el-pagination { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-top:14px; flex-wrap:wrap; }
+.el-pagination.is-empty { display:none; }
+.el-pagination-info { color:#6b7280; font-size:.88rem; }
+.el-pagination-nav { display:inline-flex; align-items:center; gap:10px; }
+.el-pagination-page { font-weight:700; color:#374151; font-size:.9rem; min-width:52px; text-align:center; }
+.el-pagination-btn { min-width:38px; height:38px; padding:0 10px; display:inline-flex; align-items:center; justify-content:center; }
+.el-pagination-btn[disabled] { opacity:.5; cursor:not-allowed; }

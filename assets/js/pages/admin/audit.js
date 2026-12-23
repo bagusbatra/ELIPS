@@ -1,7 +1,6 @@
-// Direktori: assets/js/pages/admin/audit.js
+﻿// Direktori: assets/js/pages/admin/audit.js
 // ELIPS LMS - skrip halaman admin/audit.php (Audit Trail)
-// Statistik ringkas, filter (cari, domain, aksi, aktor, rentang waktu, hanya aksi sensitif),
-// tabel dengan detail per baris, paginasi, dan ekspor CSV. Data dari ELIPS.getAuditLogs (assets/js/audit.js).
+// Server-side pagination (20/halaman) + filter + statistik + ekspor CSV.
 document.addEventListener('DOMContentLoaded', function () {
     var __u = ELIPS.getCurrentUser();
     if (!__u || !(__u.role === 'admin' || window.ELIPS_PAGE_GRANTED)) return;
@@ -9,11 +8,10 @@ document.addEventListener('DOMContentLoaded', function () {
     var $ = function (id) { return document.getElementById(id); };
     var esc = function (v) { return ELIPS.escapeHtml(v === null || v === undefined ? '' : String(v)); };
 
-    var PAGE_SIZE = 25;
+    var PAGE_SIZE = 20;
     var AUDIT_LIMIT = 1000; // sama dengan audit_limit di api/config.php
     var MON3 = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
 
-    // Pengelompokan entitas ke domain (untuk filter). Entitas yang tidak terdaftar masuk "Lainnya".
     var DOMAINS = {
         akademik: { label: 'Akademik', entities: ['course', 'branch', 'enrollment', 'module', 'lesson', 'session', 'attendance', 'material_settings', 'class_material', 'class_lesson_progress', 'class_material_progress', 'assignment', 'submission', 'exam', 'exam_participant', 'exam_result'] },
         penilaian: { label: 'Penilaian', entities: ['grade', 'grade_scheme', 'grade_component', 'predicate', 'certificate'] },
@@ -24,11 +22,7 @@ document.addEventListener('DOMContentLoaded', function () {
     };
     var EXTRA_ENTITY_LABELS = { password_reset_link: 'Link Reset Sandi', system: 'Sistem' };
     var EXTRA_ACTION_LABELS = { reset: 'Reset Data' };
-
-    // Aksi yang dianggap perlu ditinjau admin. Ubah daftar ini bila kebijakannya berbeda.
     var SENSITIVE_ACTIONS = ['delete', 'correct', 'revoke', 'finalize', 'exempt', 'reset'];
-
-    // Warna badge aksi (kelas ar-chip dari dashboard-glass.css).
     var TONE = {
         create: 'ok', publish: 'ok', approve: 'ok', confirm: 'ok',
         update: 'info', grade: 'info', submit: 'info', assign: 'info', predicate: 'info',
@@ -38,12 +32,11 @@ document.addEventListener('DOMContentLoaded', function () {
     };
     var ROLE_LABEL = { admin: 'Admin', instruktur: 'Tentor', peserta: 'Peserta', karyawan: 'Karyawan', sistem: 'Sistem' };
 
-    var state = { page: 1, riskOnly: false, open: {} };
+    var state = { page: 1, riskOnly: false, open: {}, loading: false, last: null };
 
-    // ---------- util ----------
     function roleLabel(role) { return ROLE_LABEL[role] || 'Sistem'; }
-    function entityLabel(entity) { return ELIPS.AUDIT_ENTITY_LABELS[entity] || EXTRA_ENTITY_LABELS[entity] || entity || '-'; }
-    function actionLabel(action) { return EXTRA_ACTION_LABELS[action] || ELIPS.auditActionLabel(action); }
+    function entityLabel(entity) { return (ELIPS.AUDIT_ENTITY_LABELS && ELIPS.AUDIT_ENTITY_LABELS[entity]) || EXTRA_ENTITY_LABELS[entity] || entity || '-'; }
+    function actionLabel(action) { return EXTRA_ACTION_LABELS[action] || (ELIPS.auditActionLabel ? ELIPS.auditActionLabel(action) : action); }
     function domainOf(entity) {
         for (var key in DOMAINS) {
             if (DOMAINS[key].entities.indexOf(entity) !== -1) return key;
@@ -67,7 +60,6 @@ document.addEventListener('DOMContentLoaded', function () {
     }
     function option(value, label) { return '<option value="' + esc(value) + '">' + esc(label) + '</option>'; }
 
-    // ---------- filter ----------
     function readRange() {
         var r = $('auRange').value;
         if (r === 'today') return { from: daysAgoKey(0), to: daysAgoKey(0) };
@@ -76,62 +68,60 @@ document.addEventListener('DOMContentLoaded', function () {
         if (r === 'custom') return { from: $('auFrom').value, to: $('auTo').value };
         return { from: '', to: '' };
     }
-    function filtered() {
+
+    function buildPayload(extra) {
         var range = readRange();
-        var actorFilter = $('auActor').value;
-        var logs = ELIPS.getAuditLogs({
-            search: $('auQ').value.trim(),
+        var payload = {
+            page: state.page,
+            pageSize: PAGE_SIZE,
+            q: $('auQ').value.trim(),
             action: $('auAction').value,
-            actor: actorFilter,
+            actor: $('auActor').value,
+            domain: $('auDomain').value,
             from: range.from,
-            to: range.to
-        });
-        var domain = $('auDomain').value;
-        if (domain) logs = logs.filter(function (l) { return domainOf(l.entity) === domain; });
-        if (state.riskOnly) logs = logs.filter(function (l) { return SENSITIVE_ACTIONS.indexOf(l.action) !== -1; });
-        return logs;
+            to: range.to,
+            riskOnly: state.riskOnly ? 1 : 0
+        };
+        if (extra) Object.keys(extra).forEach(function (k) { payload[k] = extra[k]; });
+        return payload;
     }
 
-    function fillSelects() {
+    function fillSelects(actors, keepSelections) {
+        var prevDomain = $('auDomain').value;
+        var prevAction = $('auAction').value;
         var h = '<option value="">Semua domain</option>';
         Object.keys(DOMAINS).forEach(function (k) { h += option(k, DOMAINS[k].label); });
         h += option('lainnya', 'Lainnya');
         $('auDomain').innerHTML = h;
 
         h = '<option value="">Semua aksi</option>';
-        Object.keys(ELIPS.AUDIT_ACTION_LABELS).forEach(function (k) { h += option(k, ELIPS.AUDIT_ACTION_LABELS[k]); });
+        Object.keys(ELIPS.AUDIT_ACTION_LABELS || {}).forEach(function (k) { h += option(k, ELIPS.AUDIT_ACTION_LABELS[k]); });
         Object.keys(EXTRA_ACTION_LABELS).forEach(function (k) { h += option(k, EXTRA_ACTION_LABELS[k]); });
         $('auAction').innerHTML = h;
 
         var current = $('auActor').value;
         h = '<option value="">Semua aktor</option>';
-        ELIPS.getAuditActors().forEach(function (a) {
-            h += option(a.id === null ? 'system' : String(a.id), a.name + ' (' + roleLabel(a.role) + ')');
+        (actors || []).forEach(function (a) {
+            h += option(a.id === null ? 'system' : String(a.id), (a.name || 'Sistem') + ' (' + roleLabel(a.role) + ')');
         });
         $('auActor').innerHTML = h;
         $('auActor').value = current;
         if ($('auActor').value !== current) $('auActor').value = '';
+        if (keepSelections) {
+            $('auDomain').value = prevDomain; if ($('auDomain').value !== prevDomain) $('auDomain').value = '';
+            $('auAction').value = prevAction; if ($('auAction').value !== prevAction) $('auAction').value = '';
+        }
     }
 
-    // ---------- statistik ----------
-    function renderStats() {
-        var all = ELIPS.getAuditLogs();
-        var today = dateKey(new Date()), weekStart = daysAgoKey(6);
-        var nToday = 0, nRisk = 0, actors = {};
-        all.forEach(function (l) {
-            var k = l.createdAt ? dateKey(new Date(l.createdAt)) : '';
-            if (k === today) nToday++;
-            if (k >= weekStart && SENSITIVE_ACTIONS.indexOf(l.action) !== -1) nRisk++;
-            actors[l.actorId === null || l.actorId === undefined ? 'system' : l.actorId] = true;
-        });
-        $('auStatTotal').textContent = all.length;
+    function renderStats(stats) {
+        stats = stats || {};
+        $('auStatTotal').textContent = Number(stats.totalAll || 0);
         $('auStatCap').textContent = 'dari batas ' + AUDIT_LIMIT.toLocaleString('id-ID');
-        $('auStatToday').textContent = nToday;
-        $('auStatActors').textContent = Object.keys(actors).length;
-        $('auStatRiskN').textContent = nRisk;
+        $('auStatToday').textContent = Number(stats.todayCount || 0);
+        $('auStatActors').textContent = Number(stats.actorCount || 0);
+        $('auStatRiskN').textContent = Number(stats.riskCount || 0);
     }
 
-    // ---------- tabel ----------
     function rowHtml(l) {
         var w = parts(l.createdAt);
         var open = !!state.open[l.id];
@@ -154,43 +144,60 @@ document.addEventListener('DOMContentLoaded', function () {
         return html;
     }
 
-    function render() {
-        var logs = filtered();
-        var total = logs.length;
-        var pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
-        if (state.page > pages) state.page = pages;
-        var slice = logs.slice((state.page - 1) * PAGE_SIZE, state.page * PAGE_SIZE);
-
-        renderStats();
-        $('auCount').textContent = total + ' dari ' + ELIPS.getAuditLogs().length + ' aktivitas';
-        $('auStatRisk').setAttribute('aria-pressed', String(state.riskOnly));
-        $('auStatRisk').classList.toggle('is-active', state.riskOnly);
-        $('auRiskChip').hidden = !state.riskOnly;
-
-        if (!total) {
+    function renderRows(items, pagination) {
+        var total = Number((pagination && pagination.total) || 0);
+        if (!items || !items.length) {
             $('auTable').innerHTML = '<p class="au-empty">Belum ada aktivitas yang cocok dengan filter.</p>';
         } else {
             $('auTable').innerHTML = '<table class="rp-table au-table"><thead><tr><th>Waktu</th><th>Aktor</th><th>Aksi</th><th>Objek</th><th>Detail</th><th><span class="us-sr">Buka detail</span></th></tr></thead><tbody>' +
-                slice.map(rowHtml).join('') + '</tbody></table>';
+                items.map(rowHtml).join('') + '</tbody></table>';
         }
-        renderPager(pages, total);
+        $('auCount').textContent = total + ' aktivitas';
+        $('auStatRisk').setAttribute('aria-pressed', String(state.riskOnly));
+        $('auStatRisk').classList.toggle('is-active', state.riskOnly);
+        $('auRiskChip').hidden = !state.riskOnly;
+        renderPager(pagination);
     }
 
-    function renderPager(pages, total) {
-        if (pages <= 1) { $('auPager').innerHTML = total ? '<span class="us-count">Menampilkan semua ' + total + '</span>' : ''; return; }
-        var from = (state.page - 1) * PAGE_SIZE + 1, to = Math.min(total, state.page * PAGE_SIZE);
-        $('auPager').innerHTML = '<span class="us-count">Menampilkan ' + from + '–' + to + ' dari ' + total + '</span><span class="lm-pages">' +
-            '<button type="button" class="btn btn-outline" data-page="' + (state.page - 1) + '"' + (state.page <= 1 ? ' disabled' : '') + ' aria-label="Halaman sebelumnya"><i class="bi bi-chevron-left"></i></button>' +
-            '<b>' + state.page + ' / ' + pages + '</b>' +
-            '<button type="button" class="btn btn-outline" data-page="' + (state.page + 1) + '"' + (state.page >= pages ? ' disabled' : '') + ' aria-label="Halaman berikutnya"><i class="bi bi-chevron-right"></i></button></span>';
+    function renderPager(pagination) {
+        var el = $('auPager');
+        var p = (window.ELIPS && ELIPS.pagination) ? ELIPS.pagination.normalize(pagination || { page: 1, pageSize: PAGE_SIZE, total: 0 }) : null;
+        if (!p || p.total <= 0) { el.innerHTML = ''; return; }
+        if (p.totalPages <= 1) {
+            el.innerHTML = '<span class="us-count">Menampilkan semua ' + p.total + '</span>';
+            return;
+        }
+        el.innerHTML = '<span class="us-count">Menampilkan ' + p.from + '-' + p.to + ' dari ' + p.total + '</span><span class="lm-pages">' +
+            '<button type="button" class="btn btn-outline" data-page="' + (p.page - 1) + '"' + (p.page <= 1 ? ' disabled' : '') + ' aria-label="Halaman sebelumnya"><i class="bi bi-chevron-left"></i></button>' +
+            '<b>' + p.page + ' / ' + p.totalPages + '</b>' +
+            '<button type="button" class="btn btn-outline" data-page="' + (p.page + 1) + '"' + (p.page >= p.totalPages ? ' disabled' : '') + ' aria-label="Halaman berikutnya"><i class="bi bi-chevron-right"></i></button></span>';
     }
 
-    function refresh() { state.page = 1; render(); }
+    function load() {
+        state.loading = true;
+        $('auTable').innerHTML = '<p class="au-empty">Memuat log aktivitas...</p>';
+        var res = ELIPS.api.call('audit.list', buildPayload());
+        state.loading = false;
+        if (!res || !res.ok) {
+            $('auTable').innerHTML = '<p class="au-empty">Gagal memuat log aktivitas.</p>';
+            $('auPager').innerHTML = '';
+            ELIPS.toast((res && res.message) || 'Gagal memuat log aktivitas.');
+            return;
+        }
+        var data = res.data || {};
+        state.last = data;
+        if (data.actors) fillSelects(data.actors, true);
+        renderStats(data.stats || {});
+        renderRows(data.items || [], data.pagination || { page: state.page, pageSize: PAGE_SIZE, total: 0, totalPages: 1 });
+    }
 
-    // ---------- ekspor ----------
+    function refresh() { state.page = 1; load(); }
+
     function csvCell(v) { return '"' + String(v === undefined || v === null ? '' : v).replace(/"/g, '""') + '"'; }
     function exportCsv() {
-        var logs = filtered();
+        var res = ELIPS.api.call('audit.list', buildPayload({ all: 1, page: 1 }));
+        if (!res || !res.ok) { ELIPS.toast((res && res.message) || 'Gagal menyiapkan ekspor.'); return; }
+        var logs = (res.data && res.data.items) || [];
         if (!logs.length) { ELIPS.toast('Tidak ada data audit untuk diekspor.'); return; }
         var rows = [['Waktu', 'Aktor', 'Role', 'Aksi', 'Domain', 'Entitas', 'Objek', 'Detail']];
         logs.forEach(function (l) {
@@ -198,7 +205,7 @@ document.addEventListener('DOMContentLoaded', function () {
             rows.push([l.createdAt, l.actorName, roleLabel(l.actorRole), actionLabel(l.action),
                 d === 'lainnya' ? 'Lainnya' : DOMAINS[d].label, entityLabel(l.entity), l.entityLabel, l.detail]);
         });
-        var csv = '﻿' + rows.map(function (r) { return r.map(csvCell).join(','); }).join('\r\n');
+        var csv = '\uFEFF' + rows.map(function (r) { return r.map(csvCell).join(','); }).join('\r\n');
         var url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8;' }));
         var a = document.createElement('a');
         a.href = url;
@@ -218,9 +225,10 @@ document.addEventListener('DOMContentLoaded', function () {
         refresh();
     }
 
-    // ---------- peristiwa ----------
-    fillSelects();
-    render();
+    fillSelects([]);
+    // initial load (also fills actors/stats from server)
+    state.page = 1;
+    load();
 
     $('auFilters').addEventListener('submit', function (e) { e.preventDefault(); });
     ['auQ'].forEach(function (id) { $(id).addEventListener('input', refresh); });
@@ -239,13 +247,13 @@ document.addEventListener('DOMContentLoaded', function () {
         if (!row) return;
         var id = row.getAttribute('data-id');
         state.open[id] = !state.open[id];
-        render();
+        renderRows((state.last && state.last.items) || [], (state.last && state.last.pagination) || { page: state.page, pageSize: PAGE_SIZE, total: 0 });
     });
     $('auPager').addEventListener('click', function (e) {
         var btn = e.target.closest('[data-page]');
         if (!btn || btn.disabled) return;
         state.page = Number(btn.getAttribute('data-page')) || 1;
-        render();
+        load();
         $('auListTitle').scrollIntoView({ behavior: 'smooth', block: 'start' });
     });
 });

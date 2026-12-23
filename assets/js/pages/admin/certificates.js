@@ -8,12 +8,17 @@ document.addEventListener('DOMContentLoaded', function () {
     var $ = function (id) { return document.getElementById(id); };
     var base = (typeof window.ELIPS_BASE === 'string' ? window.ELIPS_BASE : '');
     var rows = [];
-    var expiringKeys = [];
+    var expiringList = [];
     var counts = {};
     var tab = 'all';
     var pickupFilter = '';
     var selected = {};      // key -> true (baris siap yang dicentang)
     var current = null;     // key baris yang dibuka di pratinjau
+    var currentRow = null;
+    var page = 1;
+    var pageSize = 20;
+    var pagination = { page: 1, pageSize: 20, total: 0, totalPages: 1 };
+    var classes = [];
 
     function esc(v) { return ELIPS.escapeHtml(v === null || v === undefined ? '' : String(v)); }
     function fm(a) { return a === null || a === undefined ? '-' : String(Math.round(a * 10) / 10).replace('.', ','); }
@@ -55,20 +60,36 @@ document.addEventListener('DOMContentLoaded', function () {
     // ---------- Data ----------
 
     function load() {
-        var result = ELIPS.api.call('cert.registry', {});
+        var payload = {
+            page: page,
+            pageSize: pageSize,
+            status: tab,
+            classId: Number($('certClass').value || 0) || 0,
+            q: $('certSearch').value.trim(),
+            pickup: pickupFilter || 'all'
+        };
+        var result = ELIPS.api.call('cert.registry', payload);
         if (!result.ok) {
             setError(result.message || 'Gagal memuat sertifikat.');
-            rows = []; expiringKeys = [];
+            rows = []; expiringList = []; counts = { all: 0, ready: 0, hold: 0, draft: 0, done: 0 };
+            pagination = { page: 1, pageSize: pageSize, total: 0, totalPages: 1 };
         } else {
             setError('');
             rows = result.data.rows || [];
-            expiringKeys = result.data.expiring || [];
+            expiringList = result.data.expiring || [];
+            counts = result.data.counts || { all: 0, ready: 0, hold: 0, draft: 0, done: 0 };
+            pagination = result.data.pagination || { page: page, pageSize: pageSize, total: rows.length, totalPages: 1 };
+            page = pagination.page || page;
+            if (Array.isArray(result.data.classes)) classes = result.data.classes;
         }
         Object.keys(selected).forEach(function (k) {
             var r = byKey(k);
-            if (!r || r.state !== 'ready') delete selected[k];
+            if (r && r.state !== 'ready') delete selected[k];
+            // keep selected even if not on current page (user may have selected then paged) is not supported by UI; clear if not visible
+            if (!r) delete selected[k];
         });
-        if (current && !byKey(current)) current = null;
+        if (current && byKey(current)) currentRow = byKey(current);
+        if (current && !byKey(current)) { /* keep currentRow for preview */ }
         fillClasses();
         render();
     }
@@ -76,53 +97,38 @@ document.addEventListener('DOMContentLoaded', function () {
     function byKey(k) { return rows.filter(function (r) { return r.key === k; })[0] || null; }
 
     function fillClasses() {
-        var sel = $('certClass'), keep = sel.value, seen = {}, opts = '<option value="">Semua angkatan</option>';
-        rows.forEach(function (r) {
-            if (r.classId && !seen[r.classId]) { seen[r.classId] = true; opts += '<option value="' + r.classId + '">' + esc(r.className || r.course) + '</option>'; }
-        });
+        var sel = $('certClass'), keep = sel.value;
+        var opts = '<option value="">Semua angkatan</option>';
+        classes.forEach(function (c) { opts += '<option value="' + c.id + '">' + esc(c.name || '') + '</option>'; });
         sel.innerHTML = opts;
-        sel.value = seen[keep] ? keep : '';
-    }
-
-    function scoped() {
-        var cls = $('certClass').value, q = $('certSearch').value.trim().toLowerCase();
-        var pf = pickupFilter;
-        return rows.filter(function (r) {
-            if (cls && String(r.classId) !== cls) return false;
-            if (pf === 'picked' && !(r.state === 'done' && r.pickedUp)) return false;
-            if (pf === 'not_picked' && !(r.state === 'done' && !r.pickedUp)) return false;
-            if (!q) return true;
-            return (r.name + ' ' + r.email + ' ' + r.course + ' ' + r.className + ' ' + r.number).toLowerCase().indexOf(q) !== -1;
-        });
+        sel.value = keep;
+        if (sel.value !== keep) sel.value = '';
     }
 
     // ---------- Registri ----------
 
     function render() {
-        var base_ = scoped();
-        var c = { all: base_.length, ready: 0, hold: 0, draft: 0, done: 0 };
-        base_.forEach(function (r) { c[group(r)] += 1; });
-        $('certTabAll').textContent = c.all; $('certTabReady').textContent = c.ready; $('certTabHold').textContent = c.hold;
-        $('certTabDraft').textContent = c.draft; $('certTabDone').textContent = c.done;
-        var all = { ready: 0, hold: 0, draft: 0, done: 0, picked: 0 };
-        rows.forEach(function (r) { all[group(r)] += 1; if (r.state === 'done' && r.pickedUp) all.picked++; });
-        $('certStatReady').textContent = all.ready; $('certStatHold').textContent = all.hold;
-        $('certStatDraft').textContent = all.draft; $('certStatDone').textContent = all.done;
+        var c = counts || { all: 0, ready: 0, hold: 0, draft: 0, done: 0 };
+        $('certTabAll').textContent = c.all || 0; $('certTabReady').textContent = c.ready || 0; $('certTabHold').textContent = c.hold || 0;
+        $('certTabDraft').textContent = c.draft || 0; $('certTabDone').textContent = c.done || 0;
+        // stat cards use same counts (scoped)
+        $('certStatReady').textContent = c.ready || 0; $('certStatHold').textContent = c.hold || 0;
+        $('certStatDraft').textContent = c.draft || 0; $('certStatDone').textContent = c.done || 0;
         var doneSub = $('certStatDone') && $('certStatDone').parentNode ? $('certStatDone').parentNode.querySelector('.us-stat-sub') : null;
-        if (doneSub) doneSub.textContent = all.picked + ' sudah diambil';
+        if (doneSub) doneSub.textContent = ''; // per-tab picked count not available from server aggregate; hide to avoid wrong number
         var pfWrap = $('certPickupFilterWrap');
         if (pfWrap) pfWrap.style.display = (tab === 'done') ? '' : 'none';
-        if (tab !== 'done' && pickupFilter) { pickupFilter = ''; var pf = $('certPickupFilter'); if (pf) pf.value = ''; }
         Array.prototype.forEach.call($('certStats').querySelectorAll('.us-stat'), function (b) {
             b.classList.toggle('is-active', b.getAttribute('data-filter') === tab);
         });
-        counts = c;
 
-        var list = base_.filter(function (r) { return tab === 'all' || group(r) === tab; });
-        setText('certCount', list.length + ' sertifikat');
+        var list = rows;
+        var total = Number((pagination && pagination.total) || 0);
+        setText('certCount', total + ' sertifikat');
         var head = '<div class="ct-row ct-head" role="row"><span class="ct-c-check"><input type="checkbox" id="certAll" aria-label="Pilih semua yang siap"' + (allReadyChecked(list) ? ' checked' : '') + '></span>'
             + '<span class="ct-c-name">Peserta</span><span class="ct-c-course">Kursus</span><span class="ct-c-avg">Nilai</span><span class="ct-c-state">Status</span></div>';
         $('certTable').innerHTML = head + (list.length ? list.map(rowHtml).join('') : '<div class="crs-empty-note">Tidak ada sertifikat yang cocok.</div>');
+        renderPager();
         updateIssueButton();
         renderPreview();
         renderExpiring();
@@ -151,6 +157,22 @@ document.addEventListener('DOMContentLoaded', function () {
             + '<span class="ct-c-course">' + esc(r.course) + (r.className && r.className.indexOf(r.course) === -1 ? '<span class="ct-sub">' + esc(r.className) + '</span>' : '') + '</span>'
             + '<span class="ct-c-avg">' + fm(r.average) + '</span>'
             + '<span class="ct-c-state">' + pill(r) + pickupBadge + '</span></div>';
+    }
+
+    function renderPager() {
+        var pager = $('certPager');
+        if (!pager) return;
+        var total = Number((pagination && pagination.total) || 0);
+        var pages = Math.max(1, Number((pagination && pagination.totalPages) || 1));
+        var p = Number((pagination && pagination.page) || page || 1);
+        if (!total) { pager.innerHTML = ''; return; }
+        if (pages <= 1) { pager.innerHTML = '<span class="us-count">Menampilkan semua ' + total + '</span>'; return; }
+        var from = (p - 1) * pageSize + 1;
+        var to = Math.min(total, p * pageSize);
+        pager.innerHTML = '<span class="us-count">Menampilkan ' + from + '-' + to + ' dari ' + total + '</span><span class="lm-pages">' +
+            '<button type="button" class="btn btn-outline" data-page="' + (p - 1) + '"' + (p <= 1 ? ' disabled' : '') + ' aria-label="Halaman sebelumnya"><i class="bi bi-chevron-left"></i></button>' +
+            '<b>' + p + ' / ' + pages + '</b>' +
+            '<button type="button" class="btn btn-outline" data-page="' + (p + 1) + '"' + (p >= pages ? ' disabled' : '') + ' aria-label="Halaman berikutnya"><i class="bi bi-chevron-right"></i></button></span>';
     }
 
     function updateIssueButton() {
@@ -229,28 +251,28 @@ document.addEventListener('DOMContentLoaded', function () {
     // ---------- Arsip akan kedaluwarsa ----------
 
     function renderExpiring() {
-        var list = expiringKeys.map(byKey).filter(Boolean);
-        var nExp = list.filter(function (r) { return r.expired; }).length;
-        setText('certExpCount', list.length ? list.length + ' sertifikat' + (nExp ? ' · ' + nExp + ' sudah kedaluwarsa' : '') : 'Tidak ada');
+        var list = expiringList || [];
+        var nExp = list.filter(function (r) { return Number(r.daysLeft) < 0; }).length;
+        setText('certExpCount', list.length ? list.length + ' sertifikat' + (nExp ? ' - ' + nExp + ' sudah kedaluwarsa' : '') : 'Tidak ada');
         var head = '<div class="ct-row ct-head" role="row"><span class="ct-c-name">Peserta</span><span class="ct-c-course">Kursus</span><span class="ct-c-num">Nomor</span><span class="ct-c-date">Terbit</span><span class="ct-c-date">Kedaluwarsa</span><span class="ct-c-left">Sisa waktu</span><span class="ct-c-dl">Unduh</span></div>';
         if (!list.length) {
             $('certExpiring').innerHTML = '<div class="crs-empty-note">Belum ada sertifikat yang terbit lebih dari 2 tahun lalu.</div>';
             return;
         }
         $('certExpiring').innerHTML = head + list.map(function (r) {
-            var dl = r.hasFiles && r.certificateId
+            var days = Number(r.daysLeft);
+            var dl = (r.hasFiles && r.certificateId)
                 ? '<a class="ct-dl" href="' + fileUrl(r.certificateId, 'pdf') + '">PDF</a><a class="ct-dl" href="' + fileUrl(r.certificateId, 'jpg', 'front') + '">JPG</a><a class="ct-dl" href="' + fileUrl(r.certificateId, 'png', 'front') + '">PNG</a>' : '-';
             return '<div class="ct-row" role="row" data-key="' + esc(r.key) + '" data-exp="1" tabindex="0">'
-                + '<span class="ct-c-name"><span class="ct-av" aria-hidden="true">' + esc(initials(r.name)) + '</span><span class="ct-who"><b>' + esc(r.name) + '</b></span></span>'
-                + '<span class="ct-c-course">' + esc(r.course) + (r.className ? '<span class="ct-sub">' + esc(r.className) + '</span>' : '') + '</span>'
-                + '<span class="ct-c-num">' + esc(r.number) + '</span>'
-                + '<span class="ct-c-date">' + (r.issuedAt ? esc(ELIPS.formatDate(r.issuedAt)) : '-') + '</span>'
-                + '<span class="ct-c-date"><b>' + esc(ELIPS.formatDate(r.validUntil)) + '</b></span>'
-                + '<span class="ct-c-left"><span class="ct-left ' + leftClass(r.daysLeft) + '">' + esc(left(r.daysLeft)) + '</span></span>'
+                + '<span class="ct-c-name"><span class="ct-av" aria-hidden="true">' + esc(initials(r.name)) + '</span><span class="ct-who"><b>' + esc(r.name || '') + '</b></span></span>'
+                + '<span class="ct-c-course">' + esc(r.course || '') + (r.className ? '<span class="ct-sub">' + esc(r.className) + '</span>' : '') + '</span>'
+                + '<span class="ct-c-num">' + esc(r.number || '-') + '</span>'
+                + '<span class="ct-c-date">' + (r.issuedAt ? esc(ELIPS.formatDate ? ELIPS.formatDate(r.issuedAt) : r.issuedAt) : '-') + '</span>'
+                + '<span class="ct-c-date"><b>' + esc(r.validUntil ? (ELIPS.formatDate ? ELIPS.formatDate(r.validUntil) : r.validUntil) : '-') + '</b></span>'
+                + '<span class="ct-c-left"><span class="ct-left ' + leftClass(days) + '">' + esc(left(days)) + '</span></span>'
                 + '<span class="ct-c-dl">' + dl + '</span></div>';
         }).join('');
     }
-
     // ---------- Aksi ----------
 
     function issue(keys) {
@@ -300,6 +322,11 @@ document.addEventListener('DOMContentLoaded', function () {
     function openRow(row) {
         if (!row) return;
         current = row.getAttribute('data-key');
+        var found = byKey(current);
+        if (!found) {
+            (expiringList || []).forEach(function (r) { if (r.key === current) found = r; });
+        }
+        if (found) currentRow = found;
         render();
         if (row.getAttribute('data-exp')) {
             var p = $('certPreview');
@@ -309,7 +336,7 @@ document.addEventListener('DOMContentLoaded', function () {
     function tableClick(event) {
         if (event.target.closest('a')) return;
         if (event.target.id === 'certAll') {
-            var list = scoped().filter(function (r) { return tab === 'all' || group(r) === tab; }).filter(function (r) { return r.state === 'ready'; });
+            var list = rows.filter(function (r) { return r.state === 'ready'; });
             var on_ = event.target.checked;
             list.forEach(function (r) { if (on_) selected[r.key] = true; else delete selected[r.key]; });
             render();
@@ -320,7 +347,7 @@ document.addEventListener('DOMContentLoaded', function () {
             var k = pick.getAttribute('data-key');
             if (pick.checked) selected[k] = true; else delete selected[k];
             updateIssueButton();
-            var head = $('certAll'); if (head) head.checked = allReadyChecked(scoped().filter(function (r) { return tab === 'all' || group(r) === tab; }));
+            var head = $('certAll'); if (head) head.checked = allReadyChecked(rows);
             return;
         }
         openRow(event.target.closest('.ct-row[data-key]'));
@@ -348,18 +375,26 @@ document.addEventListener('DOMContentLoaded', function () {
             b.classList.toggle('is-active', is);
             b.setAttribute('aria-selected', is ? 'true' : 'false');
         });
-        render();
+        page = 1;
+        load();
     }
     on('certStats', 'click', function (event) {
         var btn = event.target.closest('[data-filter]');
         if (btn) setTab(btn.getAttribute('data-filter'));
     });
-    on('certClass', 'change', render);
-    on('certPickupFilter', 'change', function () { pickupFilter = $('certPickupFilter').value || ''; render(); });
+    on('certClass', 'change', function () { page = 1; load(); });
+    on('certPickupFilter', 'change', function () { pickupFilter = $('certPickupFilter').value || ''; page = 1; load(); });
     var timer = null;
-    on('certSearch', 'input', function () { clearTimeout(timer); timer = setTimeout(render, 250); });
-    on('certRefresh', 'click', load);
+    on('certSearch', 'input', function () { clearTimeout(timer); timer = setTimeout(function () { page = 1; load(); }, 250); });
+    on('certRefresh', 'click', function () { load(); });
     document.addEventListener('elips:cert-pickup-done', function () { load(); });
+    var pagerEl = $('certPager');
+    if (pagerEl) pagerEl.addEventListener('click', function (e) {
+        var btn = e.target.closest('[data-page]');
+        if (!btn || btn.disabled) return;
+        page = Number(btn.getAttribute('data-page')) || 1;
+        load();
+    });
 
     load();
 });

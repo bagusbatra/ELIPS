@@ -72,6 +72,7 @@
                 <div class="ct-split">
                     <div class="ct-table-wrap">
                         <div class="ct-table" id="certTable" role="table" aria-label="Daftar sertifikat"></div>
+                <div id="certPager" class="lm-pager"></div>
                     </div>
                     <aside class="ct-preview" id="certPreview" aria-live="polite"></aside>
                 </div>

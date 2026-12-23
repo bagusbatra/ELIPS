@@ -68,6 +68,7 @@ document.addEventListener('DOMContentLoaded', function () {
     function logPayload(extra) {
         var p = basePayload();
         p.page = state.log.page;
+        p.perPage = 20;
         p.domain = state.log.domain;
         p.kind = state.log.kind;
         p.actor = state.log.actor;

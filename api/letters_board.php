@@ -1,4 +1,4 @@
-<?php
+﻿<?php
 // Direktori: api/letters_board.php
 // Pendukung halaman Surat Menyurat (admin/letters.php).
 //   letter.stats        -> jumlah surat masuk/keluar per bulan dalam setahun + ringkasan status
@@ -82,6 +82,12 @@ function elips_action_letter_certificates(array $p): array
         return elips_fail('Kata kunci pencarian maksimal 100 karakter.');
     }
 
+    $page = max(1, (int) ($p['page'] ?? 1));
+    $pageSize = (int) ($p['pageSize'] ?? 20);
+    if ($pageSize < 1) $pageSize = 20;
+    if ($pageSize > 20) $pageSize = 20;
+    $all = !empty($p['all']);
+
     $where = ["ce.status = 'publish'", "ce.certificate_number <> ''"];
     $args = [];
     if ($search !== '') {
@@ -89,22 +95,21 @@ function elips_action_letter_certificates(array $p): array
         $where[] = '(ce.certificate_number LIKE ? OR u.name LIKE ? OR co.title LIKE ?)';
         array_push($args, $like, $like, $like);
     }
-    $stmt = $db->prepare(
-        'SELECT ce.id, ce.certificate_number, ce.public_token, ce.issued_at, ce.approved_at, ce.valid_until,
-                u.name, u.email, co.title AS course_title, c.name AS class_name, b.name AS branch_name
-         FROM certificates ce
+    $sql = 'FROM certificates ce
          JOIN users u ON u.id = ce.student_id
          JOIN courses co ON co.id = ce.course_id
          LEFT JOIN final_grades g ON g.enrollment_id = ce.enrollment_id
          LEFT JOIN classes c ON c.id = g.class_id
          LEFT JOIN branches b ON b.id = c.branch_id
-         WHERE ' . implode(' AND ', $where) . '
-         ORDER BY COALESCE(ce.issued_at, ce.approved_at, ce.created_at) DESC, ce.id DESC LIMIT 3000'
-    );
+         WHERE ' . implode(' AND ', $where);
+
+    $stmt = $db->prepare('SELECT ce.id, ce.certificate_number, ce.public_token, ce.issued_at, ce.approved_at, ce.valid_until,
+                u.name, u.email, co.title AS course_title, c.name AS class_name, b.name AS branch_name ' . $sql . '
+         ORDER BY COALESCE(ce.issued_at, ce.approved_at, ce.created_at) DESC, ce.id DESC');
     $stmt->execute($args);
 
     $counts = ['all' => 0, 'ok' => 0, 'soon' => 0, 'exp' => 0];
-    $rows = [];
+    $filtered = [];
     foreach ($stmt->fetchAll() as $r) {
         $days = null;
         $st = 'ok';
@@ -118,7 +123,7 @@ function elips_action_letter_certificates(array $p): array
         if ($state !== '' && $st !== $state) {
             continue;
         }
-        $rows[] = [
+        $filtered[] = [
             'id' => (int) $r['id'],
             'number' => (string) $r['certificate_number'],
             'name' => (string) $r['name'],
@@ -133,5 +138,27 @@ function elips_action_letter_certificates(array $p): array
             'token' => (string) ($r['public_token'] ?? ''),
         ];
     }
-    return elips_ok('Register sertifikat dimuat.', ['rows' => $rows, 'counts' => $counts, 'today' => $today->format('Y-m-d'), 'soonDays' => ELIPS_CERT_SOON_DAYS]);
+
+    $total = count($filtered);
+    $totalPages = max(1, (int) ceil($total / $pageSize));
+    if ($page > $totalPages) $page = $totalPages;
+    $offset = ($page - 1) * $pageSize;
+    $rows = $all ? $filtered : array_slice($filtered, $offset, $pageSize);
+
+    $metaPage = $all ? 1 : $page;
+    $metaPages = $all ? 1 : $totalPages;
+    return elips_ok('Register sertifikat dimuat.', [
+        'rows' => $rows,
+        'counts' => $counts,
+        'today' => $today->format('Y-m-d'),
+        'soonDays' => ELIPS_CERT_SOON_DAYS,
+        'pagination' => [
+            'page' => $metaPage,
+            'pageSize' => $all ? max(1, $total) : $pageSize,
+            'total' => $total,
+            'totalPages' => $metaPages,
+            'hasPrev' => !$all && $metaPage > 1,
+            'hasNext' => !$all && $metaPage < $metaPages,
+        ],
+    ]);
 }

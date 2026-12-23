@@ -1,4 +1,4 @@
-// Direktori: assets/js/pages/admin/certificate-pickups.js
+﻿// Direktori: assets/js/pages/admin/certificate-pickups.js
 // ELIPS LMS - riwayat pengambilan sertifikat (khusus admin) + modal foto bukti.
 document.addEventListener('DOMContentLoaded', function () {
     var user = ELIPS.getSessionUser();
@@ -8,11 +8,14 @@ document.addEventListener('DOMContentLoaded', function () {
     var base = (typeof window.ELIPS_BASE === 'string' ? window.ELIPS_BASE : '');
     var rows = [];
     var total = 0;
+    var totalAll = 0;
+    var page = 1;
+    var pageSize = 20;
+    var pagination = { page: 1, pageSize: 20, total: 0, totalPages: 1 };
     var lastFocus = null;
 
     function esc(v) { return ELIPS.escapeHtml(v === null || v === undefined ? '' : String(v)); }
 
-    // Server mengirim waktu UTC; tampilkan dalam WIB.
     function formatTime(iso) {
         var d = iso ? new Date(iso) : null;
         if (!d || isNaN(d.getTime())) return '-';
@@ -26,12 +29,6 @@ document.addEventListener('DOMContentLoaded', function () {
         if (!d || isNaN(d.getTime())) return '-';
         return d.toLocaleDateString('id-ID', { timeZone: 'Asia/Jakarta', day: '2-digit', month: 'long', year: 'numeric' });
     }
-    // Tanggal WIB berbentuk YYYY-MM-DD, sebanding dengan nilai <input type="date">.
-    function dayKey(iso) {
-        var d = iso ? new Date(iso) : null;
-        if (!d || isNaN(d.getTime())) return '';
-        return d.toLocaleDateString('en-CA', { timeZone: 'Asia/Jakarta' });
-    }
 
     function setError(message) {
         var el = $('phError');
@@ -39,39 +36,47 @@ document.addEventListener('DOMContentLoaded', function () {
         el.hidden = !message;
     }
 
-    // ---------- Daftar ----------
-
     function load() {
-        var result = ELIPS.api.call('cert.pickup.history', {});
+        var result = ELIPS.api.call('cert.pickup.history', {
+            page: page,
+            pageSize: pageSize,
+            q: $('phSearch').value.trim(),
+            from: $('phFrom').value || '',
+            to: $('phTo').value || ''
+        });
         if (!result.ok) {
             rows = [];
             total = 0;
+            totalAll = 0;
+            pagination = { page: 1, pageSize: pageSize, total: 0, totalPages: 1 };
             setError(result.message || 'Gagal memuat riwayat pengambilan.');
         } else {
             setError('');
             rows = (result.data && result.data.rows) || [];
-            total = (result.data && result.data.total) || rows.length;
+            total = Number((result.data && result.data.total) || 0);
+            totalAll = Number((result.data && result.data.totalAll) || total);
+            pagination = (result.data && result.data.pagination) || { page: page, pageSize: pageSize, total: total, totalPages: 1 };
+            page = pagination.page || page;
         }
         render();
     }
 
-    function filtered() {
-        var q = $('phSearch').value.trim().toLowerCase();
-        var from = $('phFrom').value;
-        var to = $('phTo').value;
-        return rows.filter(function (r) {
-            var day = dayKey(r.pickedUpAt);
-            if (from && day < from) return false;
-            if (to && day > to) return false;
-            if (!q) return true;
-            return [r.name, r.number, r.course, r.className, r.pickedUpBy, r.note]
-                .join(' ').toLowerCase().indexOf(q) !== -1;
-        });
+    function renderPager() {
+        var pager = $('phPager');
+        var p = Number(pagination.page || 1);
+        var pages = Math.max(1, Number(pagination.totalPages || 1));
+        if (!total) { pager.innerHTML = ''; return; }
+        if (pages <= 1) { pager.innerHTML = '<span class="us-count">Menampilkan semua ' + total + '</span>'; return; }
+        var from = (p - 1) * pageSize + 1;
+        var to = Math.min(total, p * pageSize);
+        pager.innerHTML = '<span class="us-count">Menampilkan ' + from + '-' + to + ' dari ' + total + '</span><span class="lm-pages">' +
+            '<button type="button" class="btn btn-outline" data-page="' + (p - 1) + '"' + (p <= 1 ? ' disabled' : '') + ' aria-label="Halaman sebelumnya"><i class="bi bi-chevron-left"></i></button>' +
+            '<b>' + p + ' / ' + pages + '</b>' +
+            '<button type="button" class="btn btn-outline" data-page="' + (p + 1) + '"' + (p >= pages ? ' disabled' : '') + ' aria-label="Halaman berikutnya"><i class="bi bi-chevron-right"></i></button></span>';
     }
 
     function render() {
-        var list = filtered();
-        $('phRows').innerHTML = list.map(function (r) {
+        $('phRows').innerHTML = rows.map(function (r) {
             return '<tr data-id="' + Number(r.id) + '">'
                 + '<td data-label="Peserta"><strong>' + esc(r.name || '-') + '</strong></td>'
                 + '<td data-label="Nomor">' + esc(r.number || '-') + '</td>'
@@ -84,18 +89,15 @@ document.addEventListener('DOMContentLoaded', function () {
                 + '</tr>';
         }).join('');
 
-        var count = 'Menampilkan ' + list.length + ' dari ' + total + ' pengambilan';
-        if (total > rows.length) count += ' (daftar memuat ' + rows.length + ' yang terbaru)';
-        $('phCount').textContent = count;
+        $('phCount').textContent = 'Menampilkan ' + rows.length + ' dari ' + total + ' pengambilan' + (totalAll !== total ? ' (total ' + totalAll + ')' : '');
+        renderPager();
 
         var empty = $('phEmpty');
-        empty.hidden = list.length > 0 || !$('phError').hidden;
-        empty.textContent = rows.length
+        empty.hidden = rows.length > 0 || !$('phError').hidden;
+        empty.textContent = totalAll > 0
             ? 'Tidak ada data yang cocok dengan pencarian atau tanggal.'
             : 'Belum ada sertifikat yang diambil.';
     }
-
-    // ---------- Modal foto ----------
 
     function detail(label, value) {
         return '<div><dt>' + esc(label) + '</dt><dd>' + esc(value || '-') + '</dd></div>';
@@ -103,7 +105,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
     function openModal(r) {
         lastFocus = document.activeElement;
-        $('phModalSub').textContent = (r.name || '-') + ' · ' + (r.number || '-');
+        $('phModalSub').textContent = (r.name || '-') + ' - ' + (r.number || '-');
         $('phDetail').innerHTML = detail('Peserta', r.name)
             + detail('Nomor sertifikat', r.number)
             + detail('Kursus', r.course)
@@ -119,7 +121,7 @@ document.addEventListener('DOMContentLoaded', function () {
         img.removeAttribute('src');
         status.hidden = false;
         if (r.hasPhoto) {
-            status.textContent = 'Memuat foto…';
+            status.textContent = 'Memuat foto...';
             img.alt = 'Foto bukti pengambilan sertifikat ' + (r.name || '');
             img.onload = function () { img.hidden = false; status.hidden = true; };
             img.onerror = function () { status.textContent = 'Foto bukti tidak ditemukan di server.'; };
@@ -141,7 +143,6 @@ document.addEventListener('DOMContentLoaded', function () {
         if (lastFocus && document.contains(lastFocus)) lastFocus.focus();
     }
 
-    // Klik di mana saja pada baris (termasuk tombol "Lihat") membuka modal.
     $('phRows').addEventListener('click', function (e) {
         var tr = e.target.closest('tr[data-id]');
         if (!tr) return;
@@ -155,12 +156,21 @@ document.addEventListener('DOMContentLoaded', function () {
     document.addEventListener('keydown', function (e) {
         if ($('phModal').style.display === 'none') return;
         if (e.key === 'Escape') closeModal();
-        // Tombol tutup adalah satu-satunya kontrol di modal: tahan fokus di sana.
         if (e.key === 'Tab') { e.preventDefault(); $('phModalClose').focus(); }
     });
 
-    ['phSearch', 'phFrom', 'phTo'].forEach(function (id) { $(id).addEventListener('input', render); });
-    $('phRefresh').addEventListener('click', load);
+    var timer = null;
+    function queueLoad() { clearTimeout(timer); timer = setTimeout(function () { page = 1; load(); }, 250); }
+    $('phSearch').addEventListener('input', queueLoad);
+    $('phFrom').addEventListener('change', function () { page = 1; load(); });
+    $('phTo').addEventListener('change', function () { page = 1; load(); });
+    $('phRefresh').addEventListener('click', function () { load(); });
+    $('phPager').addEventListener('click', function (e) {
+        var btn = e.target.closest('[data-page]');
+        if (!btn || btn.disabled) return;
+        page = Number(btn.getAttribute('data-page')) || 1;
+        load();
+    });
 
     load();
 });

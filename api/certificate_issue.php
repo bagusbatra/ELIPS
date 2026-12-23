@@ -214,6 +214,17 @@ function elips_action_cert_registry(array $p): array
     $rows = [];
     $seenEnrollments = [];
 
+    $status = trim((string) ($p['status'] ?? 'all'));
+    if (!in_array($status, ['all', 'ready', 'hold', 'draft', 'done'], true)) $status = 'all';
+    $classId = (int) ($p['classId'] ?? 0);
+    $q = mb_strtolower(trim((string) ($p['q'] ?? ($p['search'] ?? ''))));
+    $pickup = trim((string) ($p['pickup'] ?? 'all'));
+    if (!in_array($pickup, ['all', 'picked', 'not_picked'], true)) $pickup = 'all';
+    $page = max(1, (int) ($p['page'] ?? 1));
+    $pageSize = (int) ($p['pageSize'] ?? 20);
+    if ($pageSize < 1) $pageSize = 20;
+    if ($pageSize > 20) $pageSize = 20;
+
     $finalRows = $db->query(
         "SELECT g.enrollment_id, g.student_id, g.class_id, g.average, g.predicate, g.total_jp, g.status AS gstatus,
                 u.name, u.email, c.name AS class_name, c.code AS class_code, c.course_id, co.title AS course_title,
@@ -307,35 +318,88 @@ function elips_action_cert_registry(array $p): array
         ];
     }
 
-    $counts = ['all' => count($rows), 'ready' => 0, 'hold' => 0, 'draft' => 0, 'done' => 0];
-    $expiring = [];
+    // enrich + compute base fields
     foreach ($rows as $i => $r) {
         $rows[$i]['expired'] = false;
         $rows[$i]['daysLeft'] = null;
-        if ($r['state'] === 'ready') {
-            $counts['ready']++;
-        } elseif ($r['state'] === 'bayar' || $r['state'] === 'nilai') {
-            $counts['hold']++;
-        } elseif ($r['state'] === 'draft') {
-            $counts['draft']++;
-        } else {
-            $counts['done']++;
-        }
+        $rows[$i]['_group'] = ($r['state'] === 'nilai' || $r['state'] === 'bayar') ? 'hold' : $r['state'];
         if ($r['state'] === 'done' && $r['validUntil']) {
             $until = new DateTimeImmutable($r['validUntil'], new DateTimeZone('Asia/Jakarta'));
             $days = (int) $today->diff($until)->format('%r%a');
             $rows[$i]['daysLeft'] = $days;
             $rows[$i]['expired'] = $days < 0;
-            if ($days <= $warnDays) {
-                $expiring[] = ['key' => $r['key'], 'until' => $r['validUntil']];
-            }
+        }
+    }
+
+    // class options (from full set)
+    $classMap = [];
+    foreach ($rows as $r) {
+        if (!empty($r['classId']) && !isset($classMap[(int)$r['classId']])) {
+            $classMap[(int)$r['classId']] = ['id' => (int)$r['classId'], 'name' => (string)($r['className'] ?: $r['course'])];
+        }
+    }
+    $classes = array_values($classMap);
+
+    // scoped filters (class/search/pickup) - same semantics as previous JS
+    $scoped = [];
+    foreach ($rows as $r) {
+        if ($classId > 0 && (int)($r['classId'] ?? 0) !== $classId) continue;
+        if ($pickup === 'picked' && !($r['state'] === 'done' && !empty($r['pickedUp']))) continue;
+        if ($pickup === 'not_picked' && !($r['state'] === 'done' && empty($r['pickedUp']))) continue;
+        if ($q !== '') {
+            $hay = mb_strtolower(($r['name'] ?? '') . ' ' . ($r['email'] ?? '') . ' ' . ($r['course'] ?? '') . ' ' . ($r['className'] ?? '') . ' ' . ($r['number'] ?? ''));
+            if (strpos($hay, $q) === false) continue;
+        }
+        $scoped[] = $r;
+    }
+
+    $counts = ['all' => count($scoped), 'ready' => 0, 'hold' => 0, 'draft' => 0, 'done' => 0];
+    foreach ($scoped as $r) {
+        $g = $r['_group'];
+        if (isset($counts[$g])) $counts[$g]++;
+    }
+
+    // expiring from scoped done certs (before status tab filter)
+    $expiring = [];
+    foreach ($scoped as $r) {
+        if ($r['state'] === 'done' && !empty($r['validUntil']) && $r['daysLeft'] !== null && (int)$r['daysLeft'] <= $warnDays) {
+            $item = $r;
+            $item['until'] = $r['validUntil'];
+            unset($item['_group']);
+            $expiring[] = $item;
         }
     }
     usort($expiring, static fn ($a, $b) => strcmp($a['until'], $b['until']) ?: strcmp($a['key'], $b['key']));
+
+    // status tab filter
+    $filtered = [];
+    foreach ($scoped as $r) {
+        if ($status === 'all' || $r['_group'] === $status) $filtered[] = $r;
+    }
+
+    $total = count($filtered);
+    $totalPages = max(1, (int) ceil($total / $pageSize));
+    if ($page > $totalPages) $page = $totalPages;
+    $offset = ($page - 1) * $pageSize;
+    $paged = array_slice($filtered, $offset, $pageSize);
+    foreach ($paged as &$r) { unset($r['_group']); }
+    unset($r);
+
     return elips_ok('', [
-        'rows' => $rows, 'counts' => $counts,
-        'expiring' => array_map(static fn ($e) => $e['key'], $expiring),
+        'rows' => $paged,
+        'counts' => $counts,
+        'expiring' => array_values(array_slice($expiring, 0, 20)),
+        'expiringTotal' => count($expiring),
+        'classes' => $classes,
         'today' => $today->format('Y-m-d'),
+        'pagination' => [
+            'page' => $page,
+            'pageSize' => $pageSize,
+            'total' => $total,
+            'totalPages' => $totalPages,
+            'hasPrev' => $page > 1,
+            'hasNext' => $page < $totalPages,
+        ],
     ]);
 }
 
@@ -721,8 +785,40 @@ function elips_action_cert_pickup_history(array $p): array
     elips_require_admin();
     elips_ensure_cert_schema();
     $db = elips_db();
-    $total = (int) $db->query('SELECT COUNT(*) FROM certificates WHERE picked_up_at IS NOT NULL')->fetchColumn();
-    $found = $db->query(
+
+    $page = max(1, (int) ($p['page'] ?? 1));
+    $pageSize = (int) ($p['pageSize'] ?? 20);
+    if ($pageSize < 1) $pageSize = 20;
+    if ($pageSize > 20) $pageSize = 20;
+    $q = trim((string) ($p['q'] ?? ($p['search'] ?? '')));
+    $from = trim((string) ($p['from'] ?? ''));
+    $to = trim((string) ($p['to'] ?? ''));
+
+    $where = ['ce.picked_up_at IS NOT NULL'];
+    $args = [];
+    if ($from !== '') { $where[] = 'date(ce.picked_up_at) >= date(?)'; $args[] = $from; }
+    if ($to !== '') { $where[] = 'date(ce.picked_up_at) <= date(?)'; $args[] = $to; }
+    if ($q !== '') {
+        $like = '%' . $q . '%';
+        $where[] = '(ce.certificate_number LIKE ? OR ce.picked_up_note LIKE ? OR u.name LIKE ? OR co.title LIKE ? OR c.name LIKE ? OR c.code LIKE ? OR pu.name LIKE ?)';
+        array_push($args, $like, $like, $like, $like, $like, $like, $like);
+    }
+    $whereSql = ' WHERE ' . implode(' AND ', $where);
+
+    $totalAll = (int) $db->query('SELECT COUNT(*) FROM certificates WHERE picked_up_at IS NOT NULL')->fetchColumn();
+    $stmt = $db->prepare('SELECT COUNT(*) FROM certificates ce
+         LEFT JOIN users u ON u.id = ce.student_id
+         LEFT JOIN courses co ON co.id = ce.course_id
+         LEFT JOIN classes c ON c.id = ce.class_id
+         LEFT JOIN users pu ON pu.id = ce.picked_up_by' . $whereSql);
+    $stmt->execute($args);
+    $total = (int) $stmt->fetchColumn();
+
+    $totalPages = max(1, (int) ceil($total / $pageSize));
+    if ($page > $totalPages) $page = $totalPages;
+    $offset = ($page - 1) * $pageSize;
+
+    $stmt = $db->prepare(
         "SELECT ce.id, ce.certificate_number, ce.snapshot, ce.issued_at, ce.approved_at,
                 ce.picked_up_at, ce.picked_up_note, ce.pickup_photo_path,
                 u.name AS student_name, co.title AS course_title, c.name AS class_name, c.code AS class_code,
@@ -731,13 +827,13 @@ function elips_action_cert_pickup_history(array $p): array
          LEFT JOIN users u ON u.id = ce.student_id
          LEFT JOIN courses co ON co.id = ce.course_id
          LEFT JOIN classes c ON c.id = ce.class_id
-         LEFT JOIN users pu ON pu.id = ce.picked_up_by
-         WHERE ce.picked_up_at IS NOT NULL
+         LEFT JOIN users pu ON pu.id = ce.picked_up_by" . $whereSql . "
          ORDER BY ce.picked_up_at DESC, ce.id DESC
-         LIMIT 3000"
-    )->fetchAll();
+         LIMIT " . (int) $pageSize . " OFFSET " . (int) $offset
+    );
+    $stmt->execute($args);
     $rows = [];
-    foreach ($found as $r) {
+    foreach ($stmt->fetchAll() as $r) {
         // Utamakan nama dan kursus yang tercetak pada sertifikat (snapshot saat terbit).
         $snap = json_decode((string) ($r['snapshot'] ?? ''), true) ?: [];
         $rows[] = [
@@ -753,7 +849,19 @@ function elips_action_cert_pickup_history(array $p): array
             'hasPhoto' => !empty($r['pickup_photo_path']),
         ];
     }
-    return elips_ok('', ['rows' => $rows, 'total' => $total]);
+    return elips_ok('', [
+        'rows' => $rows,
+        'total' => $total,
+        'totalAll' => $totalAll,
+        'pagination' => [
+            'page' => $page,
+            'pageSize' => $pageSize,
+            'total' => $total,
+            'totalPages' => $totalPages,
+            'hasPrev' => $page > 1,
+            'hasNext' => $page < $totalPages,
+        ],
+    ]);
 }
 
 function elips_certificate_pickup_photo_send(int $id): void
