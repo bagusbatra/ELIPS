@@ -16,7 +16,15 @@ const ELIPS_ALERT_LIMIT = 6;
 
 function elips_admin_alerts(?array $user): array
 {
-    if (!$user || ($user['status'] ?? '') !== 'aktif' || ($user['role'] ?? '') !== 'admin') {
+    if (!$user || ($user['status'] ?? '') !== 'aktif' || !in_array($user['role'] ?? '', ['admin', 'karyawan'], true)) {
+        return [];
+    }
+    $show = [
+        'students' => elips_can($user, 'users_peserta'),
+        'payments' => elips_can($user, 'payments'),
+        'certificates' => elips_can($user, 'certificates'),
+    ];
+    if (!array_filter($show)) {
         return [];
     }
     elips_migrate_activation_schema();
@@ -99,7 +107,12 @@ function elips_admin_alerts(?array $user): array
         ];
     }
 
+    if (!$show['students']) { $studentTotal = 0; $students = []; }
+    if (!$show['payments']) { $paymentTotal = 0; $payments = []; }
+    if (!$show['certificates']) { $readyTotal = 0; $draftTotal = 0; $certs = []; }
+
     return [
+        'hidden' => array_keys(array_filter($show, static fn (bool $ok): bool => !$ok)),
         'total' => $studentTotal + $paymentTotal + $readyTotal + $draftTotal,
         'students' => ['count' => $studentTotal, 'items' => $students],
         'payments' => ['count' => $paymentTotal, 'items' => $payments],

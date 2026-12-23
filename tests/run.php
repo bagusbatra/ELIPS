@@ -189,20 +189,21 @@ $accounts = [
 ];
 $allowed = [
     'admin' => ['admin/dashboard.php', 'admin/users.php', 'admin/attendance-recap.php', 'admin/shifts.php', 'admin/course-publish.php?id=1', 'learning.php',
-                'employee/operasional/siswa.php', 'employee/keuangan/dashboard.php'],
+                'employee/keuangan/dashboard.php'],
     'instruktur' => ['instructor/dashboard.php', 'instructor/manage-course.php', 'instructor/angkatan.php', 'instructor/angkatan-detail.php?id=1', 'instructor/kurikulum.php', 'instructor/kurikulum-draf.php?course=1', 'instructor/penilaian.php', 'instructor/penilaian-angkatan.php?id=1', 'instructor/penilaian-tugas.php?assignment=1', 'instructor/penilaian-akhir.php?id=1', 'instructor/penilaian-rapor.php?id=1&student=1', 'learning.php'],
     'peserta' => ['student/dashboard.php', 'student/courses.php', 'learning.php'],
     'karyawan-marketing' => ['employee/shared/dashboard.php', 'employee/shared/attendance.php', 'employee/marketing/tasks.php', 'employee/marketing/campaigns.php'],
-    'karyawan-operasional' => ['employee/shared/dashboard.php', 'employee/operasional/siswa.php', 'employee/operasional/jadwal.php', 'employee/operasional/kursus-publikasi.php?id=1'],
-    'karyawan-keuangan' => ['employee/shared/dashboard.php', 'employee/keuangan/dashboard.php'],
+    // Karyawan memakai halaman admin yang sama, sesuai Hak Akses divisinya.
+    'karyawan-operasional' => ['employee/shared/dashboard.php', 'admin/users.php', 'admin/courses.php', 'admin/schedule.php', 'admin/course-publish.php?id=1', 'admin/profile.php'],
+    'karyawan-keuangan' => ['employee/shared/dashboard.php', 'employee/keuangan/dashboard.php', 'admin/payments.php', 'employee/keuangan/reports.php', 'admin/profile.php'],
 ];
 $forbidden = [
     'admin' => ['instructor/dashboard.php', 'student/dashboard.php', 'employee/shared/dashboard.php', 'employee/marketing/tasks.php'],
     'instruktur' => ['admin/dashboard.php', 'admin/course-publish.php?id=1', 'student/dashboard.php', 'employee/shared/attendance.php'],
     'peserta' => ['admin/dashboard.php', 'admin/users.php', 'instructor/dashboard.php', 'employee/shared/dashboard.php'],
-    'karyawan-marketing' => ['admin/dashboard.php', 'employee/operasional/kursus-publikasi.php?id=1', 'student/dashboard.php', 'employee/operasional/siswa.php', 'employee/keuangan/dashboard.php', 'learning.php'],
-    'karyawan-operasional' => ['admin/users.php', 'employee/marketing/tasks.php', 'employee/keuangan/dashboard.php'],
-    'karyawan-keuangan' => ['admin/users.php', 'employee/marketing/tasks.php', 'employee/operasional/siswa.php'],
+    'karyawan-marketing' => ['admin/dashboard.php', 'admin/users.php', 'admin/course-publish.php?id=1', 'admin/payments.php', 'student/dashboard.php', 'employee/keuangan/dashboard.php', 'learning.php'],
+    'karyawan-operasional' => ['admin/dashboard.php', 'admin/permissions.php', 'admin/reset.php', 'admin/settings.php', 'admin/payments.php', 'employee/marketing/tasks.php', 'employee/keuangan/dashboard.php'],
+    'karyawan-keuangan' => ['admin/dashboard.php', 'admin/permissions.php', 'admin/reset.php', 'admin/users.php', 'admin/courses.php', 'employee/marketing/tasks.php'],
 ];
 $clients = [];
 foreach ($accounts as $label => [$email, $home]) {
@@ -219,6 +220,16 @@ foreach ($accounts as $label => [$email, $home]) {
         t("$label ditolak $p -> dashboard sendiri", $r['code'] === 302 && str_ends_with($r['loc'], $home), "$r[code] $r[loc]");
         t("$label ditolak $p tanpa konten", strpos($r['body'], 'dashboard-sidebar') === false);
     }
+}
+
+// Alamat lama karyawan diarahkan ke halaman admin yang sama.
+foreach ([['admin', 'employee/operasional/siswa.php', 'admin/users.php?kategori=siswa'],
+          ['karyawan-operasional', 'employee/operasional/siswa.php', 'admin/users.php?kategori=siswa'],
+          ['karyawan-operasional', 'employee/operasional/jadwal.php', 'admin/schedule.php'],
+          ['karyawan-operasional', 'employee/operasional/kursus-publikasi.php?id=1', 'admin/course-publish.php?id=1'],
+          ['karyawan-keuangan', 'employee/keuangan/payments.php', 'admin/payments.php']] as [$who, $old, $new]) {
+    $r = $clients[$who]->get("/$old");
+    t("$who: $old dialihkan ke $new", $r['code'] === 302 && str_ends_with($r['loc'], $new), "$r[code] $r[loc]");
 }
 
 echo "\n== 3. Autentikasi: password salah, logout, ingat saya\n";
@@ -791,9 +802,9 @@ t('verifikasi ditolak peserta', empty($stu->api('payment.verify', ['paymentId' =
 t('lunas ditolak peserta', empty($stu->api('payment.markPaid', ['invoiceId' => $invA])['ok']));
 t('pengaturan rekening ditolak karyawan keuangan (khusus admin)', empty($keuC->api('payment.settings.save', ['bankName' => 'X'])['ok']));
 t('halaman pembayaran admin terbuka', $adm->get('/admin/payments.php')['code'] === 200);
-t('halaman pembayaran Keuangan terbuka untuk karyawan keuangan', $keuC->get('/employee/keuangan/payments.php')['code'] === 200);
-t('halaman pembayaran Keuangan ditolak untuk peserta', in_array($stu->get('/employee/keuangan/payments.php')['code'], [302, 403], true));
-t('halaman pembayaran admin ditolak untuk karyawan', in_array($keuC->get('/admin/payments.php')['code'], [302, 403], true));
+t('halaman pembayaran Keuangan terbuka untuk karyawan keuangan', $keuC->get('/admin/payments.php')['code'] === 200);
+t('halaman pembayaran Keuangan ditolak untuk peserta', in_array($stu->get('/admin/payments.php')['code'], [302, 403], true));
+t('halaman pembayaran ditolak untuk karyawan tanpa hak (marketing)', in_array($mk('dewi.karyawan@example.com')->get('/admin/payments.php')['code'], [302, 403], true));
 $res = $keuC->api('payment.invoices', ['status' => 'pending']);
 t('keuangan melihat tagihan dengan bukti menunggu', !empty($res['ok']) && count($res['data']) >= 1 && !isset($res['snapshot']));
 $res = $adm->api('payment.settings.save', ['bankName' => 'Bank Uji', 'accountNumber' => '1234567890', 'accountHolder' => 'ELIPS']);
@@ -1178,7 +1189,7 @@ clearstatcache();
 t('gambar kursus bisa dihapus & berkas ikut terhapus', !empty($res['ok']) && ($res['data']['image'] ?? 'x') === '' && !is_file($root . '/' . $imgPath), json_encode([$res['message'] ?? '', $res['data']['image'] ?? null, is_file($root . '/' . $imgPath)]));
 
 // Halaman
-foreach (['employee/operasional/kursus.php', 'employee/operasional/akademik.php'] as $pg) {
+foreach (['admin/courses.php', 'admin/academic.php'] as $pg) {
     $r = $ops->get('/' . $pg);
     t("halaman $pg terbuka untuk Operasional", $r['code'] === 200 && strpos($r['body'], 'dashboard-main') !== false, (string) $r['code']);
     $r = $keu->get('/' . $pg);
@@ -1186,22 +1197,22 @@ foreach (['employee/operasional/kursus.php', 'employee/operasional/akademik.php'
 }
 $ra = $adm->get('/admin/courses.php');
 t('halaman admin/courses.php terbuka untuk admin', $ra['code'] === 200, $ra['code'] . ' ' . $ra['loc'] . ' ' . substr(strip_tags($ra['body']), 0, 150));
-t('halaman admin/courses.php tertutup untuk Operasional', $ops->get('/admin/courses.php')['code'] !== 200);
 t('Kelola Kursus admin memakai tampilan kaca dengan antrean dan filter', strpos($ra['body'], 'dash-glass') !== false && strpos($ra['body'], 'id="crsQueue"') !== false && strpos($ra['body'], 'id="filterCourseCategory"') !== false && strpos($ra['body'], 'id="crsExportBtn"') !== false && strpos($ra['body'], 'id="crsList"') !== false && strpos($ra['body'], 'id="crsDetail"') !== false);
-$rk = $ops->get('/employee/operasional/kursus.php');
-t('Kelola Kursus Operasional tetap memakai tampilan lama', $rk['code'] === 200 && strpos($rk['body'], 'id="crsQueue"') === false && strpos($rk['body'], 'id="coursesTableBody"') !== false);
+$rk = $ops->get('/admin/courses.php');
+t('Kelola Kursus Operasional sama dengan tampilan admin', $rk['code'] === 200 && strpos($rk['body'], 'dash-glass') !== false && strpos($rk['body'], 'id="crsQueue"') !== false);
 
 $ac = $adm->get('/admin/academic.php');
 t('Kurikulum & Kelas admin memakai linimasa angkatan', $ac['code'] === 200 && strpos($ac['body'], 'dash-glass') !== false && strpos($ac['body'], 'id="acTimeline"') !== false && strpos($ac['body'], 'id="acQueue"') !== false && strpos($ac['body'], 'id="acSelected"') !== false && strpos($ac['body'], 'academic-timeline.js') !== false);
-$ak = $ops->get('/employee/operasional/akademik.php');
-t('Kurikulum & Kelas Operasional tetap memakai tabel lama', $ak['code'] === 200 && strpos($ak['body'], 'id="acTimeline"') === false && strpos($ak['body'], 'id="classTable"') !== false);
+$ak = $ops->get('/admin/academic.php');
+t('Kurikulum & Kelas Operasional sama dengan tampilan admin', $ak['code'] === 200 && strpos($ak['body'], 'id="acTimeline"') !== false);
 $sc = $adm->get('/admin/schedule.php');
 t('Kalender & Jadwal admin memakai grid pekan dan jalur pertemuan', $sc['code'] === 200 && strpos($sc['body'], 'dash-glass') !== false && strpos($sc['body'], 'id="wkGrid"') !== false && strpos($sc['body'], 'id="wkJalur"') !== false && strpos($sc['body'], 'id="wkDetail"') !== false && strpos($sc['body'], 'id="sessionFormModal"') !== false);
-t('Kalender & Jadwal tertutup untuk Operasional', $ops->get('/admin/schedule.php')['code'] !== 200);
+$so = $ops->get('/admin/schedule.php');
+t('Kalender & Jadwal Operasional sama dengan tampilan admin', $so['code'] === 200 && strpos($so['body'], 'id="wkGrid"') !== false);
 $pg = $adm->get('/admin/payments.php');
 t('Pembayaran admin memakai tampilan baru dengan pie, cabang, target dan antrean', $pg['code'] === 200 && strpos($pg['body'], 'dash-glass') !== false && strpos($pg['body'], 'id="payPie"') !== false && strpos($pg['body'], 'id="payBranches"') !== false && strpos($pg['body'], 'id="payTarget"') !== false && strpos($pg['body'], 'id="payList"') !== false && strpos($pg['body'], 'id="payCompare"') !== false && strpos($pg['body'], 'id="payTrend"') !== false && strpos($pg['body'], 'id="finTargetModal"') !== false);
-$pk = $keuC->get('/employee/keuangan/payments.php');
-t('Pembayaran Keuangan tetap memakai tabel lama', $pk['code'] === 200 && strpos($pk['body'], 'id="finTable"') !== false && strpos($pk['body'], 'id="payPie"') === false && strpos($pk['body'], 'dash-glass') === false);
+$pk = $keuC->get('/admin/payments.php');
+t('Pembayaran Keuangan sama dengan tampilan admin', $pk['code'] === 200 && strpos($pk['body'], 'dash-glass') !== false && strpos($pk['body'], 'id="payPie"') !== false);
 // Bersihkan
 $pdo->exec("DELETE FROM course_registrations WHERE course_id = $histId");
 $pdo->exec("DELETE FROM classes WHERE course_id = $cid");
@@ -1833,12 +1844,13 @@ t('tombol publikasi dinamis: modul, simpan, harga, lalu publikasi', strpos($cpJs
 t('tombol angkatan baru dikunci sebelum publikasi', strpos($cpJs, 'btn.disabled = !ready') !== false);
 
 // Halaman
-foreach (['admin' => ['admin/course-publish.php?id=' . $cpCourse, $cpAdmin], 'karyawan-operasional' => ['employee/operasional/kursus-publikasi.php?id=' . $cpCourse, $cpOps]] as $who => [$pg, $cl]) {
+foreach (['admin' => ['admin/course-publish.php?id=' . $cpCourse, $cpAdmin], 'karyawan-operasional' => ['admin/course-publish.php?id=' . $cpCourse, $cpOps]] as $who => [$pg, $cl]) {
     $r = $cl->get("/$pg");
     t("halaman publikasi ($who) memuat css & js", $r['code'] === 200 && strpos($r['body'], 'course-publish.css') !== false && strpos($r['body'], 'course-publish.js') !== false && strpos($r['body'], 'cpbTree') !== false, (string) $r['code']);
 }
-foreach (['admin/courses.php' => $cpAdmin, 'employee/operasional/kursus.php' => $cpOps] as $pg => $cl) {
-    t("halaman $pg memuat course-angkatan.css dan modal ubah angkatan", strpos($cl->get("/$pg")['body'], 'course-angkatan.css') !== false && strpos($cl->get("/$pg")['body'], 'clsModal') !== false);
+foreach (['admin' => $cpAdmin, 'karyawan-operasional' => $cpOps] as $who => $cl) {
+    $pg = 'admin/courses.php';
+    t("halaman $pg ($who) memuat course-angkatan.css dan modal ubah angkatan", strpos($cl->get("/$pg")['body'], 'course-angkatan.css') !== false && strpos($cl->get("/$pg")['body'], 'clsModal') !== false);
 }
 t('courses.js memuat daftar angkatan per kursus', strpos($cpAdmin->get('/assets/js/pages/admin/courses.js')['body'], 'cls-edit') !== false);
 t('courses.js mengarah ke halaman publikasi', strpos($cpAdmin->get('/assets/js/pages/admin/courses.js')['body'], 'course-publish.php') !== false);

@@ -4,7 +4,7 @@
 require_once __DIR__ . '/../includes/bootstrap.php';
 $page = [
     'page_script' => 'admin/shifts',
-    'roles' => ['admin'],
+    'roles' => ['admin', 'karyawan'], 'feature' => 'shifts',
     'title' => 'Jadwal Shift - ELIPS LMS',
     'area' => 'admin',
     'css' => ['dashboard-glass'],

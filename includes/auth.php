@@ -11,6 +11,8 @@ declare(strict_types=1);
 //   roles     => ['admin']            role yang boleh membuka halaman
 //   divisions => ['marketing']        (opsional) batasi divisi karyawan;
 //                                     admin selalu lolos bila 'admin' ada di roles
+//   feature   => 'courses' | [...]    (opsional) karyawan harus punya hak "Lihat"
+//                                     pada salah satunya (lihat Hak Akses)
 // Tanpa 'roles' halaman bersifat publik.
 // Matikan sementara (mis. debug tanpa DB): ELIPS_AUTH_GUARD=0
 // ============================================================
@@ -113,6 +115,10 @@ function elips_guard(array $page): void
     }
     $divisions = $page['divisions'] ?? null;
     if ($divisions && $role === 'karyawan' && !in_array((string) ($user['division'] ?? ''), $divisions, true)) {
+        elips_redirect(elips_dashboard_for_role($role));
+    }
+    $features = (array) ($page['feature'] ?? []);
+    if ($features && $role === 'karyawan' && !elips_can_view_any($user, $features)) {
         elips_redirect(elips_dashboard_for_role($role));
     }
 }

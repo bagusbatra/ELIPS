@@ -33,7 +33,7 @@ function elips_require_finance_access(): array
     if ($user['role'] === 'admin') {
         return $user;
     }
-    if ($user['role'] !== 'karyawan' || ($user['division'] ?? '') !== 'keuangan') {
+    if ($user['role'] !== 'karyawan' || !elips_access_granted()) {
         throw new ElipsError('Anda tidak berhak mengakses data pembayaran.');
     }
     return $user;
@@ -971,7 +971,7 @@ function elips_payment_proof_send(int $paymentId): void
     if (!$row || empty($row['proof_file'])) {
         $deny(404);
     }
-    $isFinance = $user['role'] === 'admin' || ($user['role'] === 'karyawan' && ($user['division'] ?? '') === 'keuangan');
+    $isFinance = $user['role'] === 'admin' || ($user['role'] === 'karyawan' && elips_access_granted());
     $isOwner = $user['role'] === 'peserta' && (int) $user['id'] === (int) $row['student_id'];
     if (!$isFinance && !$isOwner) {
         $deny(403);
@@ -1020,8 +1020,9 @@ function elips_badge_counts(?array $user): array
         return [];
     }
     $isAdmin = ($user['role'] ?? '') === 'admin';
-    $isFinance = ($user['role'] ?? '') === 'karyawan' && ($user['division'] ?? '') === 'keuangan';
-    $isOperasional = ($user['role'] ?? '') === 'karyawan' && ($user['division'] ?? '') === 'operasional';
+    $isKaryawan = ($user['role'] ?? '') === 'karyawan';
+    $isFinance = $isKaryawan && elips_can($user, 'payments');
+    $isOperasional = $isKaryawan && elips_can($user, 'users_peserta');
     if (!$isAdmin && !$isFinance && !$isOperasional) {
         return [];
     }

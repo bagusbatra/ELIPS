@@ -1,33 +1,6 @@
 <?php
+// Direktori: employee/operasional/tentor.php
+// Alamat lama: karyawan sekarang memakai halaman admin yang sama.
 require_once __DIR__ . '/../../includes/bootstrap.php';
-$page = [
-    'roles' => ['admin', 'karyawan'],
-    'divisions' => ['operasional'],
-    'title' => 'Data Tentor - Operasional - ELIPS LMS',
-    'scripts' => ['ui', 'employee/shared/common', 'employee/operasional/tentor'],
-    'navbar' => 'none',
-    'sidebar' => 'employee-operasional',
-    'body_class' => 'dash-glass',
-    'css' => ['dashboard-glass'],
-    'head_extra' => '<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@700;800&display=swap" rel="stylesheet">',
-];
-layout('app', $page);
-?>
-        <main class="dashboard-main">
-            <div class="dashboard-header">
-                <div>
-                    <h1 class="dashboard-title">Data Tentor</h1>
-                    <p class="dashboard-subtitle">Pengelolaan data tentor (instruktur) lintas semua cabang.</p>
-                </div>
-            </div>
-            <div class="dashboard-section">
-                <div class="dashboard-section-header">
-                    <h2 class="dashboard-section-title"><i class="bi bi-easel"></i> Modul Tentor</h2>
-                    <span class="badge badge-warning">Dalam penyiapan</span>
-                </div>
-                <div class="dashboard-section-body">
-                    <p style="margin:0; color: var(--text-secondary);">Halaman ini disiapkan untuk pengelolaan data tentor lintas cabang (tambah, ubah, hapus, dan pantau penugasan). Untuk sementara, pengelolaan tentor dapat dilakukan melalui menu admin yang relevan.</p>
-                </div>
-            </div>
-        </main>
-<?php end_layout(); ?>
+elips_guard(['roles' => ['admin', 'karyawan']]);
+elips_redirect('admin/users.php?kategori=tentor');

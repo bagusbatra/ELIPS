@@ -5,7 +5,7 @@
 require_once __DIR__ . '/../includes/bootstrap.php';
 $page = [
     'page_script' => 'admin/grading-certificates',
-    'roles' => ['admin'],
+    'roles' => ['admin', 'karyawan'], 'feature' => ['predicates', 'certificate_rules'],
     'title' => 'Nilai & Sertifikat - ' . brand_name(),
     'area' => 'admin',
     'css' => ['dashboard-glass'],

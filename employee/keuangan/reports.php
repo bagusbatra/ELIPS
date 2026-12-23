@@ -3,14 +3,13 @@
 require_once __DIR__ . '/../../includes/bootstrap.php';
 $page = [
     'page_script' => 'employee/keuangan/reports',
-    'roles' => ['admin', 'karyawan'],
-    'divisions' => ['keuangan'],
+    'roles' => ['admin', 'karyawan'], 'feature' => 'finance_report',
     'title' => 'Laporan Keuangan - ELIPS LMS',
     'area' => 'employee',
     'css' => ['dashboard-glass', 'admin-registrations', 'finance'],
-    'scripts' => ['@crud', 'ui', 'employee/shared/common', 'employee/keuangan/dashboard'],
+    'scripts' => ['@crud', 'ui'],
     'navbar' => 'none',
-    'sidebar' => 'employee-keuangan',
+    'sidebar' => 'admin',
     'body_class' => 'dash-glass',
     'head_extra' => '<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@700;800&display=swap" rel="stylesheet">',
 ];

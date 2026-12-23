@@ -146,17 +146,17 @@
         });
         c.draft.items.forEach(function (x) {
             tiles.push(certTile(x.name, x.course + ' · ' + (x.reason ? 'draft, pembayaran belum lunas' : 'draft menunggu persetujuan'),
-                x.reason ? '<a class="ds-btn ds-btn-ghost" href="payments.php">Tagihan</a>' : button('Konfirmasi', 'approve', x.id)));
+                x.reason ? '<a class="ds-btn ds-btn-ghost" href="' + ELIPS.basePathPrefix() + 'admin/payments.php">Tagihan</a>' : button('Konfirmasi', 'approve', x.id)));
         });
         c.held.items.forEach(function (x) {
             const left = /sisa (Rp [\d.]+)/.exec(x.reason || '');
-            tiles.push(certTile(x.name, x.course + ' · ' + (left ? 'sisa ' + left[1] : 'belum lunas'), '<a class="ds-btn ds-btn-ghost" href="payments.php">Tagihan</a>'));
+            tiles.push(certTile(x.name, x.course + ' · ' + (left ? 'sisa ' + left[1] : 'belum lunas'), '<a class="ds-btn ds-btn-ghost" href="' + ELIPS.basePathPrefix() + 'admin/payments.php">Tagihan</a>'));
         });
         c.grading.items.forEach(function (x) {
             tiles.push(certTile(x.className, 'Menunggu nilai tentor' + (x.instructorName ? ' · ' + x.instructorName : ''), ''));
         });
         data.payments.items.forEach(function (x) {
-            tiles.push(certTile(x.name, 'Bukti bayar ' + rupiah(x.amount) + ' · ' + x.course, '<a class="ds-btn ds-btn-ghost" href="payments.php">Periksa</a>'));
+            tiles.push(certTile(x.name, 'Bukti bayar ' + rupiah(x.amount) + ' · ' + x.course, '<a class="ds-btn ds-btn-ghost" href="' + ELIPS.basePathPrefix() + 'admin/payments.php">Periksa</a>'));
         });
         fill('dsCerts', tiles, tiles.length, function (t) { return t; }, 'Tidak ada sertifikat atau pembayaran yang perlu ditindak.');
     }
@@ -419,7 +419,9 @@
     document.addEventListener('DOMContentLoaded', function () {
         const user = ELIPS.getSessionUser ? ELIPS.getSessionUser() : (ELIPS.getCurrentUser ? ELIPS.getCurrentUser() : null);
         const root = $('dsRoot');
-        if (!root || !user || user.role !== 'admin') return;
+        if (!root || !user || !(user.role === 'admin' || (user.role === 'karyawan' && window.ELIPS_PAGE_GRANTED))) return;
+        // Tidak ada satu pun bagian shortcut yang diizinkan: tidak perlu meminta data.
+        if (!root.querySelector(':scope > section:not([hidden])')) { root.hidden = true; return; }
         if (!ELIPS.api || !ELIPS.api.enabled) {
             $('dsError').textContent = 'Shortcut membutuhkan koneksi ke server.';
             $('dsError').hidden = false;

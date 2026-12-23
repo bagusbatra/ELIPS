@@ -226,7 +226,8 @@ function elips_tutor_document_send(int $id): void
     $stmt->execute([$id]);
     $row = $stmt->fetch();
     if (!$row) $deny(404);
-    if ($user['role'] !== 'admin' && (int) $user['id'] !== (int) $row['user_id']) $deny(403);
+    if ($user['role'] !== 'admin' && !($user['role'] === 'karyawan' && elips_access_granted())
+        && (int) $user['id'] !== (int) $row['user_id']) $deny(403);
 
     $path = elips_tutor_doc_dir() . '/' . basename((string) $row['stored_name']);
     if (!is_file($path)) $deny(404);

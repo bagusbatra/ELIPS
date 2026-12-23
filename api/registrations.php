@@ -301,8 +301,7 @@ function elips_action_course_registration_list(array $p): array
 {
     $actor = elips_require_login();
     $role = (string) ($actor['role'] ?? '');
-    $div = (string) ($actor['division'] ?? '');
-    if (!($role === 'admin' || ($role === 'karyawan' && in_array($div, ['marketing', 'operasional'], true)))) {
+    if (!($role === 'admin' || ($role === 'karyawan' && elips_access_granted()))) {
         throw new ElipsError('Anda tidak berhak melakukan tindakan ini.');
     }
     elips_registrations_expire_stale();

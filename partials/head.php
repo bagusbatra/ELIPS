@@ -5,6 +5,14 @@ $title = $page['title'] ?? 'ELIPS LMS';
 // Pop up "Pasang ELIPS di layar utama" hanya untuk dashboard admin dan karyawan.
 // Role sudah dijaga oleh 'roles' pada masing-masing halaman.
 $pwaInstall = in_array(current_path(), ['admin/dashboard.php', 'employee/shared/dashboard.php'], true);
+// Karyawan: kirim hak akses ke browser untuk assets/js/access.js.
+$accessClient = null;
+if (in_array('karyawan', (array) ($page['roles'] ?? []), true) && function_exists('elips_current_user')) {
+    $u = elips_current_user();
+    if (is_array($u) && ($u['role'] ?? '') === 'karyawan') {
+        $accessClient = elips_access_for_client($u);
+    }
+}
 ?>
 <!DOCTYPE html>
 <html lang="id">
@@ -36,6 +44,9 @@ $pwaInstall = in_array(current_path(), ['admin/dashboard.php', 'employee/shared/
     <link rel="icon" type="image/png" sizes="32x32" href="<?= asset('icons/favicon-32.png') ?>">
     <link rel="apple-touch-icon" href="<?= asset('icons/apple-touch-icon.png') ?>">
     <script>window.ELIPS_BASE = <?= json_encode(BASE_URL) ?>; window.ELIPS_PWA_INSTALL = <?= json_encode($pwaInstall) ?>;</script>
+<?php if ($accessClient !== null): ?>
+    <script>window.ELIPS_ACCESS = <?= json_encode((object) $accessClient) ?>; window.ELIPS_PAGE_KEY = <?= json_encode((string) ($page['page_script'] ?? '')) ?>; window.ELIPS_PAGE_GRANTED = true;</script>
+<?php endif; ?>
     <script src="<?= asset('js/pwa.js') ?>" defer></script>
 </head>
 <body<?= !empty($page['body_class']) ? ' class="' . e($page['body_class']) . '"' : '' ?>>

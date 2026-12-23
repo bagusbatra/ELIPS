@@ -1,3 +1,4 @@
+// Direktori: assets/js/employee/shared/dashboard.js
 // ============================================================
 // ELIPS LMS - employee-dashboard.js
 // Dashboard karyawan: status absensi hari ini, rekap bulan berjalan,
@@ -267,7 +268,7 @@
         setText('operasionalStatStudents', data.activeStudents.length);
         setText('operasionalStatStudentsHint', 'Total: ' + data.students.length + ' peserta');
         setText('operasionalStatInstructors', data.activeInstructors.length);
-        setText('operasionalStatInstructorsHint', 'Total: ' + data.instructors.length + ' instruktur');
+        setText('operasionalStatInstructorsHint', 'Total: ' + data.instructors.length + ' tentor');
         setText('operasionalStatClasses', data.classes.length);
         const running = data.classes.filter(function (c) {
             const st = String(c.status || '').toLowerCase();
@@ -784,69 +785,11 @@
         const user = ELIPS.requireRole('karyawan');
         if (!user) return;
 
-        const divisionLabel = ELIPS.divisionLabel(user.division) || 'Tanpa divisi';
-        const initials = (user.name || 'K').substring(0, 2).toUpperCase();
-
-        const nameEl = document.getElementById('employeeName');
-        if (nameEl) nameEl.textContent = user.name;
-        const avatarEl = document.getElementById('employeeAvatar');
-        if (avatarEl) avatarEl.textContent = initials;
-        const divisionEl = document.getElementById('employeeDivision');
-        if (divisionEl) divisionEl.textContent = 'Karyawan • ' + divisionLabel;
-        const greetingEl = document.getElementById('dashboardGreeting');
-        if (greetingEl) {
-            if (user.division === 'operasional') {
-                greetingEl.textContent = greetingForNow() + ', ' + user.name
-                    + '. Berikut ringkasan operasional lintas semua cabang hari ini.';
-            } else {
-                greetingEl.textContent = greetingForNow() + ', ' + user.name
-                    + '. Berikut ringkasan kehadiran dan aktivitas Anda hari ini.';
-            }
-        }
-        const divisionStat = document.getElementById('statDivision');
-        if (divisionStat) divisionStat.textContent = divisionLabel;
-
-        render(user);
-
-        if (user.division === 'marketing') {
-            const area = el('marketingArea');
-            if (area) area.style.display = 'block';
-            const navLink = el('marketingNavLink');
-            if (navLink) navLink.style.display = '';
-            const campaignNavLink = el('marketingCampaignNavLink');
-            if (campaignNavLink) campaignNavLink.style.display = '';
-            const taskNavLink = el('marketingTaskNavLink');
-            if (taskNavLink) taskNavLink.style.display = '';
-            const clientNavLink = el('marketingClientNavLink');
-            if (clientNavLink) clientNavLink.style.display = '';
-            const reportNavLink = el('marketingReportNavLink');
-            if (reportNavLink) reportNavLink.style.display = '';
+        // Area Marketing hanya dirender server bila divisinya punya akses.
+        if (el('marketingArea')) {
             loadCampaignOptions(user);
             bindMarketing(user);
             loadMarketing(user, false);
-        }
-
-        if (user.division === 'operasional') {
-            const area = el('operasionalArea');
-            if (area) area.style.display = 'block';
-            ['operasionalNavLink', 'operasionalSiswaNavLink', 'operasionalTentorNavLink', 'operasionalAkademikNavLink', 'operasionalJadwalNavLink'].forEach(function (id) {
-                const node = el(id);
-                if (node) node.style.display = '';
-            });
-            var pickupHero = el('certPickupHero');
-            if (pickupHero) pickupHero.style.display = '';
-            renderOperasional();
-        }
-
-        if (user.division === 'keuangan') {
-            const area = el('keuanganArea');
-            if (area) area.style.display = 'block';
-            const navLink = el('keuanganNavLink');
-            if (navLink) navLink.style.display = '';
-            if (greetingEl) {
-                greetingEl.textContent = greetingForNow() + ', ' + user.name
-                    + '. Area keuangan sedang disiapkan; fitur akan ditambahkan bertahap.';
-            }
         }
 
         window.addEventListener('storage', function (event) {
@@ -856,12 +799,6 @@
                 || event.key === ELIPS.KEYS.marketingTargets
                 || event.key === ELIPS.KEYS.marketingClients) {
                 window.location.reload();
-            }
-            if (user.division === 'operasional' && event.key && (
-                event.key === ELIPS.KEYS.users || event.key === ELIPS.KEYS.classes ||
-                event.key === ELIPS.KEYS.classSessions || event.key === ELIPS.KEYS.branches ||
-                event.key === ELIPS.KEYS.enrollments || event.key === ELIPS.KEYS.courses)) {
-                renderOperasional();
             }
         });
         window.addEventListener('pageshow', function (event) {

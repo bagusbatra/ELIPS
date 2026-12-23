@@ -15,20 +15,24 @@ const ELIPS_SHORTCUT_LIMIT = 50;
 
 function elips_action_dashboard_shortcuts(array $p): array
 {
-    elips_require_admin();
+    $actor = elips_require_admin();
     elips_registrations_expire_stale();
     elips_ensure_cert_schema();
 
     $now = new DateTimeImmutable('now', new DateTimeZone(elips_attendance_timezone()));
 
+    // Karyawan hanya menerima bagian yang boleh dilihatnya.
+    $can = static fn (string $feature): bool => elips_can($actor, $feature);
+    $none = ['count' => 0, 'items' => []];
+
     return elips_ok('', [
         'today' => $now->format('Y-m-d'),
         'time' => $now->format('H:i'),
-        'students' => elips_shortcut_students(),
-        'schedule' => elips_shortcut_schedule($now),
-        'certificates' => elips_shortcut_certificates(),
-        'payments' => elips_shortcut_payments(),
-        'instructors' => array_map(
+        'students' => $can('users_peserta') ? elips_shortcut_students() : ['new' => $none, 'waiting' => $none, 'active' => $none],
+        'schedule' => $can('schedule') ? elips_shortcut_schedule($now) : ['pending' => [], 'today' => [], 'upcoming' => []],
+        'certificates' => $can('certificates') ? elips_shortcut_certificates() : ['ready' => $none, 'held' => $none, 'draft' => $none, 'grading' => $none],
+        'payments' => $can('payments') ? elips_shortcut_payments() : $none,
+        'instructors' => !$can('schedule') ? [] : array_map(
             static fn (array $r): array => ['id' => (int) $r['id'], 'name' => (string) $r['name']],
             elips_db()->query("SELECT id, name FROM users WHERE role = 'instruktur' AND status = 'aktif' ORDER BY name")->fetchAll()
         ),

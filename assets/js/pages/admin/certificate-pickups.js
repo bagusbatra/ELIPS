@@ -2,7 +2,7 @@
 // ELIPS LMS - riwayat pengambilan sertifikat (khusus admin) + modal foto bukti.
 document.addEventListener('DOMContentLoaded', function () {
     var user = ELIPS.getSessionUser();
-    if (!user || user.role !== 'admin') return;
+    if (!user || !(user.role === 'admin' || window.ELIPS_PAGE_GRANTED)) return;
 
     var $ = function (id) { return document.getElementById(id); };
     var base = (typeof window.ELIPS_BASE === 'string' ? window.ELIPS_BASE : '');

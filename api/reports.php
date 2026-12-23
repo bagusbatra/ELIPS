@@ -674,16 +674,28 @@ function elips_report_branch_param(array $p): ?int
     return $b > 0 ? $b : null;
 }
 
+/** Bagian laporan yang boleh dilihat: semua untuk admin, sesuai hak akses untuk karyawan. */
+function elips_report_domains_for(array $actor): array
+{
+    if (($actor['role'] ?? '') !== 'karyawan') return ELIPS_REPORT_DOMAINS;
+    $needs = [
+        'peserta' => ['users_peserta'], 'kursus' => ['courses', 'curriculum'], 'karyawan' => ['attendance_recap'],
+        'keuangan' => ['finance_report'], 'marketing' => ['marketing_reports'], 'ops' => ['audit'],
+    ];
+    return array_values(array_filter(ELIPS_REPORT_DOMAINS, static function (string $d) use ($actor, $needs): bool {
+        return elips_can_view_any($actor, $needs[$d] ?? []);
+    }));
+}
+
 function elips_action_report_daily(array $p): array
 {
     $actor = elips_require_admin_or_operasional();
-    $isOps = (($actor['role'] ?? '') === 'karyawan' && ($actor['division'] ?? '') === 'operasional');
     elips_report_boot();
     $w = elips_report_range($p);
     $bf = elips_report_branch_param($p);
     $prev = $w['prev'] + ['mode' => $w['mode'], 'includesToday' => false];
 
-    $domains = $isOps ? ['peserta', 'kursus'] : ELIPS_REPORT_DOMAINS;
+    $domains = elips_report_domains_for($actor);
     $sections = [];
     $deltas = [];
     foreach ($domains as $key) {
@@ -766,22 +778,15 @@ function elips_report_log_kind(string $action): string
 function elips_action_report_log(array $p): array
 {
     $actor = elips_require_admin_or_operasional();
-    $isOps = (($actor['role'] ?? '') === 'karyawan' && ($actor['division'] ?? '') === 'operasional');
     $isKaryawan = (($actor['role'] ?? '') === 'karyawan');
     elips_report_boot();
-    if ($isOps) {
-        $allowed = ['peserta', 'kursus'];
-        $dom = (string) ($p['domain'] ?? '');
-        if (!in_array($dom, $allowed, true)) {
-            // default to peserta scope; we'll also constrain below
-            $p['domain'] = $dom === '' ? '' : 'peserta';
-        }
-        $p['_ops_only'] = true;
-    }
-    // Aturan: untuk role karyawan, log aktivitas sistem hanya menampilkan aktivitas akun sendiri.
     if ($isKaryawan) {
-        $p['actor'] = (int) ($actor['id'] ?? 0);
-        $p['_self_only'] = true;
+        $p['_domains'] = elips_report_domains_for($actor);
+        // Tanpa hak melihat Audit Trail, karyawan hanya melihat aktivitas akunnya sendiri.
+        if (!elips_can($actor, 'audit')) {
+            $p['actor'] = (int) ($actor['id'] ?? 0);
+            $p['_self_only'] = true;
+        }
     }
     try {
         return elips_report_log_run($p);
@@ -807,10 +812,11 @@ function elips_report_log_run(array $p): array
     $where = ['a.created_at >= ?', 'a.created_at < ?'];
     $args = [$w['uf'], $w['ut']];
 
-    $opsOnly = !empty($p['_ops_only']);
-    $allowedDomains = $opsOnly ? ['peserta', 'kursus'] : ELIPS_REPORT_DOMAINS;
+    // Karyawan dibatasi ke bagian yang boleh dilihatnya.
+    $opsOnly = isset($p['_domains']);
+    $allowedDomains = $opsOnly ? (array) $p['_domains'] : ELIPS_REPORT_DOMAINS;
     if ($opsOnly && !in_array($domain, $allowedDomains, true)) {
-        $domain = ''; // show both peserta+kursus
+        $domain = '';
     }
     if (in_array($domain, $allowedDomains, true)) {
         $in = [];

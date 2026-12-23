@@ -18,7 +18,7 @@ function elips_require_academic_access(): array
     if ($user['role'] === 'admin') {
         return $user;
     }
-    if ($user['role'] !== 'karyawan' || ($user['division'] ?? '') !== 'operasional') {
+    if ($user['role'] !== 'karyawan' || !elips_access_granted()) {
         throw new ElipsError('Anda tidak berhak mengelola kursus dan kurikulum.');
     }
     return $user;

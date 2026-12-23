@@ -3,7 +3,7 @@
 require_once __DIR__ . '/../includes/bootstrap.php';
 $page = [
     'page_script' => 'finance/payments',
-    'roles' => ['admin'],
+    'roles' => ['admin', 'karyawan'], 'feature' => 'payments',
     'title' => 'Pembayaran Siswa - ELIPS LMS',
     'area' => 'admin',
     'css' => ['admin-registrations', 'finance', 'dashboard-glass'],

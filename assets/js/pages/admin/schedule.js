@@ -1094,7 +1094,7 @@ function syncUrlState() {
 }
 
 document.addEventListener('DOMContentLoaded', function () {
-    var __u=ELIPS.getSessionUser?ELIPS.getSessionUser():(ELIPS.getCurrentUser?ELIPS.getCurrentUser():null); if(!__u || (__u.role!=='admin' && !(__u.role==='karyawan' && __u.division==='operasional'))) { ELIPS.requireRole('admin'); return; }
+    if (!ELIPS.requireRole('admin')) return;
     fillBranchFilter();
     applyUrlState();
     document.getElementById('wkGrid').addEventListener('click', onGridClick);

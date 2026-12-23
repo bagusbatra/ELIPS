@@ -207,7 +207,7 @@
     document.addEventListener('DOMContentLoaded', function () {
         var u = ELIPS.getCurrentUser ? ELIPS.getCurrentUser() : null;
         if (!u) { try { u = JSON.parse(localStorage.getItem('elips_current_user') || 'null'); } catch (e) {} }
-        if (!u || !((u.role === 'admin') || (u.role === 'karyawan' && u.division === 'keuangan'))) {
+        if (!u || !((u.role === 'admin') || (u.role === 'karyawan' && window.ELIPS_PAGE_GRANTED))) {
             if (ELIPS.requireRole) ELIPS.requireRole('admin');
             return;
         }

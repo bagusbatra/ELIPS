@@ -4,8 +4,7 @@
 // Tampilan: tabel ringkasan (A), kalender kehadiran karyawan x tanggal (B), grafik jam masuk (E).
 document.addEventListener('DOMContentLoaded', function () {
     var user = ELIPS.getSessionUser();
-    var __isOps = !!(user && user.role === 'karyawan' && user.division === 'operasional');
-    if (!user || (user.role !== 'admin' && !__isOps)) return;
+    if (!user || !(user.role === 'admin' || window.ELIPS_PAGE_GRANTED)) return;
 
     var $ = function (id) { return document.getElementById(id); };
     var esc = function (v) { return ELIPS.escapeHtml(v === null || v === undefined ? '' : String(v)); };

@@ -5,7 +5,7 @@
 // Mode lama (Keuangan): tabel tagihan + modal detail.
 document.addEventListener('DOMContentLoaded', function () {
     var user = ELIPS.getSessionUser();
-    if (!user || !(user.role === 'admin' || (user.role === 'karyawan' && user.division === 'keuangan'))) return;
+    if (!user || !(user.role === 'admin' || (user.role === 'karyawan' && window.ELIPS_PAGE_GRANTED))) return;
 
     var $ = function (id) { return document.getElementById(id); };
     var glass = !!$('payList');
@@ -591,9 +591,9 @@ document.addEventListener('DOMContentLoaded', function () {
     on('finActionCancel', 'click', closeAction);
     on('finModalClose', 'click', function () { hide('finModal'); current = null; });
 
-    // ---------- Rekening & target (admin) ----------
+    // ---------- Rekening & target ----------
 
-    if (user.role === 'admin') {
+    if (ELIPS.can('payment_settings:view|payment_settings:update')) {
         $('finBankBtn').hidden = false;
         $('finBankBtn').addEventListener('click', function () {
             var result = ELIPS.api.call('payment.settings.get', {});

@@ -3,7 +3,7 @@
 require_once __DIR__ . '/../includes/bootstrap.php';
 $page = [
     'page_script' => 'admin/academic',
-    'roles' => ['admin'],
+    'roles' => ['admin', 'karyawan'], 'feature' => 'curriculum',
     'title' => 'Kurikulum & Kelas - ELIPS LMS',
     'area' => 'admin',
     'body_class' => 'dash-glass',

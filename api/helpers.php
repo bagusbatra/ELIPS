@@ -88,6 +88,17 @@ function elips_session_payload(): ?array
     ];
 }
 
+/** Izin untuk aksi yang sedang berjalan, diisi elips_access_gate() (hanya karyawan). */
+function elips_access_set_granted(bool $granted): void
+{
+    $GLOBALS['elips_access_granted'] = $granted;
+}
+
+function elips_access_granted(): bool
+{
+    return !empty($GLOBALS['elips_access_granted']);
+}
+
 function elips_require_login(): array
 {
     $user = elips_session_user();
@@ -103,7 +114,7 @@ function elips_require_login(): array
 function elips_require_admin(): array
 {
     $user = elips_require_login();
-    if ($user['role'] !== 'admin') {
+    if ($user['role'] !== 'admin' && !($user['role'] === 'karyawan' && elips_access_granted())) {
         throw new ElipsError('Anda tidak berhak melakukan tindakan ini.');
     }
     return $user;
@@ -117,7 +128,7 @@ function elips_require_admin_or_operasional(): array
     $user = elips_require_login();
     $role = (string) ($user['role'] ?? '');
     $division = (string) ($user['division'] ?? '');
-    if ($role === 'admin' || ($role === 'karyawan' && $division === 'operasional')) {
+    if ($role === 'admin' || ($role === 'karyawan' && elips_access_granted())) {
         return $user;
     }
     throw new ElipsError('Anda tidak berhak melakukan tindakan ini.');
@@ -155,7 +166,7 @@ function elips_require_marketing_access(): array
     if ($user['role'] === 'admin') {
         return $user;
     }
-    if ($user['role'] !== 'karyawan' || ($user['division'] ?? '') !== 'marketing') {
+    if ($user['role'] !== 'karyawan' || !elips_access_granted()) {
         throw new ElipsError('Anda tidak berhak mengakses data Marketing.');
     }
     return $user;
@@ -938,7 +949,7 @@ function elips_can_manage_class(array $class, array $actor): bool
     if ($actor['role'] === 'admin') {
         return true;
     }
-    if ($actor['role'] === 'karyawan' && ($actor['division'] ?? '') === 'operasional') {
+    if ($actor['role'] === 'karyawan' && elips_access_granted()) {
         return true;
     }
     return $actor['role'] === 'instruktur'
@@ -971,7 +982,7 @@ function elips_can_manage_course(array $course, array $actor): bool
     if ($actor['role'] === 'admin') {
         return true;
     }
-    if ($actor['role'] === 'karyawan' && ($actor['division'] ?? '') === 'operasional') {
+    if ($actor['role'] === 'karyawan' && elips_access_granted()) {
         return true;
     }
     return $actor['role'] === 'instruktur'
@@ -1974,6 +1985,9 @@ function elips_time_normalized($value): ?string
 function elips_can_manage_session(array $session, array $actor): bool
 {
     if ($actor['role'] === 'admin') {
+        return true;
+    }
+    if ($actor['role'] === 'karyawan' && elips_access_granted()) {
         return true;
     }
     if ($actor['role'] !== 'instruktur') {

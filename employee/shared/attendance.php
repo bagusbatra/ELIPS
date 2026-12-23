@@ -1,28 +1,19 @@
 <?php
 require_once __DIR__ . '/../../includes/bootstrap.php';
-$u = function_exists('elips_current_user') ? elips_current_user() : null;
-$isOperasional = is_array($u) && ($u['role'] ?? '') === 'karyawan' && ($u['division'] ?? '') === 'operasional';
-$isKeuangan = is_array($u) && ($u['role'] ?? '') === 'karyawan' && ($u['division'] ?? '') === 'keuangan';
-$isMarketing = is_array($u) && ($u['role'] ?? '') === 'karyawan' && ($u['division'] ?? '') === 'marketing';
-$isGlass = $isOperasional || $isKeuangan || $isMarketing;
 $page = [
     'page_script' => 'employee/shared/attendance',
     'roles' => ['karyawan'],
     'title' => 'Absensi Karyawan - ELIPS LMS',
     'scripts' => ['@crud', 'ui', 'attendance'],
-    'navbar' => $isGlass ? 'none' : 'employee-attendance',
-    'sidebar' => $isOperasional ? 'employee-operasional' : ($isKeuangan ? 'employee-keuangan' : ($isMarketing ? 'employee-marketing' : null)),
-    'body_class' => $isGlass ? 'dash-glass' : '',
-    'css' => $isGlass ? ['dashboard-glass'] : [],
-    'head_extra' => $isGlass ? '<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@700;800&display=swap" rel="stylesheet">' : '',
+    'navbar' => 'none',
+    'sidebar' => 'admin',
+    'body_class' => 'dash-glass',
+    'css' => ['dashboard-glass'],
+    'head_extra' => '<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@700;800&display=swap" rel="stylesheet">',
 ];
-if ($isGlass) {
-    layout('app', $page);
-} else {
-    layout('page', $page);
-}
+layout('app', $page);
 ?>
-    <main class="dashboard-main"<?= $isGlass ? '' : ' style="margin: 0 auto; width: 100%;"' ?>>
+    <main class="dashboard-main">
         <div class="dashboard-header">
             <h1 class="dashboard-title">Absensi Karyawan</h1>
             <p class="dashboard-subtitle" id="employeeGreeting">

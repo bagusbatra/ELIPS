@@ -6,8 +6,8 @@ declare(strict_types=1);
 // Hak akses karyawan per divisi (Lihat / Tambah / Ubah / Hapus).
 // Diatur admin lewat admin/permissions.php.
 //
-// PENTING: tahap ini baru menyimpan pengaturan. Guard lama di API dan
-// halaman belum memakainya; gunakan elips_can() saat menerapkannya.
+// Penerapannya: api/access_rules.php (API & data), 'feature' pada $page
+// (halaman), partials/sidebar/admin.php (menu), assets/js/access.js (tombol).
 //
 // Selalu khusus admin (sengaja tidak ada di katalog, tidak bisa diberikan):
 // akun Admin, Hak Akses, Reset data, dan menghapus Audit Trail.
@@ -55,7 +55,7 @@ function elips_permission_catalog(): array
         'certificate_rules' => $f('Sertifikat', 'Aturan &amp; Nomor Sertifikat', 'Masa berlaku dan format nomor.', 'vu'),
 
         'reports' => $f('Operasional', 'Laporan Operasional', 'Rekap harian, pekanan, dan bulanan.', 'v', $ops('v')),
-        'attendance_recap' => $f('Operasional', 'Rekap Absensi', 'Rekap kehadiran karyawan.', 'vd', $ops('v')),
+        'attendance_recap' => $f('Operasional', 'Rekap Absensi', 'Rekap kehadiran seluruh karyawan.', 'vd'),
         'shifts' => $f('Operasional', 'Shift Karyawan', 'Jadwal shift.', 'vcud', $ops('vcud')),
         'letters' => $f('Operasional', 'Surat Menyurat', 'Surat masuk dan keluar.', 'vcud', $ops('vcud')),
 
@@ -64,7 +64,7 @@ function elips_permission_catalog(): array
         'marketing_clients' => $f('Marketing', 'Klien &amp; Lead', 'Data klien, calon siswa, dan tindak lanjut.', 'vcud', $mkt('vcud')),
         'marketing_reports' => $f('Marketing', 'Laporan Marketing', 'Ringkasan hasil pemasaran.', 'v', $mkt('v')),
 
-        'analytics' => $f('Sistem', 'Analitik', 'Grafik dan statistik keseluruhan.', 'v'),
+        'analytics' => $f('Sistem', 'Analitik', 'Grafik perkembangan siswa dan ketepatan jadwal.', 'v', $ops('v')),
         'audit' => $f('Sistem', 'Audit Trail', 'Riwayat aktivitas. Menghapus log tetap khusus admin.', 'v', $ops('v')),
         'settings_general' => $f('Sistem', 'Pengaturan Umum &amp; Beranda', 'Nama, logo, kontak, dan tampilan beranda.', 'vu'),
         // Awalnya kosong: daftar cabang hanya bisa dibaca admin, jadi karyawan belum bisa mengelolanya.

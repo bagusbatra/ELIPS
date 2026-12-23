@@ -49,11 +49,20 @@ function elips_record_login(int $userId): void
 /** user.activity: peta id pengguna -> waktu masuk terakhir (ISO UTC) dan jumlah masuk. Hanya admin. */
 function elips_action_user_activity(): array
 {
-    elips_require_admin();
+    $actor = elips_require_admin();
     elips_user_activity_schema();
     $rows = elips_db()->query('SELECT user_id, last_login_at, login_count FROM user_last_login')->fetchAll();
     $map = [];
+    $visible = null;
+    if ($actor['role'] === 'karyawan') {
+        $visible = [];
+        foreach (elips_db()->query('SELECT id, role FROM users')->fetchAll() as $u) {
+            $feature = ELIPS_ACCESS_ROLE_FEATURE[$u['role']] ?? null;
+            if ($feature && elips_can($actor, $feature)) $visible[(int) $u['id']] = true;
+        }
+    }
     foreach ($rows as $row) {
+        if ($visible !== null && !isset($visible[(int) $row['user_id']])) continue;
         $map[(string) (int) $row['user_id']] = [
             'lastLoginAt' => elips_iso((string) $row['last_login_at']),
             'loginCount' => (int) $row['login_count'],

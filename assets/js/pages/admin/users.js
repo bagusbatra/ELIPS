@@ -90,6 +90,7 @@ function closeUserTypeModal() {
 
 function chooseUserRole(role) {
     if (['admin', 'instruktur', 'peserta', 'karyawan'].indexOf(role) === -1) role = 'peserta';
+    if (!canAddRole(role)) return;
     closeUserTypeModal();
     if (role === 'instruktur') {
         openTentorModal();
@@ -202,6 +203,8 @@ function openUserModal(userId, presetRole) {
         document.getElementById('userDivision').value = '';
         document.getElementById('userStatus').value = 'aktif';
     }
+    const me = ELIPS.getSessionUser ? ELIPS.getSessionUser() : null;
+    document.getElementById('userRole').disabled = !!(me && me.role === 'karyawan');
     syncDivisionField();
     document.getElementById('userModal').style.display = 'flex';
 }
@@ -333,7 +336,9 @@ function saveAssignment() {
 let activeRole = 'all';
 let visibleUserIds = [];
 
-function __isOpsUsers(){ try{ var u=ELIPS.getSessionUser?ELIPS.getSessionUser():(ELIPS.getCurrentUser?ELIPS.getCurrentUser():null); return !!(u && u.role==='karyawan' && u.division==='operasional'); }catch(e){ return false; } }
+// Karyawan hanya melihat kategori akun yang diizinkan Hak Akses (admin: semua).
+function canSeeRole(role) { return ELIPS.canRole(role, 'view'); }
+function canAddRole(role) { return ELIPS.canRole(role, 'create'); }
 const CATEGORY_META = {
     all: { title: 'Semua Pengguna', add: 'Tambah Pengguna', role: null, slug: 'semua' },
     admin: { title: 'Admin', add: 'Tambah Admin', role: 'admin', slug: 'admin' },
@@ -372,8 +377,7 @@ function updateUserStats(users) {
     });
     const all = document.querySelector('.us-tab [data-count="all"]');
     if (all) {
-        var totalAll = __isOpsUsers() ? users.filter(function (u) { return u.role !== 'admin' && u.role !== 'karyawan'; }).length : users.length;
-        all.textContent = totalAll;
+        all.textContent = users.filter(function (u) { return canSeeRole(u.role); }).length;
     }
 }
 
@@ -394,15 +398,14 @@ function applyUserFilters() {
             || (status === 'reset' ? row.hasAttribute('data-reset')
                 : status === 'dormant' ? row.hasAttribute('data-dormant')
                     : row.getAttribute('data-status') === status);
-        const opsBlocked = __isOpsUsers() && (role === 'admin' || role === 'karyawan');
         const matchRole = activeRole === 'all' || role === activeRole;
-        const visible = !opsBlocked && matchQuery && matchStatus && matchRole;
+        const visible = canSeeRole(role) && matchQuery && matchStatus && matchRole;
         row.style.display = visible ? '' : 'none';
         if (visible) { shown++; visibleUserIds.push(Number(row.getAttribute('data-id'))); }
     });
     const total = Array.prototype.filter.call(rows, function (row) {
         const r = row.getAttribute('data-role');
-        if (__isOpsUsers() && (r === 'admin' || r === 'karyawan')) return false;
+        if (!canSeeRole(r)) return false;
         return activeRole === 'all' || r === activeRole;
     }).length;
     const label = (CATEGORY_META[activeRole] || CATEGORY_META.all).title.toLowerCase();
@@ -418,7 +421,8 @@ function applyUserFilters() {
 /** Pindah kategori: Semua, Admin, Tentor, Siswa, Karyawan, atau Pendaftar. */
 function showCategory(cat) {
     if (!CATEGORY_META[cat]) cat = 'all';
-    if (__isOpsUsers() && (cat === 'admin' || cat === 'karyawan')) cat = 'all';
+    if (CATEGORY_META[cat].role && !canSeeRole(cat)) cat = 'all';
+    if (cat === 'pendaftar' && !ELIPS.can('users_peserta')) cat = 'all';
     const isReg = cat === 'pendaftar';
     if (!isReg) activeRole = cat;
     document.querySelectorAll('.us-tab').forEach(function (tab) {
@@ -437,7 +441,9 @@ function showCategory(cat) {
     if (title) title.textContent = cat === 'all' ? 'Semua Pengguna' : 'Daftar ' + meta.title;
     const addBtn = document.getElementById('usAddBtn');
     if (addBtn) {
-        addBtn.hidden = isReg;
+        const addable = meta.role ? canAddRole(meta.role)
+            : ['admin', 'instruktur', 'peserta', 'karyawan'].some(canAddRole);
+        addBtn.hidden = isReg || !addable;
         document.getElementById('usAddLabel').textContent = meta.add;
     }
     const table = document.getElementById('usUsersTable');
@@ -638,7 +644,7 @@ function removeEnrollment(id) {
 }
 
 document.addEventListener('DOMContentLoaded', function () {
-    var __u=ELIPS.getSessionUser?ELIPS.getSessionUser():(ELIPS.getCurrentUser?ELIPS.getCurrentUser():null); if(!__u || (__u.role!=='admin' && !(__u.role==='karyawan' && __u.division==='operasional'))) { ELIPS.requireRole('admin'); return; }
+    if (!ELIPS.requireRole('admin')) return;
     renderUsers();
     showCategory(initialCategory());
     const enrollModal = document.getElementById('enrollModal');

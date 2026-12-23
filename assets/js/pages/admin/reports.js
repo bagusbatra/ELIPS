@@ -3,9 +3,9 @@
 // Rekap harian (utama), pekan, bulan. Satu panggilan report.daily untuk ringkasan + rincian domain,
 // report.log untuk log aktivitas (audit_logs) pada rentang dan cabang yang sama.
 document.addEventListener('DOMContentLoaded', function () {
-    var __u=ELIPS.getSessionUser?ELIPS.getSessionUser():ELIPS.getCurrentUser(); if(!__u || (__u.role!=='admin' && !(__u.role==='karyawan' && __u.division==='operasional'))) { ELIPS.requireRole('admin'); return; }
+    if (!ELIPS.requireRole('admin')) return;
     var user = ELIPS.getSessionUser();
-    if (!user || (user.role !== 'admin' && !(user.role === 'karyawan' && user.division === 'operasional'))) return;
+    if (!user) return;
 
     var $ = function (id) { return document.getElementById(id); };
     var esc = function (v) { return ELIPS.escapeHtml(v === null || v === undefined ? '' : String(v)); };

@@ -7,7 +7,7 @@
 require_once __DIR__ . '/../includes/bootstrap.php';
 $page = [
     'page_script' => 'admin/settings',
-    'roles' => ['admin'],
+    'roles' => ['admin', 'karyawan'], 'feature' => ['settings_general', 'settings_branches'],
     'title' => 'Pengaturan - ' . brand_name(),
     'area' => 'admin',
     'css' => ['dashboard-glass', 'settings-display'],

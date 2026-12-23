@@ -2,13 +2,12 @@
 require_once __DIR__ . '/../../includes/bootstrap.php';
 $page = [
     'page_script' => 'employee/marketing/reports',
-    'roles' => ['karyawan'],
-    'divisions' => ['marketing'],
+    'roles' => ['karyawan'], 'feature' => 'marketing_reports',
     'area' => 'employee',
     'title' => 'Laporan Marketing - ELIPS LMS',
     'scripts' => ['@crud', 'crud-marketing', 'ui', 'employee/shared/common', 'employee/marketing/reports'],
     'navbar' => 'none',
-    'sidebar' => 'employee-marketing',
+    'sidebar' => 'admin',
     'body_class' => 'dash-glass',
     'css' => ['dashboard-glass'],
     'head_extra' => '<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@700;800&display=swap" rel="stylesheet">',
@@ -181,8 +180,4 @@ layout('app', $page);
         </main>
     </div>
 
-    <button class="dashboard-sidebar-toggle" id="reportSidebarToggle" type="button" aria-label="Buka menu">
-        <i class="bi bi-list"></i>
-    </button>
-    <div class="dashboard-sidebar-backdrop" id="reportSidebarBackdrop">
 <?php end_layout(); ?>

@@ -339,7 +339,7 @@
     document.addEventListener('DOMContentLoaded', function () {
         const user = ELIPS.requireRole('karyawan');
         if (!user) return;
-        if (user.division !== 'marketing') {
+        if (!window.ELIPS_PAGE_GRANTED) {
             window.location.replace(ELIPS.basePathPrefix() + 'employee/shared/dashboard.php');
             return;
         }

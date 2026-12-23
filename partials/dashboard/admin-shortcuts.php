@@ -6,7 +6,7 @@
             <div class="ds-root" id="dsRoot">
                 <p class="ds-error" id="dsError" role="alert" hidden></p>
 
-                <section aria-labelledby="dsStudentsTitle">
+                <section aria-labelledby="dsStudentsTitle"<?= ($dsShow['students'] ?? true) ? '' : ' hidden' ?>>
                     <h2 class="ds-title" id="dsStudentsTitle">Siswa</h2>
                     <div class="ds-grid">
                         <section class="ds-card"><h3 class="ds-card-title">Pendaftar baru <span class="ds-count" id="dsNewCount">0</span></h3><div id="dsNew"></div></section>
@@ -15,7 +15,7 @@
                     </div>
                 </section>
 
-                <section aria-labelledby="dsScheduleTitle">
+                <section aria-labelledby="dsScheduleTitle"<?= ($dsShow['schedule'] ?? true) ? '' : ' hidden' ?>>
                     <h2 class="ds-title" id="dsScheduleTitle">Jadwal kursus</h2>
                     <div class="ds-grid ds-grid-top">
                         <section class="ds-column ds-column-late"><h3 class="ds-card-title">Selesai, perlu ditandai <span class="ds-count" id="dsPendingCount">0</span></h3><div id="dsPending"></div></section>
@@ -24,7 +24,7 @@
                     </div>
                 </section>
 
-                <section class="ds-card" aria-labelledby="dsCertTitle">
+                <section class="ds-card" aria-labelledby="dsCertTitle"<?= ($dsShow['certificates'] ?? true) ? '' : ' hidden' ?>>
                     <h2 class="ds-title" id="dsCertTitle">Sertifikat &amp; pembayaran</h2>
                     <div class="ds-grid" id="dsCerts"></div>
                 </section>

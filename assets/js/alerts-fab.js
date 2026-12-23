@@ -93,7 +93,8 @@
         sub.textContent = total > 0 ? total + ' hal perlu ditindak' : 'Semua sudah beres';
         // Selama ada yang perlu ditindak, tombol terus bergerak (lonceng bergoyang + cincin berdenyut).
         root.classList.toggle('has-alerts', total > 0);
-        body.innerHTML = GROUPS.map(function (g) { return groupHtml(g, data); }).join('');
+        var hidden = (data && data.hidden) || [];
+        body.innerHTML = GROUPS.filter(function (g) { return hidden.indexOf(g.key) === -1; }).map(function (g) { return groupHtml(g, data); }).join('');
         loaded = true;
     }
 

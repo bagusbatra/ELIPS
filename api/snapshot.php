@@ -447,7 +447,7 @@ function elips_snapshot(): array
         ];
     }
 
-    return [
+    return elips_access_filter_snapshot([
         'users' => $users,
         'branches' => $branches,
         'categories' => $categories,
@@ -484,5 +484,5 @@ function elips_snapshot(): array
         'examResults' => $examResults,
         'auditLogs' => $auditLogs,
         'notifications' => $notifications,
-    ];
+    ]);
 }

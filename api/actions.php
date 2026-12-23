@@ -831,7 +831,7 @@ function elips_action_user_create(array $p): array
         // lalu akunnya dibuat admin lewat link aktivasi.
         return elips_fail('Pendaftaran akun langsung ditutup. Pilih program di halaman Pelatihan lalu isi formulir pendaftaran.');
     }
-    if ($actor['role'] !== 'admin') {
+    if ($actor['role'] !== 'admin' && !($actor['role'] === 'karyawan' && elips_access_granted())) {
         return elips_fail('Anda tidak berhak menambahkan pengguna.');
     }
 
@@ -877,7 +877,10 @@ function elips_action_user_update(array $p): array
 
     $isAdmin = $actor['role'] === 'admin';
     $isSelf = (int) $actor['id'] === $id;
-    if (!$isAdmin && !$isSelf) {
+    // Karyawan berhak "Ubah": data akun lain, tetapi tidak role/divisi.
+    $isManager = !$isAdmin && !$isSelf && $actor['role'] === 'karyawan' && elips_access_granted()
+        && $user['role'] !== 'admin';
+    if (!$isAdmin && !$isSelf && !$isManager) {
         return elips_fail('Anda tidak berhak memperbarui pengguna ini.');
     }
 
@@ -887,7 +890,7 @@ function elips_action_user_update(array $p): array
     $nextDivision = $isAdmin && array_key_exists('division', $data)
         ? strtolower(trim((string) $data['division']))
         : (string) ($user['division'] ?? '');
-    $nextStatus = $isAdmin && array_key_exists('status', $data) ? (string) $data['status'] : $user['status'];
+    $nextStatus = ($isAdmin || $isManager) && array_key_exists('status', $data) ? (string) $data['status'] : $user['status'];
     $nextPhone = array_key_exists('phone', $data) ? trim((string) $data['phone']) : $user['phone'];
     $password = (string) ($data['password'] ?? '');
 
@@ -3038,6 +3041,7 @@ function elips_action_attendance_recap(array $p): array
     $class = elips_class_row($classId);
     if (!$class) return elips_fail('Kelas tidak ditemukan.');
     if ($actor['role'] !== 'admin'
+        && !($actor['role'] === 'karyawan' && elips_access_granted())
         && !($actor['role'] === 'instruktur'
             && $class['instructor_id'] !== null
             && (int) $class['instructor_id'] === (int) $actor['id'])) {
@@ -6776,7 +6780,7 @@ function elips_action_staff_attendance_list(array $p): array
     // Karyawan selalu melihat catatan sendiri. Admin dapat meminta catatan
     // pengguna lain secara eksplisit melalui parameter userId.
     $targetId = (int) ($p['userId'] ?? 0);
-    $userId = $actor['role'] === 'admin' && $targetId > 0
+    $userId = $targetId > 0 && elips_can($actor, 'attendance_recap')
         ? $targetId
         : (int) $actor['id'];
 
@@ -6799,7 +6803,7 @@ function elips_action_staff_attendance_list(array $p): array
 function elips_action_staff_attendance_recap(array $p): array
 {
     $actor = elips_require_attendance_access();
-    if ($actor['role'] !== 'admin') {
+    if ($actor['role'] !== 'admin' && !elips_access_granted()) {
         return elips_fail('Hanya administrator yang dapat melihat rekap absensi karyawan.');
     }
 
@@ -6871,7 +6875,7 @@ function elips_action_staff_attendance_delete(array $p): array
     if ($frozen = elips_presensi_freeze_error()) {
         return $frozen;
     }
-    if ($actor['role'] !== 'admin') {
+    if ($actor['role'] !== 'admin' && !elips_access_granted()) {
         return elips_fail('Karyawan tidak dapat menghapus catatan absensi. Hubungi administrator.');
     }
 
@@ -8475,6 +8479,7 @@ require_once __DIR__ . '/course_publish.php';
 require_once __DIR__ . '/class_lifecycle.php';
 require_once __DIR__ . '/certificate_issue.php';
 require_once __DIR__ . '/division_permissions.php';
+require_once __DIR__ . '/access_rules.php';
 require_once __DIR__ . '/reports.php';
 require_once __DIR__ . '/shifts_board.php';
 require_once __DIR__ . '/attendance_board.php';

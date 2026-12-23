@@ -72,6 +72,9 @@ try {
         ]);
     }
 
+    // Hak akses karyawan: berlaku untuk semua aksi di bawah ini, termasuk berkas.
+    elips_access_gate($action, $payload);
+
     // Bukti pembayaran: berkas, bukan JSON.
     if ($action === 'tutor.document') {
         elips_tutor_document_send((int) ($_GET['id'] ?? 0));

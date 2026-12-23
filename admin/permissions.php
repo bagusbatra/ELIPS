@@ -25,7 +25,7 @@ layout('app', $page);
 
             <div class="pm-notice" role="note">
                 <i class="bi bi-info-circle-fill" aria-hidden="true"></i>
-                <p><strong>Belum diterapkan.</strong> Pilihan di halaman ini sudah bisa disimpan, tetapi belum mengubah apa yang bisa dilakukan karyawan. Penerapannya menyusul di tahap berikutnya.</p>
+                <p><strong>Berlaku setelah disimpan.</strong> Menu, tombol, dan data karyawan mengikuti pilihan di sini. Karyawan yang sedang membuka halaman perlu memuat ulang.</p>
             </div>
 
             <section class="dashboard-section us-card" aria-labelledby="pmTitle">

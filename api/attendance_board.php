@@ -33,8 +33,7 @@ function elips_att_board_minutes(string $hm): int
 function elips_action_attendance_board(array $p): array
 {
     $actor = elips_require_attendance_access();
-    $isOps = (($actor['role'] ?? '') === 'karyawan' && ($actor['division'] ?? '') === 'operasional');
-    if (($actor['role'] ?? '') !== 'admin' && !$isOps) {
+    if (($actor['role'] ?? '') !== 'admin' && !elips_access_granted()) {
         return elips_fail('Hanya administrator yang dapat melihat rekap absensi karyawan.');
     }
     elips_ensure_shift_branch_schema();
@@ -59,11 +58,6 @@ function elips_action_attendance_board(array $p): array
     }
     $branchFilter = (int) ($p['branchId'] ?? 0);
     $userFilter = (int) ($p['userId'] ?? 0);
-    if ($isOps) {
-        $userFilter = (int) $actor['id'];
-        $role = '';
-        $branchFilter = 0;
-    }
 
     $db = elips_db();
     $cfg = elips_attendance_cfg();

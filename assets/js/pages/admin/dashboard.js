@@ -95,9 +95,7 @@ function renderDashboardAgenda(sessions, todayKey) {
         { name: 'Besok', key: dashShift(todayKey, 1), cls: 'is-next' }
     ];
     const sessionUser = ELIPS.getSessionUser ? ELIPS.getSessionUser() : (ELIPS.getCurrentUser ? ELIPS.getCurrentUser() : null);
-    const base = (sessionUser && sessionUser.role === 'karyawan' && sessionUser.division === 'operasional')
-        ? '../operasional/jadwal.php'
-        : 'schedule.php';
+    const base = ELIPS.basePathPrefix() + 'admin/schedule.php';
     box.innerHTML = groups.map(function (g) {
         const list = visible.filter(function (s) { return s.sessionDate === g.key; })
             .sort(function (a, b) { return String(a.startTime || '').localeCompare(String(b.startTime || '')); });

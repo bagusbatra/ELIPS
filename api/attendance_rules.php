@@ -234,7 +234,7 @@ function elips_staff_attendance_summary_data(string $from, string $to, int $user
 function elips_action_staff_attendance_summary(array $p): array
 {
     $actor = elips_require_attendance_access();
-    if ($actor['role'] !== 'admin') {
+    if ($actor['role'] !== 'admin' && !elips_access_granted()) {
         return elips_fail('Hanya administrator yang dapat melihat rekap absensi karyawan.');
     }
     $today = new DateTimeImmutable('now', new DateTimeZone(elips_attendance_timezone()));

@@ -1,9 +1,17 @@
-<?php $___u = function_exists('elips_current_user') ? elips_current_user() : null; $___ops = is_array($___u) && (($___u['role'] ?? '') === 'karyawan') && (($___u['division'] ?? '') === 'operasional'); ?>
+<?php
+// Kategori akun mengikuti Hak Akses; admin melihat semuanya.
+$___u = function_exists('elips_current_user') ? elips_current_user() : null;
+$___staff = is_array($___u) && ($___u['role'] ?? '') === 'karyawan';
+$___may = static function (string $feature, string $action = 'view') use ($___u, $___staff): bool {
+    return !$___staff || elips_can($___u, $feature, $action);
+};
+$___see = ['admin' => !$___staff, 'instruktur' => $___may('users_tentor'), 'peserta' => $___may('users_peserta'), 'karyawan' => $___may('users_karyawan')];
+?>
         <main class="dashboard-main us-main">
             <div class="dashboard-header us-header">
                 <div>
                     <h1 class="dashboard-title">Kelola Pengguna</h1>
-                    <p class="dashboard-subtitle"><?php echo $___ops ? 'Kelola akun Tentor dan Siswa, serta proses pendaftar baru.' : 'Kelola akun Admin, Tentor, Siswa, dan Karyawan, serta proses pendaftar baru dalam satu halaman.'; ?></p>
+                    <p class="dashboard-subtitle"><?= $___staff ? 'Kelola akun sesuai hak akses divisi Anda.' : 'Kelola akun Admin, Tentor, Siswa, dan Karyawan, serta proses pendaftar baru dalam satu halaman.' ?></p>
                 </div>
                 <button type="button" class="btn btn-primary" id="usAddBtn" onclick="openAddForCategory()">
                     <i class="bi bi-person-plus"></i>
@@ -12,7 +20,7 @@
             </div>
 
             <div class="us-stats" id="usStats" aria-label="Ringkasan jumlah pengguna">
-<?php if (!$___ops): ?>
+<?php if ($___see['admin']): ?>
                 <button type="button" class="us-stat" data-cat="admin" onclick="showCategory('admin')">
                     <span class="us-stat-icon" data-tone="admin"><i class="bi bi-shield-lock"></i></span>
                     <span class="us-stat-body">
@@ -22,6 +30,7 @@
                     </span>
                 </button>
 <?php endif; ?>
+<?php if ($___see['instruktur']): ?>
                 <button type="button" class="us-stat" data-cat="instruktur" onclick="showCategory('instruktur')">
                     <span class="us-stat-icon" data-tone="tentor"><i class="bi bi-easel"></i></span>
                     <span class="us-stat-body">
@@ -30,6 +39,8 @@
                         <span class="us-stat-sub" data-stat-sub="instruktur"></span>
                     </span>
                 </button>
+<?php endif; ?>
+<?php if ($___see['peserta']): ?>
                 <button type="button" class="us-stat" data-cat="peserta" onclick="showCategory('peserta')">
                     <span class="us-stat-icon" data-tone="peserta"><i class="bi bi-mortarboard"></i></span>
                     <span class="us-stat-body">
@@ -38,7 +49,8 @@
                         <span class="us-stat-sub" data-stat-sub="peserta"></span>
                     </span>
                 </button>
-<?php if (!$___ops): ?>
+<?php endif; ?>
+<?php if ($___see['karyawan']): ?>
                 <button type="button" class="us-stat" data-cat="karyawan" onclick="showCategory('karyawan')">
                     <span class="us-stat-icon" data-tone="karyawan"><i class="bi bi-person-badge"></i></span>
                     <span class="us-stat-body">
@@ -60,15 +72,21 @@
 
             <nav class="us-tabs" role="tablist" aria-label="Kategori pengguna">
                 <button type="button" class="us-tab is-active" role="tab" id="uscat-all" data-cat="all" aria-selected="true" onclick="showCategory('all')">Semua <span class="us-chip-n" data-count="all">0</span></button>
-<?php if (!$___ops): ?>
+<?php if ($___see['admin']): ?>
                 <button type="button" class="us-tab" role="tab" id="uscat-admin" data-cat="admin" aria-selected="false" tabindex="-1" onclick="showCategory('admin')">Admin <span class="us-chip-n" data-count="admin">0</span></button>
 <?php endif; ?>
+<?php if ($___see['instruktur']): ?>
                 <button type="button" class="us-tab" role="tab" id="uscat-instruktur" data-cat="instruktur" aria-selected="false" tabindex="-1" onclick="showCategory('instruktur')">Tentor <span class="us-chip-n" data-count="instruktur">0</span></button>
+<?php endif; ?>
+<?php if ($___see['peserta']): ?>
                 <button type="button" class="us-tab" role="tab" id="uscat-peserta" data-cat="peserta" aria-selected="false" tabindex="-1" onclick="showCategory('peserta')">Siswa <span class="us-chip-n" data-count="peserta">0</span></button>
-<?php if (!$___ops): ?>
+<?php endif; ?>
+<?php if ($___see['karyawan']): ?>
                 <button type="button" class="us-tab" role="tab" id="uscat-karyawan" data-cat="karyawan" aria-selected="false" tabindex="-1" onclick="showCategory('karyawan')">Karyawan <span class="us-chip-n" data-count="karyawan">0</span></button>
 <?php endif; ?>
+<?php if ($___see['peserta']): ?>
                 <button type="button" class="us-tab" role="tab" id="uscat-pendaftar" data-cat="pendaftar" aria-selected="false" tabindex="-1" onclick="showCategory('pendaftar')">Pendaftar <span class="us-chip-n us-chip-n-alert" id="usRegNewCount" hidden>0</span></button>
+<?php endif; ?>
             </nav>
 
             <!-- ====== Daftar akun ====== -->
@@ -180,7 +198,7 @@
                 </button>
             </div>
             <div class="dg-modal-body dg-modal-stack">
-<?php if (!$___ops): ?>
+<?php if ($___see['admin']): ?>
                 <button type="button" class="user-role-choice" onclick="chooseUserRole('admin')">
                     <span class="user-role-choice-icon" data-tone="admin">
                         <i class="bi bi-shield-lock"></i>
@@ -192,6 +210,7 @@
                     <i class="bi bi-chevron-right user-role-choice-go"></i>
                 </button>
 <?php endif; ?>
+<?php if ($___may('users_tentor', 'create')): ?>
                 <button type="button" class="user-role-choice" onclick="chooseUserRole('instruktur')">
                     <span class="user-role-choice-icon" data-tone="tentor">
                         <i class="bi bi-easel"></i>
@@ -202,6 +221,8 @@
                     </span>
                     <i class="bi bi-chevron-right user-role-choice-go"></i>
                 </button>
+<?php endif; ?>
+<?php if ($___may('users_peserta', 'create')): ?>
                 <button type="button" class="user-role-choice" onclick="chooseUserRole('peserta')">
                     <span class="user-role-choice-icon" data-tone="peserta">
                         <i class="bi bi-mortarboard"></i>
@@ -212,7 +233,8 @@
                     </span>
                     <i class="bi bi-chevron-right user-role-choice-go"></i>
                 </button>
-<?php if (!$___ops): ?>
+<?php endif; ?>
+<?php if ($___may('users_karyawan', 'create')): ?>
                 <button type="button" class="user-role-choice" onclick="chooseUserRole('karyawan')">
                     <span class="user-role-choice-icon" data-tone="karyawan">
                         <i class="bi bi-person-badge"></i>
@@ -253,12 +275,16 @@
                 <div class="form-group">
                     <label class="form-label">Role *</label>
                     <select id="userRole" class="form-input" onchange="syncDivisionField()">
+<?php if ($___see['peserta']): ?>
                         <option value="peserta">Peserta</option>
-<?php if (!$___ops): ?>
+<?php endif; ?>
+<?php if ($___see['karyawan']): ?>
                         <option value="karyawan">Karyawan</option>
 <?php endif; ?>
+<?php if ($___see['instruktur']): ?>
                         <option value="instruktur">Tentor</option>
-<?php if (!$___ops): ?>
+<?php endif; ?>
+<?php if ($___see['admin']): ?>
                         <option value="admin">Admin</option>
 <?php endif; ?>
                     </select>

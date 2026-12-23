@@ -766,7 +766,7 @@ function elips_certificate_pickup_photo_send(int $id): void
     };
     $user = elips_session_user();
     if (!$user || $user['status'] !== 'aktif') $deny(403);
-    $isStaff = $user['role'] === 'admin' || ($user['role'] === 'karyawan' && ($user['division'] ?? '') === 'operasional');
+    $isStaff = $user['role'] === 'admin' || ($user['role'] === 'karyawan' && elips_access_granted());
     if (!$isStaff) $deny(403);
     elips_ensure_cert_schema();
     $row = elips_cert_row($id);
@@ -803,7 +803,7 @@ function elips_certificate_file_send(int $id, string $format, string $side): voi
     if (!$row || $row['status'] !== 'publish' || empty($row['public_token'])) {
         $deny(404);
     }
-    $isStaff = $user['role'] === 'admin' || ($user['role'] === 'karyawan' && ($user['division'] ?? '') === 'operasional');
+    $isStaff = $user['role'] === 'admin' || ($user['role'] === 'karyawan' && elips_access_granted());
     if (!$isStaff && !($user['role'] === 'peserta' && (int) $user['id'] === (int) $row['student_id'])) {
         $deny(403);
     }

@@ -2,13 +2,12 @@
 require_once __DIR__ . '/../../includes/bootstrap.php';
 $page = [
     'page_script' => 'employee/marketing/clients',
-    'roles' => ['karyawan'],
-    'divisions' => ['marketing'],
+    'roles' => ['karyawan'], 'feature' => 'marketing_clients',
     'area' => 'employee',
     'title' => 'Clients Marketing - ELIPS LMS',
     'scripts' => ['@crud', 'crud-marketing', 'ui', 'employee/shared/common', 'employee/marketing/clients'],
     'navbar' => 'none',
-    'sidebar' => 'employee-marketing',
+    'sidebar' => 'admin',
     'body_class' => 'dash-glass',
     'css' => ['dashboard-glass'],
     'head_extra' => '<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@700;800&display=swap" rel="stylesheet">',
@@ -101,10 +100,6 @@ layout('app', $page);
         </main>
     </div>
 
-    <button class="dashboard-sidebar-toggle" id="clientSidebarToggle" type="button" aria-label="Buka menu">
-        <i class="bi bi-list"></i>
-    </button>
-    <div class="dashboard-sidebar-backdrop" id="clientSidebarBackdrop"></div>
 
     <!-- Modal Client -->
     <div class="attendance-modal" id="clientModal" style="display: none;">
