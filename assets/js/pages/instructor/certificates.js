@@ -108,8 +108,8 @@ function renderCertificates(certificates) {
             '<td>' + (isDraft
                 ? '<span class="table-course-meta"><i class="bi bi-lock"></i> Menunggu persetujuan Admin</span>'
                 : '<div class="tg-actions">' +
-                  '<a href="../certificate-view.php?no=' + no + '" class="btn btn-ghost tg-btn-sm"><i class="bi bi-eye"></i> Lihat</a>' +
-                  '<a href="../verify-certificate.php?no=' + no + '" class="btn btn-ghost tg-btn-sm" title="Verifikasi" aria-label="Verifikasi"><i class="bi bi-patch-check"></i></a>' +
+                  '<a href="../certificate-view?no=' + no + '" class="btn btn-ghost tg-btn-sm"><i class="bi bi-eye"></i> Lihat</a>' +
+                  '<a href="../verify-certificate?no=' + no + '" class="btn btn-ghost tg-btn-sm" title="Verifikasi" aria-label="Verifikasi"><i class="bi bi-patch-check"></i></a>' +
                   '</div>') + '</td>'
         ].join('');
         tbody.appendChild(tr);

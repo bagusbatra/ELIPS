@@ -33,7 +33,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
     const student = ELIPS.getCurrentUser();
     if (!student) {
-        window.location.href = '../login.php';
+        window.location.href = '../login';
         return;
     }
 
@@ -114,10 +114,10 @@ function renderCourseRows() {
         } else {
             const learnLabel = item.isComplete ? 'Lihat Materi' : (progress.completed > 0 ? 'Lanjutkan' : 'Mulai');
             const learnIcon = item.isComplete ? 'bi-journal-check' : 'bi-play-fill';
-            action = '<a href="../learning.php?id=' + course.id + '" class="btn ' + (item.isComplete ? 'btn-ghost' : 'btn-primary') + '"><i class="bi ' + learnIcon + '"></i> ' + learnLabel + '</a>' +
-                '<a href="../course-detail.php?id=' + course.id + '" class="btn btn-ghost" title="Detail Kursus" aria-label="Detail Kursus"><i class="bi bi-info-circle"></i></a>' +
+            action = '<a href="../learning?id=' + course.id + '" class="btn ' + (item.isComplete ? 'btn-ghost' : 'btn-primary') + '"><i class="bi ' + learnIcon + '"></i> ' + learnLabel + '</a>' +
+                '<a href="../course-detail?id=' + course.id + '" class="btn btn-ghost" title="Detail Kursus" aria-label="Detail Kursus"><i class="bi bi-info-circle"></i></a>' +
                 (certificate && certificate.status === 'publish'
-                    ? '<a href="../certificate-view.php?no=' + encodeURIComponent(certificate.certificateNumber) + '" class="btn btn-ghost" title="Lihat Sertifikat" aria-label="Lihat Sertifikat"><i class="bi bi-award"></i></a>'
+                    ? '<a href="../certificate-view?no=' + encodeURIComponent(certificate.certificateNumber) + '" class="btn btn-ghost" title="Lihat Sertifikat" aria-label="Lihat Sertifikat"><i class="bi bi-award"></i></a>'
                     : '');
         }
 

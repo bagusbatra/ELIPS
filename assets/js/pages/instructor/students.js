@@ -116,7 +116,7 @@ function renderInstructorStudents() {
         if (certificate) {
             certificateCell = certificate.status === 'publish'
                 ? '<span class="badge badge-success"><i class="bi bi-patch-check-fill"></i> Terbit</span>' +
-                  '<div style="margin-top: 0.25rem;"><a href="../certificate-view.php?no=' + encodeURIComponent(certificate.certificateNumber) + '" class="table-course-meta" style="color: var(--primary);">Lihat sertifikat</a></div>'
+                  '<div style="margin-top: 0.25rem;"><a href="../certificate-view?no=' + encodeURIComponent(certificate.certificateNumber) + '" class="table-course-meta" style="color: var(--primary);">Lihat sertifikat</a></div>'
                 : '<span class="badge badge-warning"><i class="bi bi-hourglass-split"></i> Draft</span>' +
                   '<div class="table-course-meta">Menunggu Admin</div>';
         }

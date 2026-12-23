@@ -55,7 +55,7 @@ layout('app', $page);
             <div id="certLockNotice" class="sct-lock" role="status" style="display: none;">
                 <i class="bi bi-lock-fill"></i>
                 <span class="sct-lock-text">Sertifikat untuk program yang tagihannya belum lunas terkunci: <strong id="certLockCourses"></strong>. Selesaikan pembayaran di Dashboard agar sertifikat dapat diterbitkan dan dibuka.</span>
-                <a href="<?= url('student/dashboard.php') ?>#billingSection" class="btn btn-ghost"><i class="bi bi-receipt"></i> Buka tagihan</a>
+                <a href="<?= url('student/dashboard') ?>#billingSection" class="btn btn-ghost"><i class="bi bi-receipt"></i> Buka tagihan</a>
             </div>
 
             <section id="certHero" class="sct-hero" style="display: none;" aria-label="Sertifikat terbaru"></section>
@@ -77,7 +77,7 @@ layout('app', $page);
                             <i class="bi bi-arrow-clockwise"></i>
                             Muat Ulang
                         </button>
-                        <a href="<?= url('student/courses.php') ?>" class="btn btn-primary">
+                        <a href="<?= url('student/courses') ?>" class="btn btn-primary">
                             <i class="bi bi-journal-bookmark"></i>
                             Lihat Kursus Saya
                         </a>

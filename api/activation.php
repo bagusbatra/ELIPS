@@ -501,7 +501,7 @@ function elips_action_activation_complete(array $p): array
     return elips_ok('Akun aktif. Selamat datang!', [
         'user' => elips_serialize_user($fresh),
         'invoiceId' => $invoiceId,
-        'redirect' => 'student/dashboard.php',
+        'redirect' => 'student/dashboard',
     ]);
 }
 
@@ -595,7 +595,7 @@ function elips_action_password_reset_issue(array $p): array
     elips_db()->prepare("UPDATE password_reset_requests SET status = 'sent', handled_by = ?, handled_at = UTC_TIMESTAMP() WHERE id = ?")
         ->execute([(int) $actor['id'], $requestId]);
 
-    $link = elips_public_base_url() . '/reset-password.php?token=' . $issued['token'];
+    $link = elips_public_base_url() . '/reset-password?token=' . $issued['token'];
     $message = 'Halo ' . $req['name'] . ', ini link untuk membuat sandi baru akun ELIPS LMS kamu:' . "\n" . $link
         . "\n\nLink berlaku " . ELIPS_RESET_TOKEN_HOURS . ' jam dan hanya bisa dipakai sekali.';
     $phone = (string) ($req['phone_norm'] ?? '');

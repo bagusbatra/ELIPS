@@ -8,7 +8,7 @@
                     <h1 class="dashboard-title">Jadwal Shift</h1>
                     <p class="dashboard-subtitle">Tempatkan karyawan mana pun di cabang mana pun. Setiap tanggal di setiap cabang wajib punya minimal satu karyawan Pagi dan satu karyawan Sore (malam). Daftar cabang mengikuti Pengaturan.</p>
                 </div>
-                <a class="btn btn-outline" href="settings.php"><i class="bi bi-building-gear"></i> Kelola cabang</a>
+                <a class="btn btn-outline" href="settings"><i class="bi bi-building-gear"></i> Kelola cabang</a>
             </div>
 
             <section class="dashboard-section us-card rp-bar" aria-label="Pengaturan jadwal">

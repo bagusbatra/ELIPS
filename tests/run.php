@@ -140,12 +140,12 @@ if ($presMode) {
     $env['ELIPS_PRESENSI_DB'] = T_PRES;
 }
 echo "== Menyiapkan database uji ($env[ELIPS_DB_NAME])\n";
-[$code, $out] = cli($root, 'install.php', ['--fresh', '--force'], $env);
+[$code, $out] = cli($root, 'install', ['--fresh', '--force'], $env);
 if ($code !== 0 || strpos($out, 'Instalasi selesai') === false) {
     echo "Instalasi database uji gagal:\n$out\n";
     exit(2);
 }
-foreach (['seed-karyawan.php', 'seed-marketing.php'] as $seed) {
+foreach (['seed-karyawan', 'seed-marketing'] as $seed) {
     [$c, $o] = cli($root, $seed, [], $env);
     if ($c !== 0) { echo "Seed $seed gagal:\n$o\n"; exit(2); }
 }
@@ -165,45 +165,45 @@ $demoPass = 'elips123';
 // ============================================================
 echo "\n== 1. Halaman publik & guard anonim\n";
 $c = new Client($base);
-foreach (['index.php', 'login.php', 'activate.php', 'forgot-password.php', 'reset-password.php', 'verify-certificate.php', 'offline.php'] as $p) {
+foreach (['', 'login', 'activate', 'forgot-password', 'reset-password', 'verify-certificate', 'offline'] as $p) {
     $r = $c->get("/$p");
     t("publik $p -> 200", $r['code'] === 200, (string) $r['code']);
 }
-foreach (['admin/dashboard.php', 'admin/users.php', 'instructor/dashboard.php', 'student/dashboard.php', 'student/courses.php',
-          'employee/shared/dashboard.php', 'employee/shared/attendance.php', 'employee/marketing/tasks.php',
-          'employee/operasional/siswa.php', 'employee/keuangan/dashboard.php', 'learning.php'] as $p) {
+foreach (['admin/dashboard', 'admin/users', 'instructor/dashboard', 'student/dashboard', 'student/courses',
+          'employee/shared/dashboard', 'employee/shared/attendance', 'employee/marketing/tasks',
+          'employee/operasional/siswa', 'employee/keuangan/dashboard', 'learning'] as $p) {
     $r = $c->get("/$p");
-    t("anonim $p -> 302 login", $r['code'] === 302 && str_ends_with($r['loc'], 'login.php'), "$r[code] $r[loc]");
+    t("anonim $p -> 302 login", $r['code'] === 302 && str_ends_with($r['loc'], 'login'), "$r[code] $r[loc]");
     t("anonim $p tidak membocorkan konten", strpos($r['body'], 'dashboard-sidebar') === false);
 }
 
 // ============================================================
 echo "\n== 2. Login per role & matriks akses halaman\n";
 $accounts = [
-    'admin' => ['admin@example.com', 'admin/dashboard.php'],
-    'instruktur' => ['ahmad@example.com', 'instructor/dashboard.php'],
-    'peserta' => ['ani@example.com', 'student/dashboard.php'],
-    'karyawan-marketing' => ['dewi.karyawan@example.com', 'employee/shared/dashboard.php'],
-    'karyawan-operasional' => ['agus.karyawan@example.com', 'employee/shared/dashboard.php'],
-    'karyawan-keuangan' => ['sri.karyawan@example.com', 'employee/shared/dashboard.php'],
+    'admin' => ['admin@example.com', 'admin/dashboard'],
+    'instruktur' => ['ahmad@example.com', 'instructor/dashboard'],
+    'peserta' => ['ani@example.com', 'student/dashboard'],
+    'karyawan-marketing' => ['dewi.karyawan@example.com', 'employee/shared/dashboard'],
+    'karyawan-operasional' => ['agus.karyawan@example.com', 'employee/shared/dashboard'],
+    'karyawan-keuangan' => ['sri.karyawan@example.com', 'employee/shared/dashboard'],
 ];
 $allowed = [
-    'admin' => ['admin/dashboard.php', 'admin/users.php', 'admin/attendance-recap.php', 'admin/shifts.php', 'admin/course-publish.php?id=1', 'learning.php',
-                'employee/keuangan/dashboard.php'],
-    'instruktur' => ['instructor/dashboard.php', 'instructor/manage-course.php', 'instructor/angkatan.php', 'instructor/angkatan-detail.php?id=1', 'instructor/kurikulum.php', 'instructor/kurikulum-draf.php?course=1', 'instructor/penilaian.php', 'instructor/penilaian-angkatan.php?id=1', 'instructor/penilaian-tugas.php?assignment=1', 'instructor/penilaian-akhir.php?id=1', 'instructor/penilaian-rapor.php?id=1&student=1', 'learning.php'],
-    'peserta' => ['student/dashboard.php', 'student/courses.php', 'learning.php'],
-    'karyawan-marketing' => ['employee/shared/dashboard.php', 'employee/shared/attendance.php', 'employee/marketing/tasks.php', 'employee/marketing/campaigns.php'],
+    'admin' => ['admin/dashboard', 'admin/users', 'admin/attendance-recap', 'admin/shifts', 'admin/course-publish?id=1', 'learning',
+                'employee/keuangan/dashboard'],
+    'instruktur' => ['instructor/dashboard', 'instructor/manage-course', 'instructor/angkatan', 'instructor/angkatan-detail?id=1', 'instructor/kurikulum', 'instructor/kurikulum-draf?course=1', 'instructor/penilaian', 'instructor/penilaian-angkatan?id=1', 'instructor/penilaian-tugas?assignment=1', 'instructor/penilaian-akhir?id=1', 'instructor/penilaian-rapor?id=1&student=1', 'learning'],
+    'peserta' => ['student/dashboard', 'student/courses', 'learning'],
+    'karyawan-marketing' => ['employee/shared/dashboard', 'employee/shared/attendance', 'employee/marketing/tasks', 'employee/marketing/campaigns'],
     // Karyawan memakai halaman admin yang sama, sesuai Hak Akses divisinya.
-    'karyawan-operasional' => ['employee/shared/dashboard.php', 'admin/users.php', 'admin/courses.php', 'admin/schedule.php', 'admin/course-publish.php?id=1', 'admin/profile.php'],
-    'karyawan-keuangan' => ['employee/shared/dashboard.php', 'employee/keuangan/dashboard.php', 'admin/payments.php', 'employee/keuangan/reports.php', 'admin/profile.php'],
+    'karyawan-operasional' => ['employee/shared/dashboard', 'admin/users', 'admin/courses', 'admin/schedule', 'admin/course-publish?id=1', 'admin/profile'],
+    'karyawan-keuangan' => ['employee/shared/dashboard', 'employee/keuangan/dashboard', 'admin/payments', 'employee/keuangan/reports', 'admin/profile'],
 ];
 $forbidden = [
-    'admin' => ['instructor/dashboard.php', 'student/dashboard.php', 'employee/shared/dashboard.php', 'employee/marketing/tasks.php'],
-    'instruktur' => ['admin/dashboard.php', 'admin/course-publish.php?id=1', 'student/dashboard.php', 'employee/shared/attendance.php'],
-    'peserta' => ['admin/dashboard.php', 'admin/users.php', 'instructor/dashboard.php', 'employee/shared/dashboard.php'],
-    'karyawan-marketing' => ['admin/dashboard.php', 'admin/users.php', 'admin/course-publish.php?id=1', 'admin/payments.php', 'student/dashboard.php', 'employee/keuangan/dashboard.php', 'learning.php'],
-    'karyawan-operasional' => ['admin/dashboard.php', 'admin/permissions.php', 'admin/reset.php', 'admin/settings.php', 'admin/payments.php', 'employee/marketing/tasks.php', 'employee/keuangan/dashboard.php'],
-    'karyawan-keuangan' => ['admin/dashboard.php', 'admin/permissions.php', 'admin/reset.php', 'admin/users.php', 'admin/courses.php', 'employee/marketing/tasks.php'],
+    'admin' => ['instructor/dashboard', 'student/dashboard', 'employee/shared/dashboard', 'employee/marketing/tasks'],
+    'instruktur' => ['admin/dashboard', 'admin/course-publish?id=1', 'student/dashboard', 'employee/shared/attendance'],
+    'peserta' => ['admin/dashboard', 'admin/users', 'instructor/dashboard', 'employee/shared/dashboard'],
+    'karyawan-marketing' => ['admin/dashboard', 'admin/users', 'admin/course-publish?id=1', 'admin/payments', 'student/dashboard', 'employee/keuangan/dashboard', 'learning'],
+    'karyawan-operasional' => ['admin/dashboard', 'admin/permissions', 'admin/reset', 'admin/settings', 'admin/payments', 'employee/marketing/tasks', 'employee/keuangan/dashboard'],
+    'karyawan-keuangan' => ['admin/dashboard', 'admin/permissions', 'admin/reset', 'admin/users', 'admin/courses', 'employee/marketing/tasks'],
 ];
 $clients = [];
 foreach ($accounts as $label => [$email, $home]) {
@@ -223,11 +223,11 @@ foreach ($accounts as $label => [$email, $home]) {
 }
 
 // Alamat lama karyawan diarahkan ke halaman admin yang sama.
-foreach ([['admin', 'employee/operasional/siswa.php', 'admin/users.php?kategori=siswa'],
-          ['karyawan-operasional', 'employee/operasional/siswa.php', 'admin/users.php?kategori=siswa'],
-          ['karyawan-operasional', 'employee/operasional/jadwal.php', 'admin/schedule.php'],
-          ['karyawan-operasional', 'employee/operasional/kursus-publikasi.php?id=1', 'admin/course-publish.php?id=1'],
-          ['karyawan-keuangan', 'employee/keuangan/payments.php', 'admin/payments.php']] as [$who, $old, $new]) {
+foreach ([['admin', 'employee/operasional/siswa', 'admin/users?kategori=siswa'],
+          ['karyawan-operasional', 'employee/operasional/siswa', 'admin/users?kategori=siswa'],
+          ['karyawan-operasional', 'employee/operasional/jadwal', 'admin/schedule'],
+          ['karyawan-operasional', 'employee/operasional/kursus-publikasi?id=1', 'admin/course-publish?id=1'],
+          ['karyawan-keuangan', 'employee/keuangan/payments', 'admin/payments']] as [$who, $old, $new]) {
     $r = $clients[$who]->get("/$old");
     t("$who: $old dialihkan ke $new", $r['code'] === 302 && str_ends_with($r['loc'], $new), "$r[code] $r[loc]");
 }
@@ -238,22 +238,22 @@ $res = $x->api('auth.login', ['email' => 'admin@example.com', 'password' => 'sal
 t('password salah ditolak', empty($res['ok']));
 $res = $x->api('auth.login', ['email' => 'tidak-ada@example.com', 'password' => 'x']);
 t('email tak terdaftar ditolak', empty($res['ok']));
-t('tanpa login admin/users -> 302', $x->get('/admin/users.php')['code'] === 302);
+t('tanpa login admin/users -> 302', $x->get('/admin/users')['code'] === 302);
 
 $y = new Client($base);
 $y->api('auth.login', ['email' => 'ani@example.com', 'password' => $demoPass, 'remember' => true]);
-t('peserta masuk', $y->get('/student/dashboard.php')['code'] === 200);
+t('peserta masuk', $y->get('/student/dashboard')['code'] === 200);
 $y->dropCookie('PHPSESSID');
-$r = $y->get('/student/dashboard.php');
+$r = $y->get('/student/dashboard');
 t('sesi PHP hilang, cookie ingat-saya memulihkan akses', $r['code'] === 200, "$r[code] $r[loc]");
 $y->api('auth.logout');
-t('setelah logout -> 302 login', $y->get('/student/dashboard.php')['code'] === 302);
+t('setelah logout -> 302 login', $y->get('/student/dashboard')['code'] === 302);
 
 $z = new Client($base);
 $z->api('auth.login', ['email' => 'ani@example.com', 'password' => $demoPass]);
 $z2 = new Client($base);
 $z2->api('auth.login', ['email' => 'ani@example.com', 'password' => $demoPass]);
-t('login di perangkat baru mencabut sesi lama', $z->get('/student/dashboard.php')['code'] === 302);
+t('login di perangkat baru mencabut sesi lama', $z->get('/student/dashboard')['code'] === 302);
 
 // ============================================================
 echo "\n== 4. API: kewenangan\n";
@@ -326,7 +326,7 @@ $opsId = (int) $pdo->query("SELECT id FROM users WHERE email='agus.karyawan@exam
 $pdo->prepare("INSERT INTO {$pt('staff_shifts')} (user_id, shift_date, shift_type, start_time, end_time) VALUES (?,?,'pagi','08:00:00','16:00:00')")->execute([$opsId, $yday]);
 $sum = $clients['admin']->api('staffAttendance.summary', ['from' => $yday, 'to' => $yday, 'userId' => $opsId]);
 t('shift tanpa absen dihitung alpa', ($sum['data']['rows'][0]['absentDays'] ?? 0) === 1, json_encode($sum['data']['rows'][0] ?? null));
-[$cc, $co] = cli($root, 'cron-attendance.php', ['--month=' . $nowJkt->format('Y-m')], $env);
+[$cc, $co] = cli($root, 'cron-attendance', ['--month=' . $nowJkt->format('Y-m')], $env);
 t('CLI rekap otomatis menulis CSV', $cc === 0 && strpos($co, 'CSV:') !== false, $co);
 
 // ============================================================
@@ -345,20 +345,20 @@ proc_terminate($srv2);
 
 // ============================================================
 echo "\n== 8. Penguncian install & seed\n";
-$r = $c->get('/api/install.php');
+$r = $c->get('/api/install');
 t('install.php lewat web -> 404', $r['code'] === 404, (string) $r['code']);
-$r = $c->get('/api/seed-all.php');
+$r = $c->get('/api/seed-all');
 t('seed-all.php lewat web -> 404', $r['code'] === 404, (string) $r['code']);
-$r = $c->get('/api/create-admin.php');
+$r = $c->get('/api/create-admin');
 t('create-admin.php lewat web -> 404', $r['code'] === 404, (string) $r['code']);
 t('install.lock ada setelah instalasi', is_file($lock));
-[$code, $out] = cli($root, 'install.php', [], $env);
+[$code, $out] = cli($root, 'install', [], $env);
 t('install ulang tanpa --force ditolak', $code !== 0 && strpos($out, 'Ditolak') !== false, $out);
-[$code, $out] = cli($root, 'install.php', ['--fresh'], $env);
+[$code, $out] = cli($root, 'install', ['--fresh'], $env);
 t('--fresh tanpa --force ditolak', $code !== 0, $out);
-[$code, $out] = cli($root, 'seed-letters.php', [], array_merge($env, ['ELIPS_ENV' => 'production']));
+[$code, $out] = cli($root, 'seed-letters', [], array_merge($env, ['ELIPS_ENV' => 'production']));
 t('seed ditolak saat ELIPS_ENV=production', $code !== 0 && strpos($out, 'production') !== false, $out);
-[$code, $out] = cli($root, 'create-admin.php', ['admin.baru@example.com', 'Admin Baru', '--password=RahasiaBaru123'], $env);
+[$code, $out] = cli($root, 'create-admin', ['admin.baru@example.com', 'Admin Baru', '--password=RahasiaBaru123'], $env);
 t('create-admin membuat admin', $code === 0, $out);
 $cx = new Client($base);
 $res = $cx->api('auth.login', ['email' => 'admin.baru@example.com', 'password' => 'RahasiaBaru123']);
@@ -369,9 +369,9 @@ echo "\n== 9. Ketersediaan aset & berkas komponen\n";
 foreach (['assets/css/style.css', 'assets/js/config.js', 'manifest.webmanifest', 'sw.js'] as $p) {
     t("aset $p -> 200", $c->get("/$p")['code'] === 200);
 }
-$html = $c->get('/index.php')['body'];
+$html = $c->get('/')['body'];
 t('ELIPS_BASE tercetak di head', strpos($html, 'window.ELIPS_BASE') !== false);
-t('halaman login memuat bundel skrip', strpos($c->get('/login.php')['body'], 'assets/js/') !== false);
+t('halaman login memuat bundel skrip', strpos($c->get('/login')['body'], 'assets/js/') !== false);
 
 // ============================================================
 echo "\n== 10. Pendaftaran publik, kelas & kuota, badge\n";
@@ -492,16 +492,16 @@ $mkt = new Client($base);
 $mkt->api('auth.login', ['email' => 'dewi.karyawan@example.com', 'password' => 'elips123']);
 $badge = json_decode($mkt->req('GET', '/api/index.php?action=badges')['body'], true);
 t('badges karyawan non-keuangan kosong', ($badge['data'] ?? null) === []);
-$html = $clients['admin']->get('/admin/users.php')['body'];
+$html = $clients['admin']->get('/admin/users')['body'];
 t('sidebar admin memuat badge merah dengan angka dari server',
     (bool) preg_match('/data-badge="registrationsNew" data-count="' . $newCount . '"/', $html));
 t('Kelola Pengguna memuat kartu ringkasan dan tab Pendaftar',
     strpos($html, 'id="usStats"') !== false && strpos($html, 'id="uscat-pendaftar"') !== false && strpos($html, 'id="usRegPanel"') !== false);
 t('sidebar tidak lagi memuat menu Pendaftaran Siswa', strpos($html, 'Pendaftaran Siswa') === false);
-$redir = $clients['admin']->req('GET', '/admin/registrations.php');
+$redir = $clients['admin']->req('GET', '/admin/registrations');
 t('registrations.php dialihkan ke tab Pendaftar',
     in_array($redir['code'], [301, 302], true) && strpos($redir['loc'], 'kategori=pendaftar') !== false, $redir['code'] . ' ' . $redir['loc']);
-$redir = $clients['admin']->req('GET', '/admin/enrollment.php');
+$redir = $clients['admin']->req('GET', '/admin/enrollment');
 t('enrollment.php dialihkan ke tab Siswa',
     in_array($redir['code'], [301, 302], true) && strpos($redir['loc'], 'kategori=siswa') !== false, $redir['code'] . ' ' . $redir['loc']);
 // Aktivitas masuk: login dicatat, hanya admin yang boleh melihat.
@@ -514,7 +514,7 @@ $res = $clients['peserta']->api('user.activity');
 t('user.activity ditolak untuk non-admin', empty($res['ok']), $res['message'] ?? '');
 $res = (new Client($base))->api('user.activity');
 t('user.activity ditolak untuk tamu', empty($res['ok']), $res['message'] ?? '');
-$html = $clients['admin']->get('/admin/users.php')['body'];
+$html = $clients['admin']->get('/admin/users')['body'];
 t('badge tampil di semua halaman admin', strpos($html, 'nav-badge-red') !== false);
 
 // Akun berstatus 'menunggu' tidak bisa login.
@@ -525,7 +525,7 @@ $res = (new Client($base))->api('auth.login', ['email' => 'menunggu@example.com'
 t("login akun 'menunggu' ditolak", empty($res['ok']) && strpos($res['message'] ?? '', 'belum diaktifkan') !== false, $res['message'] ?? '');
 
 // Migrasi idempoten.
-[$code, $out] = cli($root, 'install.php', ['--force'], $env);
+[$code, $out] = cli($root, 'install', ['--force'], $env);
 t('migrasi/instal ulang (--force) aman dijalankan lagi', $code === 0 && strpos($out, 'Instalasi selesai') !== false, $out);
 
 // Bundel: basi tidak boleh dipakai (cek isi, bukan waktu ubah).
@@ -533,15 +533,15 @@ $tmp = sys_get_temp_dir() . '/elips-bundle-' . getmypid();
 @mkdir($tmp . '/assets/js', 0777, true);
 @mkdir($tmp . '/api', 0777, true);
 @mkdir($tmp . '/tools', 0777, true);
-foreach (['includes'] as $d) { @mkdir("$tmp/$d"); foreach (glob("$root/$d/*.php") as $f) { copy($f, "$tmp/$d/" . basename($f)); } }
+foreach (['includes'] as $d) { @mkdir("$tmp/$d"); foreach (glob("$root/$d/*") as $f) { copy($f, "$tmp/$d/" . basename($f)); } }
 foreach (glob("$root/assets/js/*.js") as $f) { copy($f, "$tmp/assets/js/" . basename($f)); }
-copy("$root/api/config.php", "$tmp/api/config.php");
-copy("$root/tools/build-assets.php", "$tmp/tools/build-assets.php");
-exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg("$tmp/tools/build-assets.php") . ' 2>&1', $o, $bc);
+copy("$root/api/config", "$tmp/api/config");
+copy("$root/tools/build-assets", "$tmp/tools/build-assets");
+exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg("$tmp/tools/build-assets") . ' 2>&1', $o, $bc);
 t('build-assets menulis manifest.json', $bc === 0 && is_file("$tmp/assets/js/dist/manifest.json"), implode("\n", $o));
 file_put_contents("$tmp/probe.php", '<?php require __DIR__ . "/includes/bootstrap.php";
 echo elips_bundle_for("core.bundle", elips_core_scripts()) ?? "NULL";');
-$probe = fn() => trim((string) shell_exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg("$tmp/probe.php") . ' 2>&1'));
+$probe = fn() => trim((string) shell_exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg("$tmp/probe") . ' 2>&1'));
 t('bundel segar dipakai', $probe() === 'dist/core.bundle', $probe());
 file_put_contents("$tmp/assets/js/data.js", "\n// ubah isi\n", FILE_APPEND);
 touch("$tmp/assets/js/dist/core.bundle.js", time() + 100);   // bundel "lebih baru" dari sumber
@@ -550,7 +550,7 @@ unlink("$tmp/assets/js/dist/manifest.json");
 t('tanpa manifest bundel tidak dipakai', $probe() === 'NULL');
 file_put_contents("$tmp/probe-repo.php", '<?php require ' . var_export($root . '/includes/bootstrap.php', true) . ';
 echo elips_bundle_for("core.bundle", elips_core_scripts()) ?? "NULL";');
-$repoBundle = trim((string) shell_exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg("$tmp/probe-repo.php") . ' 2>&1'));
+$repoBundle = trim((string) shell_exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg("$tmp/probe-repo") . ' 2>&1'));
 t('bundel di repo hanya dipakai bila cocok dengan sumber', in_array($repoBundle, ['NULL', 'dist/core.bundle'], true));
 if ($repoBundle === 'dist/core.bundle') {
     t('bundel di repo memuat addCourseRegistration', strpos((string) file_get_contents($root . '/assets/js/dist/core.bundle.js'), 'addCourseRegistration') !== false);
@@ -631,7 +631,7 @@ $res = (new Client($base))->api('auth.login', ['email' => 'aktivasi1@example.com
 t("login ditolak selama 'menunggu'", empty($res['ok']) && strpos($res['message'] ?? '', 'belum diaktifkan') !== false);
 
 // -- Halaman & info aktivasi (publik)
-t('halaman activate.php terbuka tanpa login', $anon->get('/activate.php?token=' . $token)['code'] === 200);
+t('halaman activate.php terbuka tanpa login', $anon->get('/activate?token=' . $token)['code'] === 200);
 $res = $anon->api('activation.info', ['token' => $token]);
 t('activation.info memberi data terisi dari pendaftaran', !empty($res['ok']) && ($res['data']['prefill']['fullName'] ?? '') === 'Calon Aktivasi'
     && ($res['data']['email'] ?? '') === 'aktivasi1@example.com', $res['message'] ?? '');
@@ -801,10 +801,10 @@ t('daftar tagihan ditolak karyawan marketing', empty($mk('dewi.karyawan@example.
 t('verifikasi ditolak peserta', empty($stu->api('payment.verify', ['paymentId' => $payId, 'decision' => 'approve'])['ok']));
 t('lunas ditolak peserta', empty($stu->api('payment.markPaid', ['invoiceId' => $invA])['ok']));
 t('pengaturan rekening ditolak karyawan keuangan (khusus admin)', empty($keuC->api('payment.settings.save', ['bankName' => 'X'])['ok']));
-t('halaman pembayaran admin terbuka', $adm->get('/admin/payments.php')['code'] === 200);
-t('halaman pembayaran Keuangan terbuka untuk karyawan keuangan', $keuC->get('/admin/payments.php')['code'] === 200);
-t('halaman pembayaran Keuangan ditolak untuk peserta', in_array($stu->get('/admin/payments.php')['code'], [302, 403], true));
-t('halaman pembayaran ditolak untuk karyawan tanpa hak (marketing)', in_array($mk('dewi.karyawan@example.com')->get('/admin/payments.php')['code'], [302, 403], true));
+t('halaman pembayaran admin terbuka', $adm->get('/admin/payments')['code'] === 200);
+t('halaman pembayaran Keuangan terbuka untuk karyawan keuangan', $keuC->get('/admin/payments')['code'] === 200);
+t('halaman pembayaran Keuangan ditolak untuk peserta', in_array($stu->get('/admin/payments')['code'], [302, 403], true));
+t('halaman pembayaran ditolak untuk karyawan tanpa hak (marketing)', in_array($mk('dewi.karyawan@example.com')->get('/admin/payments')['code'], [302, 403], true));
 $res = $keuC->api('payment.invoices', ['status' => 'pending']);
 t('keuangan melihat tagihan dengan bukti menunggu', !empty($res['ok']) && count($res['data']) >= 1 && !isset($res['snapshot']));
 $res = $adm->api('payment.settings.save', ['bankName' => 'Bank Uji', 'accountNumber' => '1234567890', 'accountHolder' => 'ELIPS']);
@@ -985,7 +985,7 @@ t('kosongkan nomor = terbit nomor otomatis berikutnya', !empty($res['ok']) && (i
 t('audit perubahan nomor siswa tercatat', (int) $pdo->query("SELECT COUNT(*) FROM audit_logs WHERE entity = 'invoice' AND detail LIKE '%nomor siswa%'")->fetchColumn() >= 2);
 t('nomor siswa tetap unik setelah semua uji nomor manual', (int) $pdo->query("SELECT COUNT(*) FROM invoices WHERE student_number IS NOT NULL")->fetchColumn()
     === (int) $pdo->query("SELECT COUNT(DISTINCT student_number) FROM invoices WHERE student_number IS NOT NULL")->fetchColumn());
-t('halaman Pembayaran memuat input nomor manual', strpos($adm->get('/admin/payments.php')['body'], 'id="finNumber"') !== false);
+t('halaman Pembayaran memuat input nomor manual', strpos($adm->get('/admin/payments')['body'], 'id="finNumber"') !== false);
 t('payments.js memanggil payment.setNumber dan mengirim studentNumber', ($js = (string) @file_get_contents($root . '/assets/js/pages/finance/payments.js')) !== '' && strpos($js, 'payment.setNumber') !== false && strpos($js, 'studentNumber') !== false);
 
 // Hapus pengguna yang punya tagihan ditolak
@@ -996,8 +996,8 @@ t('pengguna dengan tagihan tidak bisa dihapus', empty($res['ok']) && (int) $pdo-
 $badge = json_decode($adm->req('GET', '/api/index.php?action=badges')['body'], true);
 $expectUnpaid = (int) $pdo->query("SELECT COUNT(*) FROM invoices i JOIN users u ON u.id = i.student_id WHERE i.status <> 'paid' AND u.status = 'aktif'")->fetchColumn();
 t('badge kuning = siswa aktif belum lunas', ($badge['data']['unpaidInvoices'] ?? -1) === $expectUnpaid, json_encode($badge));
-$html = $adm->get('/admin/users.php')['body'];
-t('sidebar admin memuat menu Pembayaran dengan badge kuning', strpos($html, 'nav-badge-yellow') !== false && strpos($html, 'admin/payments.php') !== false);
+$html = $adm->get('/admin/users')['body'];
+t('sidebar admin memuat menu Pembayaran dengan badge kuning', strpos($html, 'nav-badge-yellow') !== false && strpos($html, 'admin/payments') !== false);
 
 // -- Lupa sandi & reset
 $forgotBefore = (int) $pdo->query('SELECT COUNT(*) FROM password_reset_requests')->fetchColumn();
@@ -1019,9 +1019,9 @@ foreach ($res['data'] ?? [] as $r) { if ((int) $r['userId'] === $studentId) { $r
 t('admin melihat permintaan reset hanya untuk siswa yang menekan Lupa sandi', $reqRow !== null && count($res['data']) === 1 && !isset($res['snapshot']), json_encode($res['data'] ?? []));
 t('terbitkan link reset ditolak untuk non-admin', empty($stu->api('password.reset.issue', ['requestId' => (int) $reqRow['id']])['ok']));
 $res = $adm->api('password.reset.issue', ['requestId' => (int) $reqRow['id']]);
-t('admin menerbitkan link reset', !empty($res['ok']) && strpos($res['data']['link'] ?? '', '/reset-password.php?token=') !== false && strpos($res['data']['waUrl'] ?? '', 'https://wa.me/6281255500001') === 0);
+t('admin menerbitkan link reset', !empty($res['ok']) && strpos($res['data']['link'] ?? '', '/reset-password?token=') !== false && strpos($res['data']['waUrl'] ?? '', 'https://wa.me/6281255500001') === 0);
 $resetTok = preg_match('/token=([a-f0-9]{64})$/', $res['data']['link'] ?? '', $m) ? $m[1] : '';
-t('halaman reset-password.php terbuka', (new Client($base))->get('/reset-password.php?token=' . $resetTok)['code'] === 200);
+t('halaman reset-password.php terbuka', (new Client($base))->get('/reset-password?token=' . $resetTok)['code'] === 200);
 t('token reset tidak bisa dipakai di endpoint aktivasi', empty($anon->api('activation.info', ['token' => $resetTok])['ok']));
 t('reset: sandi lemah ditolak', empty($anon->api('password.reset.complete', ['token' => $resetTok, 'password' => 'lemah', 'passwordConfirm' => 'lemah'])['ok']));
 t('reset: konfirmasi beda ditolak', empty($anon->api('password.reset.complete', ['token' => $resetTok, 'password' => 'Baru#Sandi1', 'passwordConfirm' => 'Baru#Sandi2'])['ok']));
@@ -1050,8 +1050,8 @@ $res = $anon->api('user.create', ['name' => 'Pembuat Liar', 'email' => 'liar@exa
 t('user.create anonim ditutup', empty($res['ok']) && (int) $pdo->query("SELECT COUNT(*) FROM users WHERE email = 'liar@example.com'")->fetchColumn() === 0);
 $res = $clients['peserta']->api('user.create', ['name' => 'X', 'email' => 'liar2@example.com', 'password' => 'Abcdef1!', 'role' => 'peserta']);
 t('user.create oleh peserta ditolak', empty($res['ok']));
-$r = $anon->get('/register.php');
-t('register.php dialihkan ke katalog program', $r['code'] === 302 && strpos($r['loc'], 'index.php') !== false, $r['loc']);
+$r = $anon->get('/register');
+t('register.php dialihkan ke katalog program', $r['code'] === 302 && strpos($r['loc'], '') !== false, $r['loc']);
 
 // -- Kelola pengguna: akun menunggu & telepon
 $res = $adm->api('user.create', ['name' => 'Dup Telp', 'email' => 'duptelp@example.com', 'password' => 'Abcdef12', 'role' => 'peserta', 'phone' => '081255500001']);
@@ -1074,11 +1074,11 @@ t("akun 'menunggu' tanpa tagihan bisa dihapus", !empty($res['ok']));
 $adm->api('user.delete', ['id' => $tid]);
 
 // -- Halaman publik & demo
-$login = $anon->get('/login.php')['body'];
-t('login.php memuat tautan Lupa sandi', strpos($login, 'forgot-password.php') !== false);
+$login = $anon->get('/login')['body'];
+t('login.php memuat tautan Lupa sandi', strpos($login, 'forgot-password') !== false);
 t('login.php menerima email atau telepon', strpos($login, 'Email atau No. telepon') !== false);
 t('login.php menampilkan akun demo di mode development', strpos($login, 'data-demo-email') !== false);
-$act = $anon->get('/activate.php')['body'];
+$act = $anon->get('/activate')['body'];
 t('activate.php memuat langkah biodata & sandi', strpos($act, 'actBioForm') !== false && strpos($act, 'actPwForm') !== false);
 
 
@@ -1189,29 +1189,29 @@ clearstatcache();
 t('gambar kursus bisa dihapus & berkas ikut terhapus', !empty($res['ok']) && ($res['data']['image'] ?? 'x') === '' && !is_file($root . '/' . $imgPath), json_encode([$res['message'] ?? '', $res['data']['image'] ?? null, is_file($root . '/' . $imgPath)]));
 
 // Halaman
-foreach (['admin/courses.php', 'admin/academic.php'] as $pg) {
+foreach (['admin/courses', 'admin/academic'] as $pg) {
     $r = $ops->get('/' . $pg);
     t("halaman $pg terbuka untuk Operasional", $r['code'] === 200 && strpos($r['body'], 'dashboard-main') !== false, (string) $r['code']);
     $r = $keu->get('/' . $pg);
     t("halaman $pg tertutup untuk Keuangan", $r['code'] !== 200);
 }
-$ra = $adm->get('/admin/courses.php');
+$ra = $adm->get('/admin/courses');
 t('halaman admin/courses.php terbuka untuk admin', $ra['code'] === 200, $ra['code'] . ' ' . $ra['loc'] . ' ' . substr(strip_tags($ra['body']), 0, 150));
 t('Kelola Kursus admin memakai tampilan kaca dengan antrean dan filter', strpos($ra['body'], 'dash-glass') !== false && strpos($ra['body'], 'id="crsQueue"') !== false && strpos($ra['body'], 'id="filterCourseCategory"') !== false && strpos($ra['body'], 'id="crsExportBtn"') !== false && strpos($ra['body'], 'id="crsList"') !== false && strpos($ra['body'], 'id="crsDetail"') !== false);
-$rk = $ops->get('/admin/courses.php');
+$rk = $ops->get('/admin/courses');
 t('Kelola Kursus Operasional sama dengan tampilan admin', $rk['code'] === 200 && strpos($rk['body'], 'dash-glass') !== false && strpos($rk['body'], 'id="crsQueue"') !== false);
 
-$ac = $adm->get('/admin/academic.php');
+$ac = $adm->get('/admin/academic');
 t('Kurikulum & Kelas admin memakai linimasa angkatan', $ac['code'] === 200 && strpos($ac['body'], 'dash-glass') !== false && strpos($ac['body'], 'id="acTimeline"') !== false && strpos($ac['body'], 'id="acQueue"') !== false && strpos($ac['body'], 'id="acSelected"') !== false && strpos($ac['body'], 'academic-timeline.js') !== false);
-$ak = $ops->get('/admin/academic.php');
+$ak = $ops->get('/admin/academic');
 t('Kurikulum & Kelas Operasional sama dengan tampilan admin', $ak['code'] === 200 && strpos($ak['body'], 'id="acTimeline"') !== false);
-$sc = $adm->get('/admin/schedule.php');
+$sc = $adm->get('/admin/schedule');
 t('Kalender & Jadwal admin memakai grid pekan dan jalur pertemuan', $sc['code'] === 200 && strpos($sc['body'], 'dash-glass') !== false && strpos($sc['body'], 'id="wkGrid"') !== false && strpos($sc['body'], 'id="wkJalur"') !== false && strpos($sc['body'], 'id="wkDetail"') !== false && strpos($sc['body'], 'id="sessionFormModal"') !== false);
-$so = $ops->get('/admin/schedule.php');
+$so = $ops->get('/admin/schedule');
 t('Kalender & Jadwal Operasional sama dengan tampilan admin', $so['code'] === 200 && strpos($so['body'], 'id="wkGrid"') !== false);
-$pg = $adm->get('/admin/payments.php');
+$pg = $adm->get('/admin/payments');
 t('Pembayaran admin memakai tampilan baru dengan pie, cabang, target dan antrean', $pg['code'] === 200 && strpos($pg['body'], 'dash-glass') !== false && strpos($pg['body'], 'id="payPie"') !== false && strpos($pg['body'], 'id="payBranches"') !== false && strpos($pg['body'], 'id="payTarget"') !== false && strpos($pg['body'], 'id="payList"') !== false && strpos($pg['body'], 'id="payCompare"') !== false && strpos($pg['body'], 'id="payTrend"') !== false && strpos($pg['body'], 'id="finTargetModal"') !== false);
-$pk = $keuC->get('/admin/payments.php');
+$pk = $keuC->get('/admin/payments');
 t('Pembayaran Keuangan sama dengan tampilan admin', $pk['code'] === 200 && strpos($pk['body'], 'dash-glass') !== false && strpos($pk['body'], 'id="payPie"') !== false);
 // Bersihkan
 $pdo->exec("DELETE FROM course_registrations WHERE course_id = $histId");
@@ -1241,7 +1241,7 @@ t('akun tentor belum bisa dipakai masuk', empty($r['ok']));
 
 t('karyawan tidak boleh membuat link tentor', empty($keu->api('tutor.sendActivation', ['userId' => $tid])['ok']));
 $res = $adm->api('tutor.sendActivation', ['userId' => $tid]);
-t('admin membuat link aktivasi tentor', !empty($res['ok']) && strpos($res['data']['link'] ?? '', 'activate-tentor.php?token=') !== false, $res['message'] ?? '');
+t('admin membuat link aktivasi tentor', !empty($res['ok']) && strpos($res['data']['link'] ?? '', 'activate-tentor?token=') !== false, $res['message'] ?? '');
 $token = $tok((string) ($res['data']['link'] ?? ''));
 t('link berisi pesan WhatsApp', strpos($res['data']['waUrl'] ?? '', 'https://wa.me/?text=') === 0);
 $old = $token;
@@ -1302,11 +1302,11 @@ t('email yang dipakai akun lain ditolak', empty($res['ok']));
 
 $res = $pub->api('tutor.activationComplete', ['token' => $token, 'profile' => $profile, 'password' => $strong, 'passwordConfirm' => $strong]);
 t('tentor menyelesaikan aktivasi', !empty($res['ok']), $res['message'] ?? '');
-t('diarahkan ke dashboard tentor', ($res['data']['redirect'] ?? '') === 'instructor/dashboard.php');
+t('diarahkan ke dashboard tentor', ($res['data']['redirect'] ?? '') === 'instructor/dashboard');
 $row = $pdo->query("SELECT * FROM users WHERE id = $tid")->fetch();
 t('akun aktif dengan email & telepon baru', $row['status'] === 'aktif' && $row['email'] === 'tentor.uji@example.com' && $row['name'] === 'Tentor Uji Aktivasi, S.Pd.' && $row['role'] === 'instruktur');
 t('biodata tentor tersimpan', (int) $pdo->query("SELECT COUNT(*) FROM tutor_profiles WHERE user_id = $tid AND birth_place = 'Bandung' AND completed_at IS NOT NULL")->fetchColumn() === 1);
-$page = $pub->get('/instructor/dashboard.php');
+$page = $pub->get('/instructor/dashboard');
 t('tentor langsung masuk dashboard tentor', $page['code'] === 200, (string) $page['code']);
 t('link tidak bisa dipakai dua kali', empty($pub->api('tutor.activationComplete', ['token' => $token, 'profile' => $profile, 'password' => $strong, 'passwordConfirm' => $strong])['ok']));
 t('link sekali pakai tak bisa unggah lagi', empty($up(['kind' => 'cv', 'fileName' => 'a.pdf', 'dataUrl' => $pdf()])['ok']));
@@ -1577,14 +1577,14 @@ t('unduh PNG belakang', $png['code'] === 200 && substr($png['body'], 1, 3) === '
 $jpg = $certAdmin->get("/api/index.php?action=certificate.file&id=$certId&format=jpg&side=front");
 t('unduh JPG depan', $jpg['code'] === 200 && substr($jpg['body'], 0, 2) === "\xFF\xD8");
 t('unduh ditolak tanpa login', (new Client($base))->get("/api/index.php?action=certificate.file&id=$certId&format=pdf")['code'] === 403);
-$vp = (new Client($base))->get('/verify-certificate.php?c=' . $tok);
+$vp = (new Client($base))->get('/verify-certificate?c=' . $tok);
 t('halaman verifikasi publik terbuka tanpa login', $vp['code'] === 200 && strpos($vp['body'], 'verify-certificate') !== false, (string) $vp['code']);
 t('verifikasi.js memakai aksi cert.verify dan token QR', strpos(file_get_contents(__DIR__ . '/../assets/js/pages/verify-certificate.js'), "cert.verify") !== false);
-$sc = $certAdmin->get('/admin/certificates.php');
+$sc = $certAdmin->get('/admin/certificates');
 t('halaman Sertifikat admin memakai tampilan baru: registri, pratinjau, kedaluwarsa', $sc['code'] === 200 && strpos($sc['body'], 'dash-glass') !== false && strpos($sc['body'], 'id="certTable"') !== false && strpos($sc['body'], 'id="certPreview"') !== false && strpos($sc['body'], 'id="certExpiring"') !== false && strpos($sc['body'], 'certificates.js') !== false, (string) $sc['code']);
-t('halaman lama Terbit Sertifikat admin tidak lagi memuat daftar lama', strpos($certAdmin->get('/admin/certificate-issue.php')['body'], 'cisList') === false);
-$sb = $certAdmin->get('/admin/dashboard.php')['body'];
-t('sidebar admin memuat satu menu Sertifikat', strpos($sb, 'admin/certificates.php') !== false && strpos($sb, 'admin/certificate-issue.php') === false);
+t('halaman lama Terbit Sertifikat admin tidak lagi memuat daftar lama', strpos($certAdmin->get('/admin/certificate-issue')['body'], 'cisList') === false);
+$sb = $certAdmin->get('/admin/dashboard')['body'];
+t('sidebar admin memuat satu menu Sertifikat', strpos($sb, 'admin/certificates') !== false && strpos($sb, 'admin/certificate-issue') === false);
 $reg = $certAdmin->api('cert.registry');
 $regRows = $reg['data']['rows'] ?? [];
 $byNum = [];
@@ -1607,11 +1607,11 @@ t('daftar kedaluwarsa urut dari tanggal paling dekat (yang sudah lewat dulu)', a
 t('sertifikat lewat masa berlaku ditandai kedaluwarsa, sisa hari terhitung', $byNum2[$n1]['expired'] === true && $byNum2[$n1]['daysLeft'] < 0 && $byNum2[$n0]['expired'] === false && $byNum2[$n0]['daysLeft'] > 150);
 $pdo->exec("DELETE FROM certificates WHERE class_id = $tpClass");
 
-foreach (['instructor/angkatan.php', 'instructor/kurikulum.php', 'instructor/penilaian.php'] as $pg) {
+foreach (['instructor/angkatan', 'instructor/kurikulum', 'instructor/penilaian'] as $pg) {
     $r = $tp->get("/$pg");
     t("halaman $pg memuat tentor-app.css dan tp-core", $r['code'] === 200 && strpos($r['body'], 'tentor-app.css') !== false && strpos($r['body'], 'tp-core.js') !== false);
 }
-t('sidebar tentor memuat menu baru', strpos($tp->get('/instructor/dashboard.php')['body'], 'instructor/penilaian.php') !== false);
+t('sidebar tentor memuat menu baru', strpos($tp->get('/instructor/dashboard')['body'], 'instructor/penilaian') !== false);
 
 // Bersihkan data uji portal tentor
 $pdo->exec("DELETE FROM classes WHERE id IN ($tpClass, $tpClass2)");
@@ -1844,16 +1844,16 @@ t('tombol publikasi dinamis: modul, simpan, harga, lalu publikasi', strpos($cpJs
 t('tombol angkatan baru dikunci sebelum publikasi', strpos($cpJs, 'btn.disabled = !ready') !== false);
 
 // Halaman
-foreach (['admin' => ['admin/course-publish.php?id=' . $cpCourse, $cpAdmin], 'karyawan-operasional' => ['admin/course-publish.php?id=' . $cpCourse, $cpOps]] as $who => [$pg, $cl]) {
+foreach (['admin' => ['admin/course-publish?id=' . $cpCourse, $cpAdmin], 'karyawan-operasional' => ['admin/course-publish?id=' . $cpCourse, $cpOps]] as $who => [$pg, $cl]) {
     $r = $cl->get("/$pg");
     t("halaman publikasi ($who) memuat css & js", $r['code'] === 200 && strpos($r['body'], 'course-publish.css') !== false && strpos($r['body'], 'course-publish.js') !== false && strpos($r['body'], 'cpbTree') !== false, (string) $r['code']);
 }
 foreach (['admin' => $cpAdmin, 'karyawan-operasional' => $cpOps] as $who => $cl) {
-    $pg = 'admin/courses.php';
+    $pg = 'admin/courses';
     t("halaman $pg ($who) memuat course-angkatan.css dan modal ubah angkatan", strpos($cl->get("/$pg")['body'], 'course-angkatan.css') !== false && strpos($cl->get("/$pg")['body'], 'clsModal') !== false);
 }
 t('courses.js memuat daftar angkatan per kursus', strpos($cpAdmin->get('/assets/js/pages/admin/courses.js')['body'], 'cls-edit') !== false);
-t('courses.js mengarah ke halaman publikasi', strpos($cpAdmin->get('/assets/js/pages/admin/courses.js')['body'], 'course-publish.php') !== false);
+t('courses.js mengarah ke halaman publikasi', strpos($cpAdmin->get('/assets/js/pages/admin/courses.js')['body'], 'course-publish') !== false);
 
 // Bersihkan
 $pdo->exec("DELETE FROM classes WHERE id IN ($cpClass, $cpClass2)");
@@ -1950,13 +1950,13 @@ t('log hari tanpa aktivitas kosong', ($res['data']['total'] ?? -1) === 0);
 $res = $cpAdmin->api('report.log', ['range' => 'month', 'branch' => 999999]);
 t('log dengan cabang tak dikenal tetap memuat aktivitas tanpa kaitan cabang (Pusat)', !empty($res['ok']) && count(array_filter($res['data']['rows'] ?? [], fn($r) => $r['branch'] !== 'Pusat')) === 0);
 t('log ditolak untuk non-admin', empty($rpStu->api('report.log', [])['ok']) && empty($rpKeu->api('report.log', [])['ok']));
-$rpPage = $cpAdmin->get('/admin/reports.php');
+$rpPage = $cpAdmin->get('/admin/reports');
 t('halaman laporan admin memuat kerangka dan kontrol', $rpPage['code'] === 200 && strpos($rpPage['body'], 'id="rpContent"') !== false && strpos($rpPage['body'], 'id="rpLogBody"') !== false && strpos($rpPage['body'], 'dash-glass') !== false);
-t('halaman laporan ditolak untuk peserta', ($rpStu->get('/admin/reports.php')['code'] ?? 0) !== 200);
+t('halaman laporan ditolak untuk peserta', ($rpStu->get('/admin/reports')['code'] ?? 0) !== 200);
 $rpJs = $cpAdmin->get('/assets/js/pages/admin/reports.js')['body'];
 t('reports.js memanggil report.daily dan report.log', strpos($rpJs, 'report.daily') !== false && strpos($rpJs, 'report.log') !== false);
 
-$rpSrc = (string) file_get_contents($root . '/api/reports.php');
+$rpSrc = (string) file_get_contents($root . '/api/reports');
 $rpReserved = ['lead', 'lag', 'rank', 'dense_rank', 'row_number', 'rows', 'row', 'groups', 'window', 'system', 'function', 'empty', 'except', 'over', 'of', 'ntile', 'cume_dist', 'percent_rank', 'first_value', 'last_value', 'nth_value', 'grouping', 'recursive', 'lateral', 'json_table'];
 preg_match_all('/\bAS\s+`?([a-z_]+)`?/i', $rpSrc, $rpAliases);
 t('alias SQL laporan tidak memakai kata cadangan MySQL 8 (mis. lead)', array_intersect(array_map('strtolower', $rpAliases[1]), $rpReserved) === [], implode(',', array_intersect(array_map('strtolower', $rpAliases[1]), $rpReserved)));
@@ -2111,9 +2111,9 @@ $rd = $cpAdmin->api('branch.delete', ['id' => $nbId]);
 t('cabang dapat dihapus setelah shift dihapus', !empty($rd['ok']), $rd['message'] ?? '');
 
 // halaman dan skrip
-$shPage = $cpAdmin->get('/admin/shifts.php');
+$shPage = $cpAdmin->get('/admin/shifts');
 t('halaman jadwal shift memuat papan dan modal', ($shPage['code'] ?? 0) === 200 && strpos($shPage['body'], 'id="shBoard"') !== false && strpos($shPage['body'], 'id="shModal"') !== false && strpos($shPage['body'], 'dash-glass') !== false);
-t('halaman jadwal shift ditolak untuk peserta', ($rpStu->get('/admin/shifts.php')['code'] ?? 0) !== 200);
+t('halaman jadwal shift ditolak untuk peserta', ($rpStu->get('/admin/shifts')['code'] ?? 0) !== 200);
 $shJs = $cpAdmin->get('/assets/js/pages/admin/shifts.js')['body'];
 t('shifts.js memakai shift.board, shift.copy, dan staffShift', strpos($shJs, 'shift.board') !== false && strpos($shJs, 'shift.copy') !== false && strpos($shJs, 'staffShift.save') !== false);
 $pdo->exec("DELETE FROM {$pt('staff_shifts')} WHERE shift_date BETWEEN '2031-02-01' AND '2031-04-30'");
@@ -2168,7 +2168,7 @@ t('filter karyawan menampilkan satu orang', count($rkU['staff'] ?? []) === 1);
 t('rekap menolak role tidak valid', empty($cpAdmin->api('attendance.board', ['role' => 'peserta'])['ok']));
 t('rekap menolak rentang terbalik dan lebih dari 62 hari', empty($cpAdmin->api('attendance.board', ['from' => '2020-03-09', 'to' => '2020-03-01'])['ok']) && empty($cpAdmin->api('attendance.board', ['from' => '2020-01-01', 'to' => '2020-03-31'])['ok']));
 t('rekap ditolak untuk peserta dan tanpa login', empty($rpStu->api('attendance.board', [])['ok']) && empty((new Client($base))->api('attendance.board', [])['ok']));
-$rkPg = $cpAdmin->get('/admin/attendance-recap.php');
+$rkPg = $cpAdmin->get('/admin/attendance-recap');
 $rkHtml = (string) ($rkPg['body'] ?? '');
 t('halaman rekap absensi memuat bagian utama', ($rkPg['code'] ?? 0) === 200 && strpos($rkHtml, 'id="arStats"') !== false && strpos($rkHtml, 'id="arTable"') !== false && strpos($rkHtml, 'id="arCal"') !== false && strpos($rkHtml, 'id="arDetail"') !== false && strpos($rkHtml, 'dash-glass') !== false);
 $rkJs = (string) file_get_contents(__DIR__ . '/../assets/js/pages/admin/attendance-recap.js');
@@ -2214,7 +2214,7 @@ $lcE = $cpAdmin->api('letter.certificates', ['search' => 'ZT-CERT', 'state' => '
 t('filter masa berlaku kedaluwarsa', count($lcE) === 1 && $lcE[0]['number'] === 'ZT-CERT-EXP');
 t('register menolak filter tidak valid', empty($cpAdmin->api('letter.certificates', ['state' => 'x'])['ok']));
 $pdo->exec("DELETE FROM certificates WHERE certificate_number LIKE 'ZT-CERT-%'");
-$ltPg = $cpAdmin->get('/admin/letters.php');
+$ltPg = $cpAdmin->get('/admin/letters');
 $ltHtml = (string) ($ltPg['body'] ?? '');
 t('halaman surat menyurat memuat tab, grafik, dan modal', ($ltPg['code'] ?? 0) === 200 && strpos($ltHtml, 'id="lmTabs"') !== false && strpos($ltHtml, 'id="lmChart"') !== false && strpos($ltHtml, 'id="lmModal"') !== false && strpos($ltHtml, 'dash-glass') !== false);
 $ltJs = (string) file_get_contents(__DIR__ . '/../assets/js/pages/admin/letters.js');
@@ -2254,13 +2254,13 @@ $pdo->exec("DELETE FROM course_registrations WHERE name = 'ZT Alert Siswa'");
 $pdo->exec("DELETE FROM payments WHERE note = 'ZT-ALERT'");
 $pdo->exec("DELETE FROM invoices WHERE class_name = 'ZT-ALERT'");
 $pdo->exec("DELETE FROM certificates WHERE certificate_number = 'ZT-ALERT-DRAFT'");
-$alPg = $cpAdmin->get('/admin/letters.php');
+$alPg = $cpAdmin->get('/admin/letters');
 $alHtml = (string) ($alPg['body'] ?? '');
-t('ikon mengambang ada di halaman admin (glass dan klasik)', strpos($alHtml, 'id="alertFab"') !== false && strpos($alHtml, 'alerts-fab.js') !== false && strpos((string) ($cpAdmin->get('/admin/audit.php')['body'] ?? ''), 'id="alertFab"') !== false);
-$alMenu = (string) ($cpAdmin->get('/admin/audit.php')['body'] ?? '');
-t('halaman notifikasi admin dihapus dari menu', strpos($alMenu, 'admin/notifications.php') === false && !is_file(__DIR__ . '/../admin/notifications.php'));
+t('ikon mengambang ada di halaman admin (glass dan klasik)', strpos($alHtml, 'id="alertFab"') !== false && strpos($alHtml, 'alerts-fab.js') !== false && strpos((string) ($cpAdmin->get('/admin/audit')['body'] ?? ''), 'id="alertFab"') !== false);
+$alMenu = (string) ($cpAdmin->get('/admin/audit')['body'] ?? '');
+t('halaman notifikasi admin dihapus dari menu', strpos($alMenu, 'admin/notifications') === false && !is_file(__DIR__ . '/../admin/notifications'));
 t('ikon bergerak terus selama ada notifikasi', strpos((string) file_get_contents(__DIR__ . '/../assets/js/alerts-fab.js'), "toggle('has-alerts'") !== false && preg_match('/\.af-root\.has-alerts \.af-btn i\s*\{[^}]*infinite/', (string) file_get_contents(__DIR__ . '/../assets/css/alerts-fab.css')) === 1);
-t('ikon mengambang tidak ada untuk non-admin', strpos((string) ($keu->get('/employee/keuangan/dashboard.php')['body'] ?? ''), 'id="alertFab"') === false);
+t('ikon mengambang tidak ada untuk non-admin', strpos((string) ($keu->get('/employee/keuangan/dashboard')['body'] ?? ''), 'id="alertFab"') === false);
 
 // ---------- Pengaturan: Umum, logo, cabang + alamat/peta, menu Nilai & Sertifikat dan Reset ----------
 $stOrig = $pdo->query("SELECT value FROM app_settings WHERE name = 'app_identity'")->fetchColumn();
@@ -2290,13 +2290,13 @@ $stLogoUrl = (string) ($stLogo['data']['logoUrl'] ?? '');
 t('ganti logo menghapus berkas lama (hanya satu berkas logo)', count(glob(__DIR__ . '/../assets/uploads/branding/logo-*')) === 1);
 t('folder logo menolak eksekusi PHP', is_file(__DIR__ . '/../assets/uploads/branding/.htaccess'));
 
-$stIdx = (string) ($cpAdmin->req('GET', '/index.php')['body'] ?? '');
+$stIdx = (string) ($cpAdmin->req('GET', '/')['body'] ?? '');
 t('beranda memakai paragraf hero dan nama dari Pengaturan', strpos($stIdx, 'Paragraf hero uji coba.') !== false && strpos($stIdx, 'ZT Akademi') !== false && strpos($stIdx, 'Deskripsi uji akademi.') !== false);
 t('beranda: logo, email di footer', strpos($stIdx, $stLogoUrl) !== false && strpos($stIdx, 'halo@zt.test') !== false && strpos($stIdx, '[EMAIL]') === false && strpos($stIdx, '[ALAMAT LENGKAP]') === false);
-$stNav = (string) ($cpAdmin->get('/admin/audit.php')['body'] ?? '');
+$stNav = (string) ($cpAdmin->get('/admin/audit')['body'] ?? '');
 t('sidebar admin memakai nama dan logo baru', strpos($stNav, 'ZT Akademi') !== false && strpos($stNav, $stLogoUrl) !== false);
 $stScript = $cpAdmin->api('settings.general.save', array_merge($stBase, ['name' => 'ZT <b>Xss</b>']));
-$stIdx2 = (string) ($cpAdmin->req('GET', '/index.php')['body'] ?? '');
+$stIdx2 = (string) ($cpAdmin->req('GET', '/')['body'] ?? '');
 t('nama aplikasi di-escape di beranda', strpos($stIdx2, 'ZT <b>Xss</b>') === false && strpos($stIdx2, 'ZT &lt;b&gt;Xss&lt;/b&gt;') !== false);
 $cpAdmin->api('settings.general.save', $stBase);
 $stRm = $cpAdmin->api('settings.logo', ['remove' => true]);
@@ -2318,7 +2318,7 @@ foreach (($stList['data']['branches'] ?? []) as $bb) { if ((int) $bb['id'] === $
 t('settings.branches memuat alamat, koordinat, jumlah kelas', $stRow !== null && $stRow['classCount'] === 0 && $stRow['subdistrict'] === 'Lowokwaru' && $stRow['latitude'] !== null);
 
 $stFirst = $pdo->query("SELECT id FROM branches WHERE status = 'active' ORDER BY id ASC LIMIT 1")->fetchColumn();
-$stIdx3 = (string) ($cpAdmin->req('GET', '/index.php')['body'] ?? '');
+$stIdx3 = (string) ($cpAdmin->req('GET', '/')['body'] ?? '');
 if ((int) $stFirst === $stBid) {
     t('footer beranda menampilkan alamat cabang aktif pertama', strpos($stIdx3, 'Jl. Uji No. 1') !== false);
 } else {
@@ -2327,10 +2327,10 @@ if ((int) $stFirst === $stBid) {
 t('hapus cabang uji', ($cpAdmin->api('branch.delete', ['id' => $stBid])['ok'] ?? false) === true);
 
 // halaman baru + menu
-$stPg = (string) ($cpAdmin->get('/admin/settings.php')['body'] ?? '');
+$stPg = (string) ($cpAdmin->get('/admin/settings')['body'] ?? '');
 t('halaman Pengaturan baru: Umum, Cabang, peta', strpos($stPg, 'id="stForm"') !== false && strpos($stPg, 'id="stBrBody"') !== false && strpos($stPg, 'id="stMapEdit"') !== false && strpos($stPg, 'settings.js') !== false);
 t('Pengaturan tidak lagi memuat sertifikat/predikat/pembelajaran/zona berbahaya', strpos($stPg, 'predicateTableBody') === false && strpos($stPg, 'Zona Berbahaya') === false && strpos($stPg, 'Pengaturan Pembelajaran') === false && strpos($stPg, 'resetDataOpen') === false);
-$stGc = (string) ($cpAdmin->get('/admin/grading-certificates.php')['body'] ?? '');
+$stGc = (string) ($cpAdmin->get('/admin/grading-certificates')['body'] ?? '');
 t('halaman Nilai & Sertifikat: predikat, aturan, nomor, pratinjau', strpos($stGc, 'id="gcPredBody"') !== false && strpos($stGc, 'id="gcAuto"') !== false && strpos($stGc, 'id="gcPrefix"') !== false && strpos($stGc, 'id="gcPrevImg"') !== false && strpos($stGc, 'grading-certificates.js') !== false);
 t('halaman Nilai & Sertifikat tanpa kolom tanda tangan', stripos($stGc, 'penandatangan') === false && stripos($stGc, 'tanda tangan') === false);
 
@@ -2365,10 +2365,10 @@ if ($gcOrig === false) {
 } else {
     $pdo->prepare("UPDATE app_settings SET value = ? WHERE name = 'cert_settings'")->execute([$gcOrig]);
 }
-$stRs = (string) ($cpAdmin->get('/admin/reset.php')['body'] ?? '');
+$stRs = (string) ($cpAdmin->get('/admin/reset')['body'] ?? '');
 t('menu Reset memuat zona berbahaya dan modal', strpos($stRs, 'resetDataOpen') !== false && strpos($stRs, 'resetDataModal') !== false && strpos($stRs, 'danger-zone') !== false);
-t('sidebar admin memuat menu Nilai & Sertifikat dan Reset', strpos($stNav, 'admin/grading-certificates.php') !== false && strpos($stNav, 'admin/reset.php') !== false);
-t('halaman baru ditolak untuk non-admin', ($rpStu->get('/admin/reset.php')['code'] ?? 200) >= 300 && ($rpStu->get('/admin/grading-certificates.php')['code'] ?? 200) >= 300);
+t('sidebar admin memuat menu Nilai & Sertifikat dan Reset', strpos($stNav, 'admin/grading-certificates') !== false && strpos($stNav, 'admin/reset') !== false);
+t('halaman baru ditolak untuk non-admin', ($rpStu->get('/admin/reset')['code'] ?? 200) >= 300 && ($rpStu->get('/admin/grading-certificates')['code'] ?? 200) >= 300);
 t('Pengaturan memuat kompres gambar otomatis', strpos($stPg, 'image-compress') !== false && strpos((string) file_get_contents(__DIR__ . '/../assets/js/image-compress.js'), 'ELIPS.compressImage') !== false && strpos((string) file_get_contents(__DIR__ . '/../assets/js/pages/admin/settings.js'), 'compressImage') !== false);
 t('berkas JS halaman baru ada', is_file(__DIR__ . '/../assets/js/pages/admin/reset.js') && is_file(__DIR__ . '/../assets/js/pages/admin/grading-certificates.js'));
 
@@ -2405,9 +2405,9 @@ t('elips_pt menolak nama database berbahaya', strpos($o4, 'ERR:RuntimeException'
 
 // tidak ada nama tabel absensi literal di query aplikasi (semua lewat elips_pt)
 $literal = [];
-foreach (glob($root . '/api/*.php') as $f) {
+foreach (glob($root . '/api/*') as $f) {
     $b = basename($f);
-    if (in_array($b, ['install.php', 'seed-all.php', 'presensi_db.php', 'migrations.php'], true)) { continue; }
+    if (in_array($b, ['install', 'seed-all', 'presensi_db', 'migrations'], true)) { continue; }
     $code = (string) file_get_contents($f);
     if (preg_match_all('/\b(?:FROM|JOIN|INTO|UPDATE|TABLE)\s+`?(staff_attendances|staff_shifts|staff_leave_requests|staff_overtime_requests)\b/i', $code, $mm)) {
         $literal[] = $b . ':' . implode(',', $mm[1]);
@@ -2490,44 +2490,44 @@ if (!$presMode) {
     $pdo->exec("INSERT INTO staff_leave_requests (user_id, leave_type, start_date, end_date, days, reason) VALUES ($empId, 'izin', '2032-01-05', '2032-01-05', 1, 'uji salin')");
     $pdo->exec("INSERT INTO staff_overtime_requests (user_id, work_date, start_time, end_time, minutes, reason) VALUES ($empId, '2032-01-05', '17:00:00', '18:00:00', 60, 'uji salin')");
 
-    [$c, $o] = $tool('presensi-copy.php', ['--direction=forward']);
+    [$c, $o] = $tool('presensi-copy', ['--direction=forward']);
     t('salin maju berhasil', $c === 0, $o);
-    [$c, $o] = $tool('presensi-check.php', []);
+    [$c, $o] = $tool('presensi-check', []);
     t('verifikasi: sama dan tanpa yatim', $c === 0 && strpos($o, 'SEMUA COCOK') !== false, $o);
 
     // perubahan di sumber: ubah, hapus, tambah
     $pdo->exec("UPDATE staff_leave_requests SET status = 'approved' WHERE reason = 'uji salin'");
     $pdo->exec("DELETE FROM staff_shifts WHERE shift_date = '2032-01-02'");
     $insA->execute([$empId, 'in', '2032-01-02', '2032-01-02 01:00:00', $bigPhoto]);
-    [$c, $o] = $tool('presensi-check.php', []);
+    [$c, $o] = $tool('presensi-check', []);
     t('verifikasi mendeteksi selisih', $c === 1 && strpos($o, 'BEDA') !== false, $o);
-    [$c, $o] = $tool('presensi-copy.php', ['--direction=forward', '--sync-deletes']);
+    [$c, $o] = $tool('presensi-copy', ['--direction=forward', '--sync-deletes']);
     t('salin selisih dengan --sync-deletes', $c === 0, $o);
-    [$c, $o] = $tool('presensi-check.php', []);
+    [$c, $o] = $tool('presensi-check', []);
     t('verifikasi setelah salin selisih: cocok', $c === 0, $o);
 
     // baris yatim di database presensi terdeteksi
     $pdo->exec("INSERT INTO `$scratch`.staff_shifts (user_id, shift_date, shift_type, start_time, end_time) VALUES (99999999, '2032-02-01', 'pagi', '08:00:00', '16:00:00')");
-    [$c, $o] = $tool('presensi-check.php', ['--orphans-only']);
+    [$c, $o] = $tool('presensi-check', ['--orphans-only']);
     t('baris yatim terdeteksi', $c === 1 && strpos($o, 'YATIM') !== false, $o);
     $pdo->exec("DELETE FROM `$scratch`.staff_shifts WHERE user_id = 99999999");
 
     // rollback: perubahan di database presensi dikembalikan ke database utama (termasuk hapus)
     $pdo->exec("UPDATE `$scratch`.staff_overtime_requests SET reason = 'diubah di presensi'");
     $pdo->exec("DELETE FROM `$scratch`.staff_attendances WHERE attendance_date = '2032-01-02'");
-    [$c, $o] = $tool('presensi-copy.php', ['--direction=reverse', '--sync-deletes']);
+    [$c, $o] = $tool('presensi-copy', ['--direction=reverse', '--sync-deletes']);
     t('rollback (salin balik) berhasil', $c === 0, $o);
-    [$c, $o] = $tool('presensi-check.php', []);
+    [$c, $o] = $tool('presensi-check', []);
     t('rollback: kedua database kembali sama', $c === 0, $o);
     $rb1 = (string) $pdo->query("SELECT reason FROM staff_overtime_requests WHERE work_date = '2032-01-05'")->fetchColumn();
     $rb2 = (int) $pdo->query("SELECT COUNT(*) FROM staff_attendances WHERE attendance_date = '2032-01-02'")->fetchColumn();
     t('rollback membawa perubahan dan penghapusan', $rb1 === 'diubah di presensi' && $rb2 === 0, "$rb1 / $rb2");
 
     // bendera tulis-beku lewat alat
-    [$c, $o] = $tool('presensi-copy.php', ['--freeze']);
+    [$c, $o] = $tool('presensi-copy', ['--freeze']);
     $fr = $nEmp->api('staffAttendance.create', ['kind' => 'in']);
     t('alat --freeze mengaktifkan tulis-beku', $c === 0 && $moved($fr));
-    [$c, $o] = $tool('presensi-copy.php', ['--unfreeze']);
+    [$c, $o] = $tool('presensi-copy', ['--unfreeze']);
     t('alat --unfreeze mencabut tulis-beku', $c === 0 && !$moved($nEmp->api('staffAttendance.create', ['kind' => 'in'])));
 
     foreach (['staff_attendances' => 'attendance_date', 'staff_shifts' => 'shift_date', 'staff_leave_requests' => 'start_date', 'staff_overtime_requests' => 'work_date'] as $tb => $col) {

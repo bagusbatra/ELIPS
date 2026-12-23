@@ -12,7 +12,7 @@ layout('page', $page);
 ?>
     <div class="auth-shell">
         <aside class="auth-aside">
-            <a href="<?= url('index.php') ?>" class="auth-brand">
+            <a href="<?= url('') ?>" class="auth-brand">
                 <i class="bi bi-mortarboard-fill" aria-hidden="true"></i>
                 <span>ELIPS LMS</span>
             </a>
@@ -38,7 +38,7 @@ layout('page', $page);
                 <div class="act-state" id="actError" hidden>
                     <i class="bi bi-exclamation-octagon" aria-hidden="true"></i>
                     <p id="actErrorText"></p>
-                    <p><a href="<?= url('login.php') ?>">Ke halaman masuk</a></p>
+                    <p><a href="<?= url('login') ?>">Ke halaman masuk</a></p>
                 </div>
 
                 <div id="actBody" hidden>

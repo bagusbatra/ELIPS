@@ -11,7 +11,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
     const student = ELIPS.getCurrentUser();
     if (!student) {
-        window.location.href = '../login.php';
+        window.location.href = '../login';
         return;
     }
 
@@ -73,8 +73,8 @@ document.addEventListener('DOMContentLoaded', function () {
     function actionsHtml(cert) {
         return [
             '<div class="sct-actions-top">',
-            '  <a href="../certificate-view.php?id=' + Number(cert.id) + '" class="btn btn-primary"><i class="bi bi-eye"></i> Lihat</a>',
-            '  <a href="../verify-certificate.php?c=' + encodeURIComponent(cert.token) + '" class="btn btn-ghost sct-icon-btn" title="Verifikasi" aria-label="Verifikasi sertifikat ' + esc(cert.course || '') + '"><i class="bi bi-patch-check"></i></a>',
+            '  <a href="../certificate-view?id=' + Number(cert.id) + '" class="btn btn-primary"><i class="bi bi-eye"></i> Lihat</a>',
+            '  <a href="../verify-certificate?c=' + encodeURIComponent(cert.token) + '" class="btn btn-ghost sct-icon-btn" title="Verifikasi" aria-label="Verifikasi sertifikat ' + esc(cert.course || '') + '"><i class="bi bi-patch-check"></i></a>',
             '</div>',
             '<div class="sct-actions-dl">',
             '  <a href="' + fileUrl(cert.id, 'pdf') + '" class="btn btn-ghost"><i class="bi bi-file-earmark-pdf"></i> PDF</a>',
@@ -141,10 +141,10 @@ document.addEventListener('DOMContentLoaded', function () {
             '    <div class="sct-number">' + esc(cert.number || '-') + '</div>',
             '    <div class="sct-sub">' + esc(gradeText(cert)) + ' · ' + Math.round(cert.average || 0) + ' · ' + esc(issued) + '</div>',
             '    <div class="sct-mini-actions">',
-            '      <a href="../certificate-view.php?id=' + Number(cert.id) + '" class="btn btn-primary"><i class="bi bi-eye"></i> Lihat</a>',
+            '      <a href="../certificate-view?id=' + Number(cert.id) + '" class="btn btn-primary"><i class="bi bi-eye"></i> Lihat</a>',
             '      <a href="' + fileUrl(cert.id, 'pdf') + '" class="btn btn-ghost"><i class="bi bi-file-earmark-pdf"></i> PDF</a>',
             '      <a href="' + fileUrl(cert.id, 'jpg', 'front') + '" class="btn btn-ghost" title="Unduh JPG" aria-label="Unduh JPG ' + esc(cert.course || '') + '"><i class="bi bi-file-earmark-image"></i></a>',
-            '      <a href="../verify-certificate.php?c=' + encodeURIComponent(cert.token) + '" class="btn btn-ghost sct-icon-btn" title="Verifikasi" aria-label="Verifikasi sertifikat ' + esc(cert.course || '') + '"><i class="bi bi-patch-check"></i></a>',
+            '      <a href="../verify-certificate?c=' + encodeURIComponent(cert.token) + '" class="btn btn-ghost sct-icon-btn" title="Verifikasi" aria-label="Verifikasi sertifikat ' + esc(cert.course || '') + '"><i class="bi bi-patch-check"></i></a>',
             '    </div>',
             '  </div>',
             '</article>'

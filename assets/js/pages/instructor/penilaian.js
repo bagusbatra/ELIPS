@@ -73,7 +73,7 @@ document.addEventListener('DOMContentLoaded', function () {
             '<div class="tg-bar tg-bar--on" role="progressbar" aria-valuenow="' + pct + '" aria-valuemin="0" aria-valuemax="100" aria-label="' + esc(text) + '"><span style="width:' + pct + '%"></span></div>' +
             '<span class="tg-muted">' + esc(text) + '</span></div>' +
             '<div class="tg-metrics"><div><b>' + esc(c.pending || 0) + '</b><span>Perlu dinilai</span></div><div><b>' + esc(average(c)) + '</b><span>Rata-rata</span></div></div>' +
-            '<a class="btn btn-primary tg-btn-sm" href="penilaian-angkatan.php?id=' + encodeURIComponent(c.id) + '">Nilai tugas</a></article>';
+            '<a class="btn btn-primary tg-btn-sm" href="penilaian-angkatan?id=' + encodeURIComponent(c.id) + '">Nilai tugas</a></article>';
     }
 
     function finalRow(c) {
@@ -82,15 +82,15 @@ document.addEventListener('DOMContentLoaded', function () {
         let action;
         if (c.finalState === 'sent') {
             info = badge('Terkirim', 'success');
-            action = '<a class="btn btn-ghost tg-btn-sm" href="penilaian-akhir.php?id=' + id + '">Lihat nilai akhir</a>';
+            action = '<a class="btn btn-ghost tg-btn-sm" href="penilaian-akhir?id=' + id + '">Lihat nilai akhir</a>';
         } else if (c.finalState === 'open') {
             info = '<span class="tg-muted">' + esc(c.studentsReady) + ' dari ' + esc(c.students) + ' siswa siap · lengkap ' + esc(c.finalComplete) + '</span>';
-            action = '<a class="btn btn-primary tg-btn-sm" href="penilaian-akhir.php?id=' + id + '">Isi penilaian akhir</a>';
+            action = '<a class="btn btn-primary tg-btn-sm" href="penilaian-akhir?id=' + id + '">Isi penilaian akhir</a>';
         } else {
             info = '<span class="tg-muted"><i class="bi bi-lock"></i> ' + (c.status === 'completed'
                 ? 'Belum ada siswa yang semua materinya terkonfirmasi.'
                 : 'Aktif setelah admin menutup pembelajaran.') + '</span>';
-            action = '<a class="btn btn-ghost tg-btn-sm" href="penilaian-akhir.php?id=' + id + '">Lihat siswa dan progres</a>';
+            action = '<a class="btn btn-ghost tg-btn-sm" href="penilaian-akhir?id=' + id + '">Lihat siswa dan progres</a>';
         }
         return '<article class="tg-card tg-final">' +
             '<div class="tg-grade-main"><b class="tg-strong">' + esc(c.name) + '</b>' +

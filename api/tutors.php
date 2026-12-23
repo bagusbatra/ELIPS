@@ -169,7 +169,7 @@ function elips_action_tutor_send_activation(array $p): array
     if ($user['status'] !== 'menunggu') return elips_fail('Akun tentor ini sudah aktif, link aktivasi tidak diperlukan.');
 
     $token = elips_token_issue($userId, 'tutor_activation', null, null, ELIPS_ACTIVATION_TOKEN_DAYS . ' DAY', (int) $actor['id']);
-    $link = elips_public_base_url() . '/activate-tentor.php?token=' . $token['token'];
+    $link = elips_public_base_url() . '/activate-tentor?token=' . $token['token'];
     $message = 'Halo ' . $user['name'] . ', kamu diundang menjadi tentor di ELIPS LMS.' . "\n\n"
         . 'Silakan lengkapi data diri, unggah berkas, dan buat sandi lewat link berikut:' . "\n" . $link . "\n\n"
         . 'Link berlaku ' . ELIPS_ACTIVATION_TOKEN_DAYS . ' hari dan hanya bisa dipakai sekali.';
@@ -464,6 +464,6 @@ function elips_action_tutor_activation_complete(array $p): array
 
     return elips_ok('Akun aktif. Selamat datang!', [
         'user' => elips_serialize_user($fresh),
-        'redirect' => 'instructor/dashboard.php',
+        'redirect' => 'instructor/dashboard',
     ]);
 }

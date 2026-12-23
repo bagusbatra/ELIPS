@@ -7,7 +7,7 @@ declare(strict_types=1);
 //   php api/cron-attendance.php --month=2026-10
 //   php api/cron-attendance.php --from=2026-11-01 --to=2026-11-15
 // Hasil: ringkasan di layar + CSV di storage/rekap-absensi-<from>_<to>.csv
-// Jadwalkan harian, mis. cron "55 23 * * * php /path/api/cron-attendance.php"
+// Jadwalkan harian, mis. cron "55 23 * * * php /path/api/cron-attendance"
 // atau Task Scheduler Windows (Laragon).
 // ============================================================
 

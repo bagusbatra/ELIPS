@@ -132,7 +132,7 @@
             <button type="button" class="offline-btn offline-btn-primary" id="offlineRetry">
                 Coba Lagi
             </button>
-            <a class="offline-btn offline-btn-secondary" href="<?= url('login.php') ?>">Buka Halaman Masuk</a>
+            <a class="offline-btn offline-btn-secondary" href="<?= url('login') ?>">Buka Halaman Masuk</a>
         </div>
         <p class="offline-status" id="offlineStatus" role="status" aria-live="polite"></p>
     </main>

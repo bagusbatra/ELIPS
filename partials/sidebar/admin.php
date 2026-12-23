@@ -12,52 +12,52 @@ try {
 // Sidebar ini juga dipakai karyawan: menu mengikuti Hak Akses divisinya.
 $__me = function_exists('elips_current_user') ? elips_current_user() : null;
 $__staff = is_array($__me) && ($__me['role'] ?? '') === 'karyawan';
-$__home = $__staff ? 'employee/shared/dashboard.php' : 'admin/dashboard.php';
+$__home = $__staff ? 'employee/shared/dashboard' : 'admin/dashboard';
 $__glass = strpos((string) ($page['body_class'] ?? ''), 'dash-glass') !== false;
 
 // [path, ikon, label, kunci badge|null, fitur yang dibutuhkan karyawan] — tanpa fitur = khusus admin.
 $__menu = [
     ['id' => 'pengguna', 'label' => 'Pengguna', 'icon' => 'people', 'items' => [
-        ['admin/users.php', 'people', 'Kelola Pengguna', ['registrationsNew', 'resetRequests'], ['users_peserta', 'users_tentor', 'users_karyawan']],
+        ['admin/users', 'people', 'Kelola Pengguna', ['registrationsNew', 'resetRequests'], ['users_peserta', 'users_tentor', 'users_karyawan']],
     ]],
     ['id' => 'akademik', 'label' => 'Akademik', 'icon' => 'mortarboard', 'items' => [
-        ['admin/courses.php', 'journal-bookmark', 'Kelola Kursus', null, ['courses']],
-        ['admin/academic.php', 'diagram-3', 'Kurikulum &amp; Kelas', null, ['curriculum']],
-        ['admin/schedule.php', 'calendar-week', 'Kalender &amp; Jadwal', null, ['schedule']],
+        ['admin/courses', 'journal-bookmark', 'Kelola Kursus', null, ['courses']],
+        ['admin/academic', 'diagram-3', 'Kurikulum &amp; Kelas', null, ['curriculum']],
+        ['admin/schedule', 'calendar-week', 'Kalender &amp; Jadwal', null, ['schedule']],
     ]],
     ['id' => 'keuangan', 'label' => 'Keuangan &amp; Sertifikat', 'icon' => 'wallet2', 'items' => [
-        ['admin/payments.php', 'cash-coin', 'Pembayaran', 'unpaidInvoices', ['payments']],
-        ['admin/certificates.php', 'award', 'Sertifikat', null, ['certificates']],
-        ['admin/certificate-pickups.php', 'journal-check', 'Riwayat Pengambilan', null, ['certificate_pickups']],
+        ['admin/payments', 'cash-coin', 'Pembayaran', 'unpaidInvoices', ['payments']],
+        ['admin/certificates', 'award', 'Sertifikat', null, ['certificates']],
+        ['admin/certificate-pickups', 'journal-check', 'Riwayat Pengambilan', null, ['certificate_pickups']],
     ]],
     ['id' => 'operasional', 'label' => 'Operasional', 'icon' => 'kanban', 'items' => [
-        ['admin/reports.php', 'file-earmark-bar-graph', 'Laporan', null, ['reports']],
-        ['admin/attendance-recap.php', 'calendar2-check', 'Rekap Absensi', null, ['attendance_recap']],
-        ['admin/shifts.php', 'clock-history', 'Shift Karyawan', null, ['shifts']],
-        ['admin/letters.php', 'envelope-paper', 'Surat Menyurat', null, ['letters']],
+        ['admin/reports', 'file-earmark-bar-graph', 'Laporan', null, ['reports']],
+        ['admin/attendance-recap', 'calendar2-check', 'Rekap Absensi', null, ['attendance_recap']],
+        ['admin/shifts', 'clock-history', 'Shift Karyawan', null, ['shifts']],
+        ['admin/letters', 'envelope-paper', 'Surat Menyurat', null, ['letters']],
     ]],
     ['id' => 'sistem', 'label' => 'Sistem', 'icon' => 'sliders', 'items' => [
-        ['admin/permissions.php', 'shield-lock', 'Hak Akses', null],
-        ['admin/audit.php', 'clock-history', 'Audit Trail', null, ['audit']],
-        ['admin/settings.php', 'gear', 'Pengaturan', null, ['settings_general', 'settings_branches']],
-        ['admin/grading-certificates.php', 'award', 'Nilai &amp; Sertifikat', null, ['predicates', 'certificate_rules']],
-        ['admin/reset.php', 'arrow-counterclockwise', 'Reset', null],
+        ['admin/permissions', 'shield-lock', 'Hak Akses', null],
+        ['admin/audit', 'clock-history', 'Audit Trail', null, ['audit']],
+        ['admin/settings', 'gear', 'Pengaturan', null, ['settings_general', 'settings_branches']],
+        ['admin/grading-certificates', 'award', 'Nilai &amp; Sertifikat', null, ['predicates', 'certificate_rules']],
+        ['admin/reset', 'arrow-counterclockwise', 'Reset', null],
     ]],
 ];
-$__top = [['admin/dashboard.php', 'speedometer2', 'Dashboard', null], ['admin/analytics.php', 'bar-chart-line', 'Analitik', null, ['analytics']]];
+$__top = [['admin/dashboard', 'speedometer2', 'Dashboard', null], ['admin/analytics', 'bar-chart-line', 'Analitik', null, ['analytics']]];
 if ($__staff) {
     // Menu yang hanya ada pada karyawan.
     $__top = [
         [$__home, 'speedometer2', 'Dashboard', null, []],
-        ['employee/shared/attendance.php', 'camera', 'Absensi Saya', null, []],
-        ['admin/analytics.php', 'bar-chart-line', 'Analitik', null, ['analytics']],
+        ['employee/shared/attendance', 'camera', 'Absensi Saya', null, []],
+        ['admin/analytics', 'bar-chart-line', 'Analitik', null, ['analytics']],
     ];
-    $__menu[2]['items'][] = ['employee/keuangan/reports.php', 'bar-chart-line', 'Laporan Keuangan', null, ['finance_report']];
+    $__menu[2]['items'][] = ['employee/keuangan/reports', 'bar-chart-line', 'Laporan Keuangan', null, ['finance_report']];
     array_splice($__menu, 4, 0, [['id' => 'marketing', 'label' => 'Marketing', 'icon' => 'megaphone', 'items' => [
-        ['employee/marketing/campaigns.php', 'megaphone', 'Campaign', null, ['marketing_campaigns']],
-        ['employee/marketing/tasks.php', 'check2-square', 'Tugas', null, ['marketing_tasks']],
-        ['employee/marketing/clients.php', 'people', 'Klien &amp; Lead', null, ['marketing_clients']],
-        ['employee/marketing/reports.php', 'file-earmark-bar-graph', 'Laporan Marketing', null, ['marketing_reports']],
+        ['employee/marketing/campaigns', 'megaphone', 'Campaign', null, ['marketing_campaigns']],
+        ['employee/marketing/tasks', 'check2-square', 'Tugas', null, ['marketing_tasks']],
+        ['employee/marketing/clients', 'people', 'Klien &amp; Lead', null, ['marketing_clients']],
+        ['employee/marketing/reports', 'file-earmark-bar-graph', 'Laporan Marketing', null, ['marketing_reports']],
     ]]]);
     $__allowed = static function (array $it) use ($__me): bool {
         // [] = selalu tersedia; tanpa daftar fitur = khusus admin.
@@ -133,8 +133,8 @@ $__renderLink = function (array $it) use ($__badges, $__badgeMeta): void {
     </nav>
 <?php if ($__glass): ?>
     <div class="dashboard-sidebar-foot">
-        <a href="<?= url('admin/profile.php') ?>" class="dashboard-nav-link<?= nav_active('admin/profile.php') ?>"><i class="bi bi-person-circle"></i><span>Profil</span></a>
-        <a href="<?= url('index.php') ?>" class="dashboard-nav-link dashboard-nav-logout" data-logout><i class="bi bi-box-arrow-right"></i><span>Keluar</span></a>
+        <a href="<?= url('admin/profile') ?>" class="dashboard-nav-link<?= nav_active('admin/profile') ?>"><i class="bi bi-person-circle"></i><span>Profil</span></a>
+        <a href="<?= url('') ?>" class="dashboard-nav-link dashboard-nav-logout" data-logout><i class="bi bi-box-arrow-right"></i><span>Keluar</span></a>
     </div>
 <?php endif; ?>
 </aside>

@@ -5,16 +5,16 @@
             <span class="brand-text"><?= e(brand_name()) ?></span>
         </div>
         <nav class="nav-menu" id="navMenu">
-            <a href="<?= url('index.php') ?>" class="nav-link<?= nav_active('index.php') ?>">Beranda</a>
-            <a href="<?= url('employee/shared/attendance.php') ?>" class="nav-link<?= nav_active('employee/shared/attendance.php') ?>">Absensi</a>
-            <a href="<?= url('employee/shared/attendance.php') ?>#attendanceHistorySection" class="nav-link">Riwayat Absensi</a>
+            <a href="<?= url('') ?>" class="nav-link<?= nav_active('') ?>">Beranda</a>
+            <a href="<?= url('employee/shared/attendance') ?>" class="nav-link<?= nav_active('employee/shared/attendance') ?>">Absensi</a>
+            <a href="<?= url('employee/shared/attendance') ?>#attendanceHistorySection" class="nav-link">Riwayat Absensi</a>
         </nav>
         <div class="nav-actions">
             <span class="nav-link" style="display: inline-flex; align-items: center; gap: 0.5rem;">
                 <i class="bi bi-person-badge"></i>
                 <span class="dashboard-user-name" id="employeeName">Karyawan</span>
             </span>
-            <a href="<?= url('index.php') ?>" class="btn btn-outline" data-logout>Keluar</a>
+            <a href="<?= url('') ?>" class="btn btn-outline" data-logout>Keluar</a>
         </div>
         <button class="nav-toggle" id="navToggle" aria-label="Buka menu">
             <i class="bi bi-list"></i>

@@ -12,7 +12,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
     const student = ELIPS.getCurrentUser();
     if (!student) {
-        window.location.href = '../login.php';
+        window.location.href = '../login';
         return;
     }
 
@@ -95,7 +95,7 @@ document.addEventListener('DOMContentLoaded', function () {
             box.innerHTML = '<div class="sg-hero-empty"><i class="bi bi-journal-x" aria-hidden="true"></i>'
                 + '<div><strong>Belum ada kursus yang bisa dipelajari</strong>'
                 + '<span>' + (activeOverview.length ? 'Kursusmu belum dibuka oleh admin.' : 'Hubungi Admin untuk mendapatkan penugasan kursus, atau jelajahi kursus yang tersedia.') + '</span></div>'
-                + '<a class="btn btn-primary" href="explore.php"><i class="bi bi-compass"></i> Jelajahi kursus</a></div>';
+                + '<a class="btn btn-primary" href="explore"><i class="bi bi-compass"></i> Jelajahi kursus</a></div>';
             return;
         }
 
@@ -121,7 +121,7 @@ document.addEventListener('DOMContentLoaded', function () {
             + '<span class="sg-eyebrow">' + eyebrow + '</span>'
             + '<h2 class="sg-hero-title">' + esc(course.title) + '</h2>'
             + '<p class="sg-dim">' + esc(where) + '</p>'
-            + '<div class="sg-hero-actions"><a class="btn btn-primary" href="../learning.php?id=' + course.id + '"><i class="bi ' + (finished ? 'bi-journal-check' : 'bi-play-fill') + '"></i> ' + label + '</a></div>'
+            + '<div class="sg-hero-actions"><a class="btn btn-primary" href="../learning?id=' + course.id + '"><i class="bi ' + (finished ? 'bi-journal-check' : 'bi-play-fill') + '"></i> ' + label + '</a></div>'
             + '</div>'
             + '<div class="sg-chips">' + chips.map(function (c) { return '<span>' + esc(c) + '</span>'; }).join('') + '</div>';
     }
@@ -133,7 +133,7 @@ document.addEventListener('DOMContentLoaded', function () {
         if (!activeOverview.length) {
             box.innerHTML = '<div class="sg-empty"><i class="bi bi-journal-x" aria-hidden="true"></i><strong>Belum ada kursus yang ditugaskan</strong>'
                 + '<span>Hubungi Admin untuk mendapatkan penugasan kursus.</span>'
-                + '<a href="explore.php" class="btn btn-ghost"><i class="bi bi-compass"></i> Jelajahi Kursus</a></div>';
+                + '<a href="explore" class="btn btn-ghost"><i class="bi bi-compass"></i> Jelajahi Kursus</a></div>';
             return;
         }
         box.innerHTML = activeOverview.map(function (item) {
@@ -149,10 +149,10 @@ document.addEventListener('DOMContentLoaded', function () {
                 action = '<span class="badge badge-warning"><i class="bi bi-lock-fill"></i> Belum Dibuka</span>';
             } else {
                 const learnLabel = item.isComplete ? 'Lihat Materi' : (progress.completed > 0 ? 'Lanjutkan' : 'Mulai');
-                action = '<div class="sg-actions"><a href="../learning.php?id=' + course.id + '" class="btn ' + (item.isComplete ? 'btn-ghost' : 'btn-primary') + '">'
+                action = '<div class="sg-actions"><a href="../learning?id=' + course.id + '" class="btn ' + (item.isComplete ? 'btn-ghost' : 'btn-primary') + '">'
                     + '<i class="bi ' + (item.isComplete ? 'bi-journal-check' : 'bi-play-fill') + '"></i> ' + learnLabel + '</a>'
                     + (certificate && certificate.status === 'publish'
-                        ? '<a href="../certificate-view.php?no=' + encodeURIComponent(certificate.certificateNumber) + '" class="btn btn-ghost" title="Lihat Sertifikat" aria-label="Lihat Sertifikat"><i class="bi bi-award"></i></a>'
+                        ? '<a href="../certificate-view?no=' + encodeURIComponent(certificate.certificateNumber) + '" class="btn btn-ghost" title="Lihat Sertifikat" aria-label="Lihat Sertifikat"><i class="bi bi-award"></i></a>'
                         : '') + '</div>';
             }
             return '<article class="sg-course">'

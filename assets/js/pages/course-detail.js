@@ -326,7 +326,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
         enrollBtnText.textContent = isEnrolled || isAdmin || isInstructor ? 'Lanjutkan Belajar' : 'Mulai Belajar';
         enrollBtn.onclick = function () {
-            window.location.href = 'learning.php?id=' + course.id;
+            window.location.href = 'learning?id=' + course.id;
         };
     }
 
@@ -373,7 +373,7 @@ document.addEventListener('DOMContentLoaded', function () {
             '<h3 class="lp-card-title">' + ELIPS.escapeHtml(item.title) + '</h3>' +
             (meta.length ? '<div class="lp-card-meta">' + meta.join('') + '</div>' : '') +
             priceHtml +
-            '<a class="lp-btn lp-btn-slide" href="course-detail.php?id=' + item.id + '" aria-label="Lihat detail ' + ELIPS.escapeHtml(item.title) + '">' +
+            '<a class="lp-btn lp-btn-slide" href="course-detail?id=' + item.id + '" aria-label="Lihat detail ' + ELIPS.escapeHtml(item.title) + '">' +
             '<span class="lp-slide-txt"><span class="lp-slide-in"><span>Lihat Detail</span><span aria-hidden="true">Selengkapnya</span></span></span>' +
             '</a></div></article>';
     }).join('');
@@ -399,7 +399,7 @@ document.addEventListener('DOMContentLoaded', function () {
         entry.button.setAttribute('title', entry.target.title);
         entry.button.setAttribute('aria-label', entry.label + ': ' + entry.target.title);
         entry.button.onclick = function () {
-            window.location.href = 'course-detail.php?id=' + entry.target.id;
+            window.location.href = 'course-detail?id=' + entry.target.id;
         };
     });
 });

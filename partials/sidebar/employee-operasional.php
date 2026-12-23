@@ -9,26 +9,26 @@ try {
 }
 $__menu = [
     ['id' => 'pengguna', 'label' => 'Pengguna', 'icon' => 'people', 'items' => [
-        ['users.php', 'people', 'Kelola Pengguna', ['registrationsNew', 'resetRequests']],
+        ['users', 'people', 'Kelola Pengguna', ['registrationsNew', 'resetRequests']],
     ]],
     ['id' => 'akademik', 'label' => 'Akademik', 'icon' => 'mortarboard', 'items' => [
-        ['kursus.php', 'journal-bookmark', 'Kelola Kursus', null],
-        ['akademik.php', 'diagram-3', 'Kurikulum &amp; Kelas', null],
-        ['jadwal.php', 'calendar-week', 'Kalender &amp; Jadwal', null],
+        ['kursus', 'journal-bookmark', 'Kelola Kursus', null],
+        ['akademik', 'diagram-3', 'Kurikulum &amp; Kelas', null],
+        ['jadwal', 'calendar-week', 'Kalender &amp; Jadwal', null],
     ]],
     ['id' => 'sertifikat', 'label' => 'Sertifikat', 'icon' => 'award', 'items' => [
-        ['penerbitan-sertifikat.php', 'award', 'Sertifikat', null],
+        ['penerbitan-sertifikat', 'award', 'Sertifikat', null],
     ]],
     ['id' => 'operasional', 'label' => 'Operasional', 'icon' => 'kanban', 'items' => [
-        ['reports.php', 'file-earmark-bar-graph', 'Laporan', null],
-        ['attendance-recap.php', 'calendar2-check', 'Rekap Absensi', null],
-        ['shifts.php', 'clock-history', 'Shift Karyawan', null],
-        ['letters.php', 'envelope-paper', 'Surat Menyurat', null],
+        ['reports', 'file-earmark-bar-graph', 'Laporan', null],
+        ['attendance-recap', 'calendar2-check', 'Rekap Absensi', null],
+        ['shifts', 'clock-history', 'Shift Karyawan', null],
+        ['letters', 'envelope-paper', 'Surat Menyurat', null],
     ]],
     ['id' => 'sistem', 'label' => 'Sistem', 'icon' => 'sliders', 'items' => [
-        ['audit.php', 'clock-history', 'Audit Trail', null],
-        ['settings.php', 'gear', 'Pengaturan', null],
-        ['grading-certificates.php', 'patch-check', 'Nilai &amp; Sertifikat', null],
+        ['audit', 'clock-history', 'Audit Trail', null],
+        ['settings', 'gear', 'Pengaturan', null],
+        ['grading-certificates', 'patch-check', 'Nilai &amp; Sertifikat', null],
     ]],
 ];
 $__badgeMeta = [
@@ -62,7 +62,7 @@ $__groupBadge = function (array $items) use ($__badges): int {
 ?>
 <aside class="dashboard-sidebar" id="dashboardSidebar">
 <?php if ($__glass): ?>
-    <a href="<?= url('employee/shared/dashboard.php') ?>" class="dashboard-brand">
+    <a href="<?= url('employee/shared/dashboard') ?>" class="dashboard-brand">
         <?= brand_icon('<i class="bi bi-mortarboard-fill"></i>', 30) ?>
         <span><?= e(brand_name()) ?></span>
     </a>
@@ -78,8 +78,8 @@ $__groupBadge = function (array $items) use ($__badges): int {
         </div>
     </div>
     <nav class="dashboard-nav" aria-label="Menu operasional">
-        <a href="<?= url('employee/shared/dashboard.php') ?>" class="dashboard-nav-link<?= nav_active('employee/shared/dashboard.php') ?>"><i class="bi bi-speedometer2"></i><span>Dashboard</span></a>
-        <a href="<?= url('employee/shared/attendance.php') ?>" class="dashboard-nav-link<?= nav_active('employee/shared/attendance.php') ?>"><i class="bi bi-camera"></i><span>Absensi</span></a>
+        <a href="<?= url('employee/shared/dashboard') ?>" class="dashboard-nav-link<?= nav_active('employee/shared/dashboard') ?>"><i class="bi bi-speedometer2"></i><span>Dashboard</span></a>
+        <a href="<?= url('employee/shared/attendance') ?>" class="dashboard-nav-link<?= nav_active('employee/shared/attendance') ?>"><i class="bi bi-camera"></i><span>Absensi</span></a>
 <?php foreach ($__menu as $__g):
     $__hasActive = false;
     foreach ($__g['items'] as $__it) { if (nav_active('employee/operasional/' . $__it[0]) !== '') { $__hasActive = true; } }
@@ -103,8 +103,8 @@ $__groupBadge = function (array $items) use ($__badges): int {
     </nav>
 <?php if ($__glass): ?>
     <div class="dashboard-sidebar-foot">
-        <a href="<?= url('employee/operasional/profile.php') ?>" class="dashboard-nav-link<?= nav_active('employee/operasional/profile.php') ?>"><i class="bi bi-person-circle"></i><span>Profil</span></a>
-        <a href="<?= url('index.php') ?>" class="dashboard-nav-link dashboard-nav-logout" data-logout><i class="bi bi-box-arrow-right"></i><span>Keluar</span></a>
+        <a href="<?= url('employee/operasional/profile') ?>" class="dashboard-nav-link<?= nav_active('employee/operasional/profile') ?>"><i class="bi bi-person-circle"></i><span>Profil</span></a>
+        <a href="<?= url('') ?>" class="dashboard-nav-link dashboard-nav-logout" data-logout><i class="bi bi-box-arrow-right"></i><span>Keluar</span></a>
     </div>
 <?php endif; ?>
 </aside>

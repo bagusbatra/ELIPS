@@ -22,15 +22,15 @@ layout('app', $page);
                 <div style="display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; flex-wrap: wrap;">
                     <div>
                         <nav aria-label="Breadcrumb" style="font-size:.8125rem;color:var(--text-secondary);margin-bottom:.35rem;display:flex;align-items:center;gap:.4rem;">
-                            <a href="<?= url('instructor/dashboard.php') ?>" style="color:inherit;text-decoration:none;">Dashboard</a>
+                            <a href="<?= url('instructor/dashboard') ?>" style="color:inherit;text-decoration:none;">Dashboard</a>
                             <span aria-hidden="true" style="color:var(--text-light);font-size:.6875rem;"><i class="bi bi-chevron-right"></i></span>
                             <span style="color:var(--text-primary);font-weight:600;">Kelola Kursus (Legacy)</span>
                         </nav>
                         <h1 class="dashboard-title">Kelola Kursus</h1>
                         <p class="dashboard-subtitle">Kelola modul dan materi pada kursus yang ditugaskan Admin kepada Anda.</p>
-                        <p class="form-hint" style="margin-top:.5rem;"><i class="bi bi-info-circle"></i> Halaman legacy. Untuk alur utama gunakan <a href="<?= url('instructor/kurikulum.php') ?>">Kurikulum</a> dan <a href="<?= url('instructor/angkatan.php') ?>">Angkatan</a>.</p>
+                        <p class="form-hint" style="margin-top:.5rem;"><i class="bi bi-info-circle"></i> Halaman legacy. Untuk alur utama gunakan <a href="<?= url('instructor/kurikulum') ?>">Kurikulum</a> dan <a href="<?= url('instructor/angkatan') ?>">Angkatan</a>.</p>
                     </div>
-                    <a href="<?= url('instructor/penilaian.php') ?>" class="btn btn-outline"><i class="bi bi-clipboard-check"></i> Buka Penilaian</a>
+                    <a href="<?= url('instructor/penilaian') ?>" class="btn btn-outline"><i class="bi bi-clipboard-check"></i> Buka Penilaian</a>
                 </div>
             </div>
 

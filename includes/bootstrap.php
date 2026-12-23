@@ -50,7 +50,7 @@ define('BASE_URL', elips_detect_base_url());
 // Konfigurasi: includes/maintenance.php
 // ============================================================
 (function (): void {
-    $cfgPath = __DIR__ . '/maintenance.php';
+    $cfgPath = __DIR__ . '/maintenance';
     if (!is_file($cfgPath)) {
         return;
     }
@@ -67,7 +67,7 @@ define('BASE_URL', elips_detect_base_url());
         : $path;
     $normalized = '/' . ltrim($rel, '/');
 
-    $maintenanceFile = '/' . ltrim((string) ($cfg['maintenance_file'] ?? 'maintenance.php'), '/');
+    $maintenanceFile = '/' . ltrim((string) ($cfg['maintenance_file'] ?? 'maintenance'), '/');
     $param = (string) ($cfg['query_param'] ?? 'dev');
     $cookieName = (string) ($cfg['cookie_name'] ?? 'elips_dev_access');
     $days = max(1, (int) ($cfg['cookie_days'] ?? 365));

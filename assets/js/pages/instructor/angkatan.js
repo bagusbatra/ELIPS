@@ -87,7 +87,7 @@ document.addEventListener('DOMContentLoaded', function () {
         const label = String(c.pending);
         // Tugas hanya bisa dinilai pada angkatan yang masih berjalan.
         if (c.group === 'berjalan') {
-            return '<a class="badge badge-warning tg-pend" href="penilaian-angkatan.php?id=' + encodeURIComponent(c.id) + '" title="Buka penilaian angkatan ini">' + esc(label) + ' tugas</a>';
+            return '<a class="badge badge-warning tg-pend" href="penilaian-angkatan?id=' + encodeURIComponent(c.id) + '" title="Buka penilaian angkatan ini">' + esc(label) + ' tugas</a>';
         }
         return '<span class="badge badge-warning">' + esc(label) + '</span>';
     }
@@ -138,7 +138,7 @@ document.addEventListener('DOMContentLoaded', function () {
                     '<td>' + esc(students(c)) + '</td>' +
                     '<td>' + progress(c) + '</td>' +
                     '<td>' + pending(c) + '</td>' +
-                    '<td class="tg-right"><a class="tg-link" href="angkatan-detail.php?id=' + encodeURIComponent(c.id) + '">Buka <i class="bi bi-arrow-right"></i></a></td></tr>';
+                    '<td class="tg-right"><a class="tg-link" href="angkatan-detail?id=' + encodeURIComponent(c.id) + '">Buka <i class="bi bi-arrow-right"></i></a></td></tr>';
             }).join('') + '</tbody></table></div>';
     }
 });

@@ -82,7 +82,7 @@
                             <h2 class="dashboard-section-title" id="schedTitle">Kalender &amp; Jadwal</h2>
                             <p class="attendance-history-hint" id="schedToday">Memuat jadwal&hellip;</p>
                         </div>
-                        <a href="<?= url('admin/schedule.php') ?>" class="btn btn-ghost">Buka <i class="bi bi-arrow-right"></i></a>
+                        <a href="<?= url('admin/schedule') ?>" class="btn btn-ghost">Buka <i class="bi bi-arrow-right"></i></a>
                     </div>
                     <div class="dashboard-section-body sched-body">
                         <div class="mini-cal">

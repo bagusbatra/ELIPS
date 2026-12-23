@@ -1,12 +1,14 @@
-# ELIPS LMS - Apache (Laragon). Aktifkan mod_rewrite.
-Options -Indexes
-
-# Berkas komponen tidak boleh dibuka langsung dari browser.
 RewriteEngine On
-RewriteRule ^(includes|partials)/ - [F,L]
 
-# Tautan lama (*.html) -> *.php (301), hanya jika berkas .php-nya ada.
+# Mengarahkan URL lama yang masih memakai .php
+RewriteCond %{THE_REQUEST} \s/+index\.php(?:[\s?]|$) [NC]
+RewriteRule ^index\.php$ / [R=301,L]
+
+RewriteCond %{THE_REQUEST} \s/+(.+?)\.php(?:[\s?]|$) [NC]
+RewriteRule ^(.+)\.php$ /$1 [R=301,L,NE]
+
+# Membuka file PHP tanpa menampilkan ekstensi .php
+RewriteCond %{REQUEST_FILENAME} !-d
 RewriteCond %{REQUEST_FILENAME} !-f
-RewriteCond %{DOCUMENT_ROOT}%{REQUEST_URI} ^(.+)\.html$
-RewriteCond %1.php -f
-RewriteRule ^(.+)\.html$ $1.php [R=301,L]
+RewriteCond %{REQUEST_FILENAME}.php -f
+RewriteRule ^(.+?)/?$ $1.php [L]

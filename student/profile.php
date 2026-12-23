@@ -132,7 +132,7 @@ layout('app', $page);
                     <div class="dashboard-section">
                         <div class="dashboard-section-header">
                             <h2 class="dashboard-section-title">Kursus Saya</h2>
-                            <a href="<?= url('student/courses.php') ?>" class="btn btn-ghost spf-link">Lihat semua</a>
+                            <a href="<?= url('student/courses') ?>" class="btn btn-ghost spf-link">Lihat semua</a>
                         </div>
                         <div class="dashboard-section-body"><div class="spf-list" id="spfCourses"></div></div>
                     </div>
@@ -140,7 +140,7 @@ layout('app', $page);
                     <div class="dashboard-section">
                         <div class="dashboard-section-header">
                             <h2 class="dashboard-section-title">Sertifikat</h2>
-                            <a href="<?= url('student/certificates.php') ?>" class="btn btn-ghost spf-link">Semua sertifikat</a>
+                            <a href="<?= url('student/certificates') ?>" class="btn btn-ghost spf-link">Semua sertifikat</a>
                         </div>
                         <div class="dashboard-section-body"><div class="spf-list" id="spfCerts"></div></div>
                     </div>
@@ -148,7 +148,7 @@ layout('app', $page);
                     <div class="dashboard-section">
                         <div class="dashboard-section-header">
                             <h2 class="dashboard-section-title">Kehadiran</h2>
-                            <a href="<?= url('student/dashboard.php') ?>" class="btn btn-ghost spf-link">Detail di Dashboard</a>
+                            <a href="<?= url('student/dashboard') ?>" class="btn btn-ghost spf-link">Detail di Dashboard</a>
                         </div>
                         <div class="dashboard-section-body"><div class="spf-list" id="spfAttendance"></div></div>
                     </div>
@@ -156,7 +156,7 @@ layout('app', $page);
                     <div class="dashboard-section">
                         <div class="dashboard-section-header">
                             <h2 class="dashboard-section-title">Tagihan</h2>
-                            <a href="<?= url('student/dashboard.php') ?>#billingSection" class="btn btn-ghost spf-link">Buka tagihan</a>
+                            <a href="<?= url('student/dashboard') ?>#billingSection" class="btn btn-ghost spf-link">Buka tagihan</a>
                         </div>
                         <div class="dashboard-section-body"><div class="spf-list" id="spfBilling"></div></div>
                     </div>

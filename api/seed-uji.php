@@ -92,7 +92,7 @@ function uji_audit(PDO $db, string $action, string $entity, int $id, string $lab
 
 $admin = uji_find($db, 'users', ['email' => 'admin@example.com']);
 if ($admin === null || uji_find($db, 'classes', ['code' => 'ANG-2026-MNJ-01']) === null) {
-    uji_out('Data dasar belum ada. Jalankan dulu: php api/install.php && php api/seed-all.php');
+    uji_out('Data dasar belum ada. Jalankan dulu: php api/install.php && php api/seed-all');
     exit(1);
 }
 $adminId = (int) $admin['id'];
@@ -105,7 +105,7 @@ foreach ([5 => 'Kursus Server Mode', 6 => 'Program Unggulan Teknologi Informasi'
     $r = $db->prepare("SELECT id FROM courses WHERE title = ? ORDER BY (status = 'published') DESC, id LIMIT 1");
     $r->execute([$title]);
     $CID[$n] = (int) $r->fetchColumn();
-    if ($CID[$n] === 0) { uji_out('Kursus "' . $title . '" tidak ditemukan. Jalankan dulu php api/seed-all.php'); exit(1); }
+    if ($CID[$n] === 0) { uji_out('Kursus "' . $title . '" tidak ditemukan. Jalankan dulu php api/seed-all'); exit(1); }
 }
 elips_ensure_tutor_schema();
 elips_ensure_tp_schema();
@@ -238,7 +238,7 @@ try {
             'email' => $u['email'], 'phone' => $u['phone'], 'status' => 'menunggu', 'student_id' => $uid,
             'activation_sent_at' => gmdate('Y-m-d H:i:s', time() - 86400), 'age_days' => 2 + $k]);
         $tok = elips_token_issue($uid, 'activation', $regId, null, ELIPS_ACTIVATION_TOKEN_DAYS . ' DAY', $adminId);
-        $links[] = ['Aktivasi siswa (' . $u['email'] . ')', $base . '/activate.php?token=' . $tok['token']];
+        $links[] = ['Aktivasi siswa (' . $u['email'] . ')', $base . '/activate?token=' . $tok['token']];
     }
     // batal
     foreach ([[$CID[1], 'Pendaftar Batal A', 'Calon siswa mengundurkan diri.'], [$CID[3], 'Pendaftar Batal B', 'Nomor tidak dapat dihubungi.']] as $k => [$cid, $nm, $why]) {
@@ -250,7 +250,7 @@ try {
 
     // Tentor belum aktivasi: link aktivasi tentor
     $tok = elips_token_issue($tBaru, 'tutor_activation', null, null, ELIPS_ACTIVATION_TOKEN_DAYS . ' DAY', $adminId);
-    $links[] = ['Aktivasi tentor (tentor.baru@uji.elips.test)', $base . '/activate-tentor.php?token=' . $tok['token']];
+    $links[] = ['Aktivasi tentor (tentor.baru@uji.elips.test)', $base . '/activate-tentor?token=' . $tok['token']];
 
     // ============================================================
     // 4. PERMINTAAN RESET SANDI
@@ -271,7 +271,7 @@ try {
         if ($st === 'sent') {
             $tok = elips_token_issue($uid, 'reset', null, $rid, ELIPS_RESET_TOKEN_HOURS . ' HOUR', $adminId);
             $u = uji_find($db, 'users', ['id' => $uid]);
-            $links[] = ['Reset sandi (' . $u['email'] . ')', $base . '/reset-password.php?token=' . $tok['token']];
+            $links[] = ['Reset sandi (' . $u['email'] . ')', $base . '/reset-password?token=' . $tok['token']];
         }
     }
     uji_out('Permintaan reset sandi siap (pending, sent, done, cancelled)');

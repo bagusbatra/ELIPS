@@ -22,7 +22,7 @@ layout('app', $page);
                     <p class="dashboard-subtitle" id="tpGreeting">Memuat ringkasan Anda...</p>
                 </div>
                 <div class="tg-head-actions">
-                    <a href="<?= url('instructor/kurikulum.php') ?>" class="btn btn-primary"><i class="bi bi-journal-text"></i> Buka kurikulum</a>
+                    <a href="<?= url('instructor/kurikulum') ?>" class="btn btn-primary"><i class="bi bi-journal-text"></i> Buka kurikulum</a>
                 </div>
             </div>
 
@@ -45,7 +45,7 @@ layout('app', $page);
                     <section class="dashboard-section" aria-labelledby="tpClassesTitle">
                         <div class="dashboard-section-header">
                             <h2 class="dashboard-section-title" id="tpClassesTitle">Angkatan saya</h2>
-                            <a class="tg-link" href="<?= url('instructor/angkatan.php') ?>">Lihat semua <i class="bi bi-arrow-right"></i></a>
+                            <a class="tg-link" href="<?= url('instructor/angkatan') ?>">Lihat semua <i class="bi bi-arrow-right"></i></a>
                         </div>
                         <div id="tpClasses"></div>
                     </section>

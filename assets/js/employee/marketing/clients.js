@@ -332,7 +332,7 @@
         const user = ELIPS.requireRole('karyawan');
         if (!user) return;
         if (!window.ELIPS_PAGE_GRANTED) {
-            window.location.replace(ELIPS.basePathPrefix() + 'employee/shared/dashboard.php');
+            window.location.replace(ELIPS.basePathPrefix() + 'employee/shared/dashboard');
             return;
         }
 

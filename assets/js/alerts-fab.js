@@ -26,11 +26,11 @@
 
     var GROUPS = [
         { key: 'students', icon: 'person-plus', title: 'Siswa baru', empty: 'Tidak ada pendaftar baru.',
-          href: 'admin/users.php?kategori=pendaftar', all: 'Buka pendaftar' },
+          href: 'admin/users?kategori=pendaftar', all: 'Buka pendaftar' },
         { key: 'payments', icon: 'cash-coin', title: 'Bukti bayar perlu diverifikasi', empty: 'Tidak ada bukti bayar menunggu.',
-          href: 'admin/payments.php', all: 'Buka pembayaran' },
+          href: 'admin/payments', all: 'Buka pembayaran' },
         { key: 'certificates', icon: 'award', title: 'Verifikasi sertifikat', empty: 'Tidak ada sertifikat menunggu.',
-          href: 'admin/certificates.php', all: 'Buka sertifikat' }
+          href: 'admin/certificates', all: 'Buka sertifikat' }
     ];
 
     function esc(value) {

@@ -63,11 +63,11 @@ document.addEventListener('DOMContentLoaded', function () {
                         '<td>' + esc(TP.date(t.dueAt)) + '</td>' +
                         '<td class="tg-prog">' + bar(t.graded, t.total, true) + '<div class="tg-dim tg-small">' + esc(t.graded) + ' dari ' + esc(t.total) + ' dinilai</div></td>' +
                         '<td>' + status + '</td>' +
-                        '<td><a class="btn btn-primary tg-btn-sm" href="penilaian-tugas.php?assignment=' + encodeURIComponent(t.id) + '">Nilai</a></td></tr>';
+                        '<td><a class="btn btn-primary tg-btn-sm" href="penilaian-tugas?assignment=' + encodeURIComponent(t.id) + '">Nilai</a></td></tr>';
                 }).join('') + '</tbody></table></div>';
         }
 
-        const link = 'penilaian-akhir.php?id=' + encodeURIComponent(c.id);
+        const link = 'penilaian-akhir?id=' + encodeURIComponent(c.id);
         let final;
         if (c.finalState === 'sent') {
             final = note('bi-check2-circle', 'Nilai akhir sudah dikirim ke operasional.', 'teal') +

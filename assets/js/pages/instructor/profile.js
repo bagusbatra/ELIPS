@@ -68,7 +68,7 @@ function fillStats(instructor) {
             '<td>' + participants + ' Peserta</td>',
             '<td>' + modules + ' Modul &bull; ' + lessons + ' Pelajaran</td>',
             '<td><span class="badge ' + (published ? 'badge-success' : 'badge-warning') + '">' + (published ? 'Dipublikasi' : 'Draft') + '</span></td>',
-            '<td><a href="manage-course.php?course=' + encodeURIComponent(course.id) + '" class="btn btn-ghost tg-btn-sm"><i class="bi bi-folder2-open"></i> Kelola</a></td>'
+            '<td><a href="manage-course?course=' + encodeURIComponent(course.id) + '" class="btn btn-ghost tg-btn-sm"><i class="bi bi-folder2-open"></i> Kelola</a></td>'
         ].join('');
         tbody.appendChild(tr);
     });

@@ -22,15 +22,15 @@ layout('app', $page);
                 <div style="display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; flex-wrap: wrap;">
                     <div>
                         <nav aria-label="Breadcrumb" style="font-size:.8125rem;color:var(--text-secondary);margin-bottom:.35rem;display:flex;align-items:center;gap:.4rem;">
-                            <a href="<?= url('instructor/dashboard.php') ?>" style="color:inherit;text-decoration:none;">Dashboard</a>
+                            <a href="<?= url('instructor/dashboard') ?>" style="color:inherit;text-decoration:none;">Dashboard</a>
                             <span aria-hidden="true" style="color:var(--text-light);font-size:.6875rem;"><i class="bi bi-chevron-right"></i></span>
                             <span style="color:var(--text-primary);font-weight:600;">Peserta &amp; Penilaian (Legacy)</span>
                         </nav>
                         <h1 class="dashboard-title">Peserta &amp; Penilaian</h1>
                         <p class="dashboard-subtitle">Pantau progres peserta. Beri nilai di akhir kursus untuk membuat e-sertifikat Draft yang menunggu persetujuan Admin.</p>
-                        <p class="form-hint" style="margin-top:.5rem;"><i class="bi bi-info-circle"></i> Halaman legacy. Untuk alur utama gunakan <a href="<?= url('instructor/penilaian.php') ?>">Penilaian</a> dan <a href="<?= url('instructor/certificates.php') ?>">Sertifikat Peserta</a>.</p>
+                        <p class="form-hint" style="margin-top:.5rem;"><i class="bi bi-info-circle"></i> Halaman legacy. Untuk alur utama gunakan <a href="<?= url('instructor/penilaian') ?>">Penilaian</a> dan <a href="<?= url('instructor/certificates') ?>">Sertifikat Peserta</a>.</p>
                     </div>
-                    <a href="<?= url('instructor/kurikulum.php') ?>" class="btn btn-outline"><i class="bi bi-journal-text"></i> Buka Kurikulum</a>
+                    <a href="<?= url('instructor/kurikulum') ?>" class="btn btn-outline"><i class="bi bi-journal-text"></i> Buka Kurikulum</a>
                 </div>
             </div>
 

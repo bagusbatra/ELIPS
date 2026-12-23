@@ -28,5 +28,5 @@ return [
     'cookie_days' => 365,
 
     // Halaman tujuan redirect.
-    'maintenance_file' => 'maintenance.php',
+    'maintenance_file' => 'maintenance',
 ];

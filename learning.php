@@ -15,7 +15,7 @@ layout('page', $page);
     <header class="learning-header">
         <div class="learning-header-container">
             <div class="learning-header-left">
-                <a href="<?= url('student/dashboard.php') ?>" class="learning-back" id="learningBackLink">
+                <a href="<?= url('student/dashboard') ?>" class="learning-back" id="learningBackLink">
                     <i class="bi bi-arrow-left"></i>
                     <span>Kembali ke Dashboard</span>
                 </a>

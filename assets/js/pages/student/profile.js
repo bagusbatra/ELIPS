@@ -13,7 +13,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
     currentStudent = ELIPS.getCurrentUser();
     if (!currentStudent) {
-        window.location.href = '../login.php';
+        window.location.href = '../login';
         return;
     }
 
@@ -146,7 +146,7 @@ function renderCourses(student) {
         const progress = item.progress;
         const state = SPF_STATE[item.state] || SPF_STATE['not-started'];
         const title = course.status === 'published'
-            ? '<a href="../learning.php?id=' + Number(course.id) + '" class="spf-item-title">' + esc(course.title) + '</a>'
+            ? '<a href="../learning?id=' + Number(course.id) + '" class="spf-item-title">' + esc(course.title) + '</a>'
             : '<span class="spf-item-title">' + esc(course.title) + '</span>';
         return '<article class="spf-item">'
             + '<div class="spf-item-main">' + title
@@ -176,7 +176,7 @@ function renderCertificates(student) {
         return '<article class="spf-item">'
             + '<div class="spf-item-main"><span class="spf-item-title">' + esc(cert.course || '-') + '</span>'
             + '<div class="spf-sub spf-mono">' + esc(cert.number || '-') + '</div></div>'
-            + '<a href="../certificate-view.php?id=' + Number(cert.id) + '" class="btn btn-ghost spf-small"><i class="bi bi-eye"></i> Lihat</a>'
+            + '<a href="../certificate-view?id=' + Number(cert.id) + '" class="btn btn-ghost spf-small"><i class="bi bi-eye"></i> Lihat</a>'
             + '</article>';
     }).join('');
 }

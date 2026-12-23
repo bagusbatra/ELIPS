@@ -6,7 +6,7 @@ $page = [
     'roles' => ['instruktur'],
     'title' => 'Detail Angkatan - ELIPS LMS',
     'area' => 'instructor',
-    'active' => 'instructor/angkatan.php',
+    'active' => 'instructor/angkatan',
     'css' => ['dashboard-glass', 'tentor-glass'],
     'scripts' => ['ui', 'pages/instructor/tp-core'],
     'sidebar' => 'instructor',
@@ -19,7 +19,7 @@ layout('app', $page);
         <main class="dashboard-main">
             <div class="dashboard-header tg-head-row">
                 <div>
-                    <a class="tg-crumb" href="<?= url('instructor/angkatan.php') ?>"><i class="bi bi-arrow-left"></i> Angkatan saya</a>
+                    <a class="tg-crumb" href="<?= url('instructor/angkatan') ?>"><i class="bi bi-arrow-left"></i> Angkatan saya</a>
                     <h1 class="dashboard-title"><span id="tpName">Memuat...</span> <span id="tpBadge" class="tg-title-badge"></span></h1>
                     <p class="dashboard-subtitle" id="tpSub"></p>
                 </div>

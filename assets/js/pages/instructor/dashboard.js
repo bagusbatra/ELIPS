@@ -74,7 +74,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 '<div class="tg-grow"><b class="tg-strong">' + esc(title) + '</b>' +
                 '<div class="tg-muted">' + esc(s.className) + '</div></div>' +
                 (s.confirmed ? badge('Kelas dikonfirmasi', 'success') : badge('Menunggu konfirmasi', 'warning')) +
-                '<a class="btn btn-ghost tg-btn-sm" href="angkatan-detail.php?id=' + encodeURIComponent(s.classId) + '">Lihat sesi</a></div>';
+                '<a class="btn btn-ghost tg-btn-sm" href="angkatan-detail?id=' + encodeURIComponent(s.classId) + '">Lihat sesi</a></div>';
         }).join('');
     }
 
@@ -94,7 +94,7 @@ document.addEventListener('DOMContentLoaded', function () {
                     '<div class="table-course-meta">' + esc(c.courseTitle) + '</div></td>' +
                     '<td>' + classBadge(c) + '</td><td>' + esc(students) + '</td>' +
                     '<td>' + (c.sessionsTotal ? esc(c.sessionsConfirmed + ' dari ' + c.sessionsTotal) : '-') + '</td>' +
-                    '<td class="tg-right"><a class="tg-link" href="angkatan-detail.php?id=' + encodeURIComponent(c.id) + '">Buka <i class="bi bi-arrow-right"></i></a></td></tr>';
+                    '<td class="tg-right"><a class="tg-link" href="angkatan-detail?id=' + encodeURIComponent(c.id) + '">Buka <i class="bi bi-arrow-right"></i></a></td></tr>';
             }).join('') + '</tbody></table></div>';
     }
 
@@ -109,17 +109,17 @@ document.addEventListener('DOMContentLoaded', function () {
     function renderTodo(d) {
         const items = [];
         if (d.stats.pending > 0) {
-            items.push(todo('bi-clipboard-check', 'orange', d.stats.pending + ' tugas perlu dinilai', 'Buka halaman Penilaian', 'penilaian.php'));
+            items.push(todo('bi-clipboard-check', 'orange', d.stats.pending + ' tugas perlu dinilai', 'Buka halaman Penilaian', 'penilaian'));
         }
         (d.finalOpen || []).forEach(function (c) {
-            items.push(todo('bi-award', 'green', 'Penilaian akhir ' + c.name, 'Semua sesi sudah dikonfirmasi. Isi nilai akhir siswa.', 'penilaian-akhir.php?id=' + encodeURIComponent(c.id)));
+            items.push(todo('bi-award', 'green', 'Penilaian akhir ' + c.name, 'Semua sesi sudah dikonfirmasi. Isi nilai akhir siswa.', 'penilaian-akhir?id=' + encodeURIComponent(c.id)));
         });
         (d.needsTask || []).forEach(function (n) {
             items.push(todo('bi-journal-plus', 'blue', 'Sesi ' + n.number + ' belum punya penugasan', n.title,
-                'kurikulum-draf.php?course=' + encodeURIComponent(n.courseId) + '&version=' + encodeURIComponent(n.versionId) + '&lesson=' + encodeURIComponent(n.lessonId)));
+                'kurikulum-draf?course=' + encodeURIComponent(n.courseId) + '&version=' + encodeURIComponent(n.versionId) + '&lesson=' + encodeURIComponent(n.lessonId)));
         });
         (d.classes || []).filter(function (c) { return c.status === 'open' || c.status === 'ready'; }).forEach(function (c) {
-            items.push(todo('bi-person-plus', 'red', c.name + ' pendaftaran ' + c.students + (c.quota ? '/' + c.quota : ''), 'Pantau jumlah pendaftar', 'angkatan-detail.php?id=' + encodeURIComponent(c.id)));
+            items.push(todo('bi-person-plus', 'red', c.name + ' pendaftaran ' + c.students + (c.quota ? '/' + c.quota : ''), 'Pantau jumlah pendaftar', 'angkatan-detail?id=' + encodeURIComponent(c.id)));
         });
         $('tpTodo').innerHTML = items.length
             ? items.join('')

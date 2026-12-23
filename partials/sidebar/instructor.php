@@ -17,7 +17,7 @@ $__links = [
 ?>
 <aside class="dashboard-sidebar" id="dashboardSidebar">
 <?php if ($__glass): ?>
-    <a href="<?= url('instructor/dashboard.php') ?>" class="dashboard-brand">
+    <a href="<?= url('instructor/dashboard') ?>" class="dashboard-brand">
         <?= brand_icon('<i class="bi bi-mortarboard-fill"></i>', 30) ?>
         <span><?= e(brand_name()) ?></span>
     </a>
@@ -34,14 +34,14 @@ $__links = [
         </div>
     </div>
     <nav class="dashboard-nav" aria-label="Menu tentor">
-<?php foreach ($__links as [$__file, $__icon, $__label]): $__path = 'instructor/' . $__file . '.php'; ?>
+<?php foreach ($__links as [$__file, $__icon, $__label]): $__path = 'instructor/' . $__file . ''; ?>
         <a href="<?= url($__path) ?>" class="dashboard-nav-link<?= nav_active($__path) ?>">
             <i class="bi bi-<?= $__icon ?>"></i>
             <span><?= $__label ?></span>
         </a>
 <?php endforeach; ?>
 <?php if (!$__glass): ?>
-        <a href="<?= url('instructor/profile.php') ?>" class="dashboard-nav-link<?= nav_active('instructor/profile.php') ?>">
+        <a href="<?= url('instructor/profile') ?>" class="dashboard-nav-link<?= nav_active('instructor/profile') ?>">
             <i class="bi bi-person"></i>
             <span>Profil Saya</span>
         </a>
@@ -49,8 +49,8 @@ $__links = [
     </nav>
 <?php if ($__glass): ?>
     <div class="dashboard-sidebar-foot">
-        <a href="<?= url('instructor/profile.php') ?>" class="dashboard-nav-link<?= nav_active('instructor/profile.php') ?>"><i class="bi bi-person-circle"></i><span>Profil Saya</span></a>
-        <a href="<?= url('index.php') ?>" class="dashboard-nav-link dashboard-nav-logout" data-logout><i class="bi bi-box-arrow-right"></i><span>Keluar</span></a>
+        <a href="<?= url('instructor/profile') ?>" class="dashboard-nav-link<?= nav_active('instructor/profile') ?>"><i class="bi bi-person-circle"></i><span>Profil Saya</span></a>
+        <a href="<?= url('') ?>" class="dashboard-nav-link dashboard-nav-logout" data-logout><i class="bi bi-box-arrow-right"></i><span>Keluar</span></a>
     </div>
 <?php endif; ?>
 </aside>

@@ -12,7 +12,7 @@ layout('page', $page);
 ?>
     <div class="auth-shell">
         <aside class="auth-aside">
-            <a href="<?= url('index.php') ?>" class="auth-brand">
+            <a href="<?= url('') ?>" class="auth-brand">
                 <i class="bi bi-mortarboard-fill" aria-hidden="true"></i>
                 <span>ELIPS LMS</span>
             </a>
@@ -45,7 +45,7 @@ layout('page', $page);
                     <i class="bi bi-check-circle" aria-hidden="true"></i>
                     <p id="forgotDoneText"></p>
                 </div>
-                <p class="auth-signup"><a href="<?= url('login.php') ?>">Kembali ke halaman masuk</a></p>
+                <p class="auth-signup"><a href="<?= url('login') ?>">Kembali ke halaman masuk</a></p>
             </div>
         </main>
     </div>

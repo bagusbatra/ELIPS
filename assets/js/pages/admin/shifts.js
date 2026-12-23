@@ -195,7 +195,7 @@ document.addEventListener('DOMContentLoaded', function () {
         var month = state.range === 'month';
         $('shCount').textContent = rows.length + ' cabang';
         if (!data.branches.length) {
-            $('shBoard').innerHTML = '<p class="sh-empty-board"><i class="bi bi-building"></i> Belum ada cabang aktif. <a href="settings.php">Tambah atau aktifkan cabang di Pengaturan</a>.</p>';
+            $('shBoard').innerHTML = '<p class="sh-empty-board"><i class="bi bi-building"></i> Belum ada cabang aktif. <a href="settings">Tambah atau aktifkan cabang di Pengaturan</a>.</p>';
             return;
         }
         var html = '<div class="sh-grid ' + (month ? 'is-month' : 'is-week') + '" style="--cols:' + dates.length + '" role="grid">';
@@ -269,7 +269,7 @@ document.addEventListener('DOMContentLoaded', function () {
             '<span class="sh-pill is-' + st + '">' + (off ? 'Nonaktif' : STATUS_LABEL[st]) + '</span>' +
             '<div class="sh-day-actions">' + (off ? '' : '<button type="button" class="btn btn-outline" data-act="copyday"><i class="bi bi-copy"></i> Salin dari kemarin</button>') +
             '<button type="button" class="btn btn-ghost" data-act="close"><i class="bi bi-x-lg"></i> Tutup</button></div></div>';
-        if (off) html += '<p class="sh-field-note">Cabang ini nonaktif di Pengaturan. Shift yang ada masih bisa diubah atau dihapus, tetapi karyawan baru tidak bisa ditambahkan. <a href="settings.php">Buka Pengaturan</a></p>';
+        if (off) html += '<p class="sh-field-note">Cabang ini nonaktif di Pengaturan. Shift yang ada masih bisa diubah atau dihapus, tetapi karyawan baru tidak bisa ditambahkan. <a href="settings">Buka Pengaturan</a></p>';
         html += '<div class="sh-slots">' + slotHtml('pagi', c.pagi, off) + slotHtml('sore', c.sore, off) + '</div>';
         html += '<div class="sh-others"><div class="sh-others-head"><b>Shift Custom</b><small>opsional, tidak dihitung sebagai Pagi atau Sore</small>' +
             (off ? '' : '<button type="button" class="btn btn-ghost" data-act="add" data-type="custom"><i class="bi bi-plus-lg"></i> Tambah karyawan</button>') + '</div>';

@@ -72,7 +72,7 @@ function elips_action_employee_send_activation(array $p): array
     $divisionLabel = $divisionLabels[(string) ($user['division'] ?? '')] ?? (string) ($user['division'] ?? '-');
 
     $token = elips_token_issue($userId, 'employee_activation', null, null, ELIPS_EMPLOYEE_ACTIVATION_DAYS . ' DAY', (int) $actor['id']);
-    $link = elips_public_base_url() . '/activate-karyawan.php?token=' . $token['token'];
+    $link = elips_public_base_url() . '/activate-karyawan?token=' . $token['token'];
     $message = 'Halo ' . $user['name'] . ', kamu diundang sebagai karyawan ' . $divisionLabel . ' di ELIPS LMS.' . "\n\n"
         . 'Silakan lengkapi data dan buat sandi lewat link berikut:' . "\n" . $link . "\n\n"
         . 'Link berlaku ' . ELIPS_EMPLOYEE_ACTIVATION_DAYS . ' hari dan hanya bisa dipakai sekali.';
@@ -163,6 +163,6 @@ function elips_action_employee_activation_complete(array $p): array
 
     return elips_ok('Akun aktif. Selamat datang!', [
         'user' => elips_serialize_user($fresh),
-        'redirect' => 'employee/shared/dashboard.php',
+        'redirect' => 'employee/shared/dashboard',
     ]);
 }

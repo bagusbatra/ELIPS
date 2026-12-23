@@ -1768,17 +1768,17 @@
 
     function dashboardPathForRole(role) {
         const prefix = basePathPrefix();
-        if (role === 'admin') return prefix + 'admin/dashboard.php';
-        if (role === 'instruktur') return prefix + 'instructor/dashboard.php';
-        if (role === 'karyawan') return prefix + 'employee/shared/dashboard.php';
-        return prefix + 'student/dashboard.php';
+        if (role === 'admin') return prefix + 'admin/dashboard';
+        if (role === 'instruktur') return prefix + 'instructor/dashboard';
+        if (role === 'karyawan') return prefix + 'employee/shared/dashboard';
+        return prefix + 'student/dashboard';
     }
 
     function requireRole(role) {
         let user = getSessionUser();
         if (!user) user = resumeSession();
         if (!user) {
-            window.location.href = basePathPrefix() + 'login.php';
+            window.location.href = basePathPrefix() + 'login';
             return null;
         }
         if (user.role !== role) {

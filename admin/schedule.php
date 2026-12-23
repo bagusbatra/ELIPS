@@ -22,7 +22,7 @@ layout('app', $page);
                     <p class="dashboard-subtitle">Sesi pertemuan per kelas: Terjadwal, Terkonfirmasi, lalu Selesai. Klik sesi di grid untuk melihat jalur pertemuan seluruh kelasnya.</p>
                 </div>
                 <div class="ac-head-actions">
-                    <a href="<?= url('admin/academic.php') ?>" class="btn btn-outline"><i class="bi bi-diagram-3"></i> Kurikulum &amp; Kelas</a>
+                    <a href="<?= url('admin/academic') ?>" class="btn btn-outline"><i class="bi bi-diagram-3"></i> Kurikulum &amp; Kelas</a>
                     <button class="btn btn-primary" type="button" onclick="openSessionForm()"><i class="bi bi-plus-lg"></i> Tambah Sesi</button>
                 </div>
             </div>
@@ -91,7 +91,7 @@ layout('app', $page);
                             <h2 class="dashboard-section-title" id="wkJalurTitle">Jalur Pertemuan Kelas</h2>
                             <p class="us-count">Seluruh pertemuan kelas dari sesi yang dipilih, berurutan.</p>
                         </div>
-                        <a href="<?= url('admin/academic.php') ?>" class="btn btn-ghost"><i class="bi bi-diagram-3"></i> Kelola di Kurikulum &amp; Kelas</a>
+                        <a href="<?= url('admin/academic') ?>" class="btn btn-ghost"><i class="bi bi-diagram-3"></i> Kelola di Kurikulum &amp; Kelas</a>
                     </div>
                 </div>
                 <div class="wk-jalur" id="wkJalur"></div>
@@ -113,7 +113,7 @@ layout('app', $page);
             <div style="padding: 1.25rem 1.5rem; border-top: 1px solid var(--border); display: flex; gap: 0.75rem; justify-content: space-between; flex-wrap: wrap;">
                 <div class="modal-actions" id="sessionModalActions"></div>
                 <div class="modal-actions">
-                    <a href="<?= url('admin/academic.php') ?>" class="btn btn-ghost"><i class="bi bi-diagram-3"></i> Kelola di Kurikulum</a>
+                    <a href="<?= url('admin/academic') ?>" class="btn btn-ghost"><i class="bi bi-diagram-3"></i> Kelola di Kurikulum</a>
                     <button class="btn btn-primary" onclick="closeSessionModal()">Tutup</button>
                 </div>
             </div>

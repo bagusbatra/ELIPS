@@ -12,7 +12,7 @@ layout('page', $page);
 ?>
     <div class="auth-shell">
         <aside class="auth-aside">
-            <a href="<?= url('index.php') ?>" class="auth-brand">
+            <a href="<?= url('') ?>" class="auth-brand">
                 <i class="bi bi-mortarboard-fill" aria-hidden="true"></i>
                 <span>ELIPS LMS</span>
             </a>
@@ -32,12 +32,12 @@ layout('page', $page);
                 <div class="act-state" id="resetError" hidden>
                     <i class="bi bi-exclamation-octagon" aria-hidden="true"></i>
                     <p id="resetErrorText"></p>
-                    <p><a href="<?= url('forgot-password.php') ?>">Minta link baru</a></p>
+                    <p><a href="<?= url('forgot-password') ?>">Minta link baru</a></p>
                 </div>
                 <div class="act-state is-ok" id="resetDone" hidden>
                     <i class="bi bi-check-circle" aria-hidden="true"></i>
                     <p>Sandi berhasil diubah.</p>
-                    <p><a class="auth-submit" href="<?= url('login.php') ?>">Masuk sekarang</a></p>
+                    <p><a class="auth-submit" href="<?= url('login') ?>">Masuk sekarang</a></p>
                 </div>
                 <form class="auth-form" id="resetForm" novalidate hidden>
                     <p class="auth-error" id="resetFormError" role="alert" hidden></p>

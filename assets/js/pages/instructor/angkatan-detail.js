@@ -76,8 +76,8 @@ document.addEventListener('DOMContentLoaded', function () {
         $('tpSub').textContent = c.courseTitle + ' · ' + TP.period(c.periodStart, c.periodEnd) + (c.location ? ' · ' + c.location : '');
 
         const acts = [];
-        if (c.group !== 'pendaftaran') acts.push('<a class="btn btn-ghost" href="penilaian-angkatan.php?id=' + encodeURIComponent(c.id) + '"><i class="bi bi-clipboard-check"></i> Penilaian</a>');
-        acts.push('<a class="btn btn-primary" href="kurikulum-draf.php?course=' + encodeURIComponent(c.courseId) + '&version=' + encodeURIComponent(c.versionId) + '"><i class="bi bi-pencil-square"></i> Isi kurikulum</a>');
+        if (c.group !== 'pendaftaran') acts.push('<a class="btn btn-ghost" href="penilaian-angkatan?id=' + encodeURIComponent(c.id) + '"><i class="bi bi-clipboard-check"></i> Penilaian</a>');
+        acts.push('<a class="btn btn-primary" href="kurikulum-draf?course=' + encodeURIComponent(c.courseId) + '&version=' + encodeURIComponent(c.versionId) + '"><i class="bi bi-pencil-square"></i> Isi kurikulum</a>');
         $('tpHeadActions').innerHTML = acts.join('');
 
         const range = lockedRange(data.sessions);
@@ -105,7 +105,7 @@ document.addEventListener('DOMContentLoaded', function () {
         $('panel-sesi').innerHTML = wrap('<table class="dashboard-table"><thead><tr>' +
             '<th>No</th><th>Sesi</th><th>Jadwal</th><th>JP</th><th>Isi</th><th>Status</th><th></th></tr></thead><tbody>' +
             data.sessions.map(function (s) {
-                const link = 'kurikulum-draf.php?course=' + encodeURIComponent(c.courseId) + '&version=' + encodeURIComponent(c.versionId) + '&lesson=' + encodeURIComponent(s.lessonId);
+                const link = 'kurikulum-draf?course=' + encodeURIComponent(c.courseId) + '&version=' + encodeURIComponent(c.versionId) + '&lesson=' + encodeURIComponent(s.lessonId);
                 return '<tr><td>' + esc(s.number) + '</td>' +
                     '<td><div class="table-course-title">' + esc(s.title) + '</div><div class="table-course-meta">' + esc(s.moduleTitle) + '</div></td>' +
                     '<td>' + (s.date ? esc(TP.date(s.date)) + (s.start ? ' · ' + esc(s.start) : '') : '<span class="tg-dim">Belum dijadwalkan</span>') + '</td>' +
@@ -146,7 +146,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 return '<tr><td><div class="table-course-title">' + esc(t.title) + '</div>' + (t.sessionNumber ? '<div class="table-course-meta">Sesi ' + esc(t.sessionNumber) + '</div>' : '') + '</td>' +
                     '<td>' + esc(TP.date(t.dueAt)) + '</td><td>' + esc(t.total) + '</td>' +
                     '<td>' + (t.pending ? badge(String(t.pending), 'warning') : '0') + '</td>' +
-                    '<td><a class="btn btn-ghost tg-btn-sm" href="penilaian-tugas.php?assignment=' + encodeURIComponent(t.id) + '">Nilai <i class="bi bi-arrow-right"></i></a></td></tr>';
+                    '<td><a class="btn btn-ghost tg-btn-sm" href="penilaian-tugas?assignment=' + encodeURIComponent(t.id) + '">Nilai <i class="bi bi-arrow-right"></i></a></td></tr>';
             }).join('') + '</tbody></table>');
     }
 
@@ -154,7 +154,7 @@ document.addEventListener('DOMContentLoaded', function () {
         const c = data.class;
         let html = '';
         if (c.finalState === 'open') {
-            html += '<div class="tg-sec-note">' + note('Semua sesi sudah dikonfirmasi. <a class="tg-link" href="penilaian-akhir.php?id=' + encodeURIComponent(c.id) + '">Isi penilaian akhir</a>', 'teal') + '</div>';
+            html += '<div class="tg-sec-note">' + note('Semua sesi sudah dikonfirmasi. <a class="tg-link" href="penilaian-akhir?id=' + encodeURIComponent(c.id) + '">Isi penilaian akhir</a>', 'teal') + '</div>';
         } else if (c.finalState === 'sent') {
             html += '<div class="tg-sec-note">' + note('Nilai akhir sudah dikirim ke operasional.', 'teal') + '</div>';
         }

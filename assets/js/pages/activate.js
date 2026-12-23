@@ -182,6 +182,6 @@ document.addEventListener('DOMContentLoaded', function () {
             return;
         }
         ELIPS.toast('Akun aktif. Selamat datang!');
-        window.location.href = ELIPS.basePathPrefix() + 'student/dashboard.php';
+        window.location.href = ELIPS.basePathPrefix() + 'student/dashboard';
     });
 });

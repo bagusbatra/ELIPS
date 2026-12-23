@@ -1,4 +1,4 @@
-<?php /* Direktori: partials/footer/landing.php */ ?><?php $lpHome = is_current('index.php') ? '' : url('index.php'); ?>
+<?php /* Direktori: partials/footer/landing.php */ ?><?php $lpHome = is_current('') ? '' : url(''); ?>
 <footer class="lp-footer">
     <div class="lp-container">
         <div class="lp-foot-top">
@@ -12,7 +12,7 @@
             <div class="lp-foot-cols">
                 <div class="lp-foot-col">
                     <h4>Navigasi</h4>
-                    <a href="<?= url('index.php') ?>">Beranda</a>
+                    <a href="<?= url('') ?>">Beranda</a>
                     <a href="<?= $lpHome ?>#pelatihan">Pelatihan</a>
                     <a href="<?= $lpHome ?>#unggulan">Program Unggulan</a>
                     <a href="<?= $lpHome ?>#sertifikat">Cek Sertifikat</a>
@@ -20,8 +20,8 @@
                 </div>
                 <div class="lp-foot-col">
                     <h4>Akun</h4>
-                    <a href="<?= url('login.php') ?>">Masuk</a>
-                    <a href="<?= url('index.php#pelatihan') ?>">Daftar</a>
+                    <a href="<?= url('login') ?>">Masuk</a>
+                    <a href="<?= url('#pelatihan') ?>">Daftar</a>
                 </div>
                 <div class="lp-foot-col" id="kontak">
                     <h4>Kontak</h4>

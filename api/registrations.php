@@ -455,7 +455,7 @@ function elips_action_registration_send_activation(array $p): array
     $reg = $result['reg'];
     if ($result['mode'] === 'existing') {
         $message = 'Halo ' . $reg['name'] . ', pendaftaranmu untuk program "' . $reg['course_title'] . '" (kelas ' . $reg['class_name']
-            . ') sudah kami proses. Masuk ke ELIPS LMS dengan akun yang sudah ada: ' . elips_public_base_url() . '/login.php';
+            . ') sudah kami proses. Masuk ke ELIPS LMS dengan akun yang sudah ada: ' . elips_public_base_url() . '/login';
         elips_audit('update', 'course_registration', $id, $reg['name'] . ' — ' . $reg['course_title'],
             'Siswa lama didaftarkan ke kelas ' . $reg['class_name'] . ' tanpa akun baru (tagihan dibuat).', $actor);
         $updated = elips_course_registration_row($id);
@@ -468,7 +468,7 @@ function elips_action_registration_send_activation(array $p): array
         ]);
     }
 
-    $link = elips_public_base_url() . '/activate.php?token=' . $result['token']['token'];
+    $link = elips_public_base_url() . '/activate?token=' . $result['token']['token'];
     $message = elips_registration_wa_message($reg, $link);
     elips_audit('update', 'course_registration', $id, $reg['name'] . ' — ' . $reg['course_title'],
         ($result['resend'] ? 'Mengirim ulang' : 'Membuat') . ' link aktivasi (kursi kelas ' . $reg['class_name'] . ' ditahan).', $actor);

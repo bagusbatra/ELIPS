@@ -169,7 +169,7 @@
             try { body = JSON.parse(text); } catch (err) { throw new Error('Respons server tidak valid.'); }
             if (!body.ok) {
                 if (!body.session && /masuk terlebih dahulu/i.test(body.message || '')) {
-                    window.location.href = '../login.php';
+                    window.location.href = '../login';
                 }
                 throw new Error(body.message || 'Permintaan gagal.');
             }

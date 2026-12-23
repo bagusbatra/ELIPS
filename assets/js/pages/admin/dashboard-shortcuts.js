@@ -146,17 +146,17 @@
         });
         c.draft.items.forEach(function (x) {
             tiles.push(certTile(x.name, x.course + ' · ' + (x.reason ? 'draft, pembayaran belum lunas' : 'draft menunggu persetujuan'),
-                x.reason ? '<a class="ds-btn ds-btn-ghost" href="' + ELIPS.basePathPrefix() + 'admin/payments.php">Tagihan</a>' : button('Konfirmasi', 'approve', x.id)));
+                x.reason ? '<a class="ds-btn ds-btn-ghost" href="' + ELIPS.basePathPrefix() + 'admin/payments">Tagihan</a>' : button('Konfirmasi', 'approve', x.id)));
         });
         c.held.items.forEach(function (x) {
             const left = /sisa (Rp [\d.]+)/.exec(x.reason || '');
-            tiles.push(certTile(x.name, x.course + ' · ' + (left ? 'sisa ' + left[1] : 'belum lunas'), '<a class="ds-btn ds-btn-ghost" href="' + ELIPS.basePathPrefix() + 'admin/payments.php">Tagihan</a>'));
+            tiles.push(certTile(x.name, x.course + ' · ' + (left ? 'sisa ' + left[1] : 'belum lunas'), '<a class="ds-btn ds-btn-ghost" href="' + ELIPS.basePathPrefix() + 'admin/payments">Tagihan</a>'));
         });
         c.grading.items.forEach(function (x) {
             tiles.push(certTile(x.className, 'Menunggu nilai tentor' + (x.instructorName ? ' · ' + x.instructorName : ''), ''));
         });
         data.payments.items.forEach(function (x) {
-            tiles.push(certTile(x.name, 'Bukti bayar ' + rupiah(x.amount) + ' · ' + x.course, '<a class="ds-btn ds-btn-ghost" href="' + ELIPS.basePathPrefix() + 'admin/payments.php">Periksa</a>'));
+            tiles.push(certTile(x.name, 'Bukti bayar ' + rupiah(x.amount) + ' · ' + x.course, '<a class="ds-btn ds-btn-ghost" href="' + ELIPS.basePathPrefix() + 'admin/payments">Periksa</a>'));
         });
         fill('dsCerts', tiles, tiles.length, function (t) { return t; }, 'Tidak ada sertifikat atau pembayaran yang perlu ditindak.');
     }

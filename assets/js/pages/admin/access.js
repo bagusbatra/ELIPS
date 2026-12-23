@@ -163,7 +163,7 @@
             ['[data-ds="attend"], [data-ds="move"]', 'schedule:update'],
             ['[data-ds="issue"]', 'certificates:create'],
             ['[data-ds="approve"], [data-cert-pickup-open]', 'certificates:update'],
-            ['.ds-root a[href$="payments.php"]', 'payments:view'],
+            ['.ds-root a[href$="payments"]', 'payments:view'],
             ['#marketingTargetButton', 'marketing_campaigns:update'],
             ['#marketingLeadAddButton, [data-marketing-action="followup"]', 'marketing_clients:create'],
             ['[data-marketing-action="edit"]', 'marketing_clients:update'],

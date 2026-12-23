@@ -19,9 +19,9 @@ layout('page', $page);
         <section class="lp-detail-hero" aria-labelledby="courseTitle">
             <div class="lp-container">
                 <nav class="lp-crumb" aria-label="Breadcrumb">
-                    <a href="<?= url('index.php') ?>">Beranda</a>
+                    <a href="<?= url('') ?>">Beranda</a>
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg>
-                    <a href="<?= url('index.php') ?>#pelatihan">Pelatihan</a>
+                    <a href="<?= url('') ?>#pelatihan">Pelatihan</a>
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg>
                     <span>Detail Kursus</span>
                 </nav>

@@ -84,7 +84,7 @@ document.addEventListener('DOMContentLoaded', function () {
         }
 
         ELIPS.toast('Akun aktif. Selamat datang!');
-        var redirect = (result.data && result.data.redirect) ? result.data.redirect : 'employee/shared/dashboard.php';
+        var redirect = (result.data && result.data.redirect) ? result.data.redirect : 'employee/shared/dashboard';
         window.location.href = ELIPS.basePathPrefix() + redirect;
     });
 });

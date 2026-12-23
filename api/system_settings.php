@@ -516,7 +516,7 @@ function elips_action_settings_certificate_preview(array $p): array
         'predicateLabel' => elips_cert_predicate_label($letter), 'totalJp' => $jp,
         'validText' => elips_cert_date_id($until), 'validYears' => $cs['validityYears'], 'groups' => $groups,
         'average' => $avg, 'averageLetter' => $letter,
-        'number' => 'NO: ' . $number, 'url' => elips_cert_base_url() . '/verify-certificate.php?c=contoh',
+        'number' => 'NO: ' . $number, 'url' => elips_cert_base_url() . '/verify-certificate?c=contoh',
     ];
     @ini_set('memory_limit', '768M');
     @set_time_limit(120);

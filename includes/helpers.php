@@ -12,7 +12,7 @@ function e(?string $value): string
     return htmlspecialchars((string) $value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 }
 
-/** URL absolut-dari-root untuk halaman/berkas proyek: url('admin/users.php'). */
+/** URL absolut-dari-root untuk halaman/berkas proyek: url('admin/users'). */
 function url(string $path = ''): string
 {
     return BASE_URL . '/' . ltrim($path, '/');
@@ -30,7 +30,7 @@ function asset(string $path): string
     return url('assets/' . $path) . $version;
 }
 
-/** Path halaman yang sedang dibuka relatif terhadap folder proyek: 'admin/users.php'. */
+/** Path halaman yang sedang dibuka relatif terhadap folder proyek: 'admin/users'. */
 function current_path(): string
 {
     $script = str_replace('\\', '/', (string) ($_SERVER['SCRIPT_NAME'] ?? ''));
@@ -40,7 +40,7 @@ function current_path(): string
     return ltrim($path, '/');
 }
 
-/** true bila $path (mis. 'admin/users.php') adalah halaman yang sedang dibuka. */
+/** true bila $path (mis. 'admin/users') adalah halaman yang sedang dibuka. */
 function is_current(string $path): bool
 {
     global $page;

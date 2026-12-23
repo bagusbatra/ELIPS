@@ -230,7 +230,7 @@ function elips_report_section_peserta(array $w, ?int $bf, bool $detail): array
             $args
         );
         if ($idle > 0) {
-            $s['attention'][] = ['title' => $idle . ' peserta tidak aktif 7 hari+', 'sub' => 'Belum masuk sistem dalam sepekan terakhir', 'link' => 'users.php'];
+            $s['attention'][] = ['title' => $idle . ' peserta tidak aktif 7 hari+', 'sub' => 'Belum masuk sistem dalam sepekan terakhir', 'link' => 'users'];
         }
     }
 
@@ -333,7 +333,7 @@ function elips_report_section_kursus(array $w, ?int $bf, bool $detail): array
             $args
         );
         $sub = $ex ? ($ex[0]['class_name'] . ' · pertemuan ' . $ex[0]['session_number']) : '';
-        $s['attention'][] = ['title' => $moved . ' jadwal berubah', 'sub' => $sub, 'link' => 'schedule.php'];
+        $s['attention'][] = ['title' => $moved . ' jadwal berubah', 'sub' => $sub, 'link' => 'schedule'];
     }
     if ($w['includesToday']) {
         $args = [$w['today']];
@@ -343,7 +343,7 @@ function elips_report_section_kursus(array $w, ?int $bf, bool $detail): array
             $args
         );
         if ($overdue > 0) {
-            $s['attention'][] = ['title' => $overdue . ' pertemuan lewat tanggal belum ditutup', 'sub' => 'Status masih terjadwal atau dikonfirmasi', 'link' => 'schedule.php'];
+            $s['attention'][] = ['title' => $overdue . ' pertemuan lewat tanggal belum ditutup', 'sub' => 'Status masih terjadwal atau dikonfirmasi', 'link' => 'schedule'];
         }
     }
 
@@ -411,7 +411,7 @@ function elips_report_section_karyawan(array $w, ?int $bf, bool $detail): array
         if ($missing) {
             $in = implode(',', array_map('intval', array_slice($missing, 0, 3)));
             $names = array_column(elips_report_all("SELECT name FROM users WHERE id IN ($in) ORDER BY name"), 'name');
-            $s['attention'][] = ['title' => count($missing) . ' karyawan belum absen masuk', 'sub' => implode(', ', $names) . (count($missing) > 3 ? ', dst.' : ''), 'link' => 'attendance-recap.php'];
+            $s['attention'][] = ['title' => count($missing) . ' karyawan belum absen masuk', 'sub' => implode(', ', $names) . (count($missing) > 3 ? ', dst.' : ''), 'link' => 'attendance-recap'];
         }
     }
 
@@ -475,7 +475,7 @@ function elips_report_section_keuangan(array $w, ?int $bf, bool $detail): array
 
     if ((int) $pend['n'] > 0) {
         $age = max(0, (int) floor((time() - strtotime($pend['oldest'] . ' UTC')) / 86400));
-        $s['attention'][] = ['title' => $pend['n'] . ' pembayaran menunggu verifikasi', 'sub' => $age > 0 ? 'Yang tertua sudah ' . $age . ' hari' : 'Masuk hari ini', 'link' => 'payments.php'];
+        $s['attention'][] = ['title' => $pend['n'] . ' pembayaran menunggu verifikasi', 'sub' => $age > 0 ? 'Yang tertua sudah ' . $age . ' hari' : 'Masuk hari ini', 'link' => 'payments'];
     }
 
     // Per cabang: uang masuk, lunas, menunggu.
@@ -544,7 +544,7 @@ function elips_report_section_marketing(array $w, ?int $bf, bool $detail): array
         [$cut, $cut]
     );
     if ($cold > 0) {
-        $s['attention'][] = ['title' => $cold . ' lead belum di-follow-up 3 hari+', 'sub' => 'Lead aktif tanpa follow-up dalam 3 hari terakhir', 'link' => '../employee/marketing/campaigns.php'];
+        $s['attention'][] = ['title' => $cold . ' lead belum di-follow-up 3 hari+', 'sub' => 'Lead aktif tanpa follow-up dalam 3 hari terakhir', 'link' => '../employee/marketing/campaigns'];
     }
 
     $rows = [];
@@ -610,7 +610,7 @@ function elips_report_section_ops(array $w, ?int $bf, bool $detail): array
             $args
         );
         if ($open) {
-            $s['attention'][] = ['title' => count($open) . ' program segera selesai, nilai akhir belum lengkap', 'sub' => $open[0]['name'], 'link' => 'academic.php'];
+            $s['attention'][] = ['title' => count($open) . ' program segera selesai, nilai akhir belum lengkap', 'sub' => $open[0]['name'], 'link' => 'academic'];
         }
     }
 

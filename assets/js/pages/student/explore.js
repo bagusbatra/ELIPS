@@ -67,7 +67,7 @@ document.addEventListener('DOMContentLoaded', function () {
     }
     exploreStudent = ELIPS.getCurrentUser();
     if (!exploreStudent) {
-        window.location.href = '../login.php';
+        window.location.href = '../login';
         return;
     }
     document.getElementById('studentName').textContent = exploreStudent.name;
@@ -200,7 +200,7 @@ function renderGrid() {
             '<div class="sx-meta">' + exploreEsc(meta.join(' • ')) + '</div>' +
             explorePriceHtml(course) +
             '<div class="sx-actions">' + (status === 'assigned'
-                ? '<a class="btn btn-primary" href="../learning.php?id=' + course.id + '"><i class="bi bi-play-fill"></i> Lanjutkan belajar</a>'
+                ? '<a class="btn btn-primary" href="../learning?id=' + course.id + '"><i class="bi bi-play-fill"></i> Lanjutkan belajar</a>'
                 : '') +
             '<button type="button" class="btn ' + (status === 'assigned' ? 'btn-ghost' : 'btn-primary') + '" data-open="' + course.id + '">' +
             (status === 'open' ? 'Lihat dan daftar' : 'Detail') + '</button></div></div></article>';
@@ -292,7 +292,7 @@ function renderPanel() {
 
     let cta = '';
     if (status === 'assigned') {
-        cta = '<a class="btn btn-primary" href="../learning.php?id=' + course.id + '"><i class="bi bi-play-fill"></i> Lanjutkan belajar</a>';
+        cta = '<a class="btn btn-primary" href="../learning?id=' + course.id + '"><i class="bi bi-play-fill"></i> Lanjutkan belajar</a>';
     } else if (status === 'closed') {
         cta = '<p class="sx-dim">Akses kursus ini ditutup oleh Admin.</p>';
     } else if (status === 'sent') {

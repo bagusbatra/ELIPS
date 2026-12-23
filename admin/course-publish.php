@@ -6,7 +6,7 @@ $page = [
     'roles' => ['admin', 'karyawan'], 'feature' => 'courses',
     'title' => 'Publikasi Kursus - ELIPS LMS',
     'area' => 'admin',
-    'active' => 'admin/courses.php',
+    'active' => 'admin/courses',
     'css' => ['admin-registrations', 'academic', 'dashboard-glass', 'course-publish'],
     'scripts' => ['ui', 'employee/shared/common'],
     'sidebar' => 'admin',
@@ -14,7 +14,7 @@ $page = [
     'body_class' => 'dash-glass',
     'head_extra' => '<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@700;800&display=swap" rel="stylesheet">',
 ];
-$cpBackUrl = url('admin/courses.php');
+$cpBackUrl = url('admin/courses');
 layout('app', $page);
 include __DIR__ . '/../partials/academic/course-publish.php';
 end_layout();

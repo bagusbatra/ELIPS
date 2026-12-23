@@ -11,7 +11,7 @@ layout('page', $page);
 ?>
     <div class="auth-shell">
         <aside class="auth-aside">
-            <a href="<?= url('index.php') ?>" class="auth-brand">
+            <a href="<?= url('') ?>" class="auth-brand">
                 <i class="bi bi-mortarboard-fill" aria-hidden="true"></i>
                 <span>ELIPS LMS</span>
             </a>
@@ -41,7 +41,7 @@ layout('page', $page);
                     <p>Masuk untuk melanjutkan pembelajaran.</p>
                 </div>
 
-                <form class="auth-form" id="loginForm" action="<?= url('login.php') ?>" method="post">
+                <form class="auth-form" id="loginForm" action="<?= url('login') ?>" method="post">
                     <p class="auth-error" id="loginError" role="alert" hidden></p>
 
                     <div class="auth-field">
@@ -67,7 +67,7 @@ layout('page', $page);
                         </div>
                     </div>
 
-                    <p class="auth-forgot"><a href="<?= url('forgot-password.php') ?>">Lupa sandi?</a></p>
+                    <p class="auth-forgot"><a href="<?= url('forgot-password') ?>">Lupa sandi?</a></p>
 
                     <label class="auth-remember" for="remember">
                         <input type="checkbox" id="remember" name="remember" checked>
@@ -82,10 +82,10 @@ layout('page', $page);
                 </form>
 
                 <div class="auth-divider"><span>atau</span></div>
-                <p class="auth-signup">Belum punya akun? <a href="<?= url('index.php#pelatihan') ?>">Pilih program &amp; daftar</a></p>
+                <p class="auth-signup">Belum punya akun? <a href="<?= url('#pelatihan') ?>">Pilih program &amp; daftar</a></p>
             </div>
 
-            <a class="auth-back" href="<?= url('index.php') ?>">
+            <a class="auth-back" href="<?= url('') ?>">
                 <i class="bi bi-arrow-left" aria-hidden="true"></i> Kembali ke beranda
             </a>
         </main>

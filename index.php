@@ -226,7 +226,7 @@ layout('page', $page);
                     </li>
                 </ol>
 
-                <a class="lp-btn lp-btn-solid lp-btn-lg lp-btn-has-ic lp-unggulan-cta" href="<?= url('index.php#pelatihan') ?>"><span>Daftar program unggulan</span><span class="lp-btn-ic" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="M13 6l6 6-6 6"/></svg></span></a>
+                <a class="lp-btn lp-btn-solid lp-btn-lg lp-btn-has-ic lp-unggulan-cta" href="<?= url('#pelatihan') ?>"><span>Daftar program unggulan</span><span class="lp-btn-ic" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="M13 6l6 6-6 6"/></svg></span></a>
             </div>
         </section>
 
@@ -238,7 +238,7 @@ layout('page', $page);
                         <h2 class="lp-h2 lp-h2-xl" id="judul-sertifikat">Cek keaslian sertifikat.</h2>
                         <p class="lp-lead lp-lead-lg">Masukkan nomor sertifikat untuk memastikan sertifikat ELIPS LMS asli dan tercatat di sistem kami.</p>
                     </div>
-                    <form class="lp-cert-form" id="certForm" action="<?= url('verify-certificate.php') ?>" method="get">
+                    <form class="lp-cert-form" id="certForm" action="<?= url('verify-certificate') ?>" method="get">
                         <label for="nomor-sertifikat" class="lp-label">Nomor sertifikat</label>
                         <div class="lp-cert-row">
                             <input id="nomor-sertifikat" class="lp-input" type="text" name="no" placeholder="Contoh: CERT-2026-ABC123" autocomplete="off" required>

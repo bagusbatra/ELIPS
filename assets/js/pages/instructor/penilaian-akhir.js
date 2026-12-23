@@ -38,7 +38,7 @@ document.addEventListener('DOMContentLoaded', function () {
         const sent = !!data.sentAt;
         document.title = 'Penilaian akhir ' + c.name + ' - ELIPS LMS';
         $('tpCrumb').innerHTML = '<i class="bi bi-arrow-left"></i> ' + TP.esc(c.name);
-        $('tpCrumb').href = 'penilaian-angkatan.php?id=' + c.id;
+        $('tpCrumb').href = 'penilaian-angkatan?id=' + c.id;
         $('tpBadge').innerHTML = sent ? TP.badge('Terkirim', 'teal') : !g.closed ? TP.badge('Menunggu penutupan', 'amber') : g.studentsReady > 0 ? TP.badge(g.studentsReady + ' siswa siap dinilai', 'teal') : TP.badge('Menunggu konfirmasi materi', 'amber');
         $('tpSub').textContent = c.courseTitle + ' · ' + TP.period(c.periodStart, c.periodEnd) + ' · ' + k.total + ' siswa · ' + data.template.items + ' sub materi · ' + TP.num(data.template.jp) + ' JP';
 
@@ -75,7 +75,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 const status = s.status === 'lengkap' ? TP.badge('Lengkap', 'teal') : s.status === 'draf' ? TP.badge('Draf', 'amber') : TP.badge('Belum diisi', 'gray');
                 const total = s.count || data.template.items;
                 const hasData = s.status !== 'kosong';
-                const url = 'penilaian-rapor.php?id=' + c.id + '&student=' + s.enrollmentId;
+                const url = 'penilaian-rapor?id=' + c.id + '&student=' + s.enrollmentId;
                 let action;
                 const ready = g.canEdit && s.materi.ready;
                 const why = !g.canEdit ? g.reason : 'Aktif setelah semua materi siswa ini dikonfirmasi (' + s.materi.done + ' dari ' + s.materi.total + ').';

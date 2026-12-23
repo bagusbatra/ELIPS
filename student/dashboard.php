@@ -21,7 +21,7 @@ layout('app', $page);
                     <h1 class="dashboard-title">Dashboard Siswa</h1>
                     <p class="dashboard-subtitle" id="dashboardGreeting">Selamat datang! Lanjutkan pembelajaranmu.</p>
                 </div>
-                <a class="btn btn-ghost" href="<?= url('student/explore.php') ?>"><i class="bi bi-compass"></i> Jelajahi kursus</a>
+                <a class="btn btn-ghost" href="<?= url('student/explore') ?>"><i class="bi bi-compass"></i> Jelajahi kursus</a>
             </div>
 
             <div class="sg-note" id="studentNotice" hidden>
@@ -67,7 +67,7 @@ layout('app', $page);
                     <section class="dashboard-section sg-card" aria-labelledby="sgCoursesTitle">
                         <div class="dashboard-section-header">
                             <h2 class="dashboard-section-title" id="sgCoursesTitle">Semua kursus <span class="us-chip-n" id="statCourses">0</span></h2>
-                            <a href="<?= url('student/courses.php') ?>" class="btn btn-ghost">Lihat Semua <i class="bi bi-arrow-right"></i></a>
+                            <a href="<?= url('student/courses') ?>" class="btn btn-ghost">Lihat Semua <i class="bi bi-arrow-right"></i></a>
                         </div>
                         <div class="sg-pad">
                             <div class="sg-courses" id="studentCourses"></div>

@@ -291,6 +291,6 @@ document.addEventListener('DOMContentLoaded', function () {
             return;
         }
         ELIPS.toast('Akun aktif. Selamat datang, tentor!');
-        window.location.href = ELIPS.basePathPrefix() + ((result.data && result.data.redirect) || 'instructor/dashboard.php');
+        window.location.href = ELIPS.basePathPrefix() + ((result.data && result.data.redirect) || 'instructor/dashboard');
     });
 });

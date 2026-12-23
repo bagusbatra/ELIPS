@@ -116,7 +116,7 @@ function elips_cert_render_data(array $row): array
 {
     $snap = json_decode((string) $row['snapshot'], true) ?: [];
     $snap['number'] = 'NO: ' . $row['certificate_number'];
-    $snap['url'] = elips_cert_base_url() . '/verify-certificate.php?c=' . $row['public_token'];
+    $snap['url'] = elips_cert_base_url() . '/verify-certificate?c=' . $row['public_token'];
     return $snap;
 }
 

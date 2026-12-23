@@ -31,7 +31,7 @@ document.addEventListener('DOMContentLoaded', function () {
             '<div class="tg-course-meta">' + (c.category ? '<span class="tg-tag">' + esc(c.category) + '</span>' : '') +
             '<span>' + esc(c.modules) + ' modul · ' + esc(c.sessions) + ' sesi</span></div></div>' +
             rows +
-            (has ? '<div><a class="btn btn-primary tg-btn-sm" href="kurikulum-draf.php?course=' + encodeURIComponent(c.courseId) + '">Buka kurikulum</a></div>' : '') +
+            (has ? '<div><a class="btn btn-primary tg-btn-sm" href="kurikulum-draf?course=' + encodeURIComponent(c.courseId) + '">Buka kurikulum</a></div>' : '') +
             '</article>';
     }
 

@@ -16,7 +16,7 @@ layout('page', $page);
         <section class="lp-verify-hero" aria-labelledby="verifyTitle">
             <div class="lp-verify-wrap">
                 <nav class="lp-verify-breadcrumb" aria-label="Breadcrumb">
-                    <a href="<?= url('index.php') ?>">Beranda</a>
+                    <a href="<?= url('') ?>">Beranda</a>
                     <i class="bi bi-chevron-right" aria-hidden="true"></i>
                     <span>Verifikasi Sertifikat</span>
                 </nav>

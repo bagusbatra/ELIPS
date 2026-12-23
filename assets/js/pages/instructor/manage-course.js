@@ -164,8 +164,8 @@ function renderInstructorCourses() {
             '<td>',
             '  <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">',
             '    <button type="button" class="btn btn-ghost" style="padding: 0.375rem 0.625rem; font-size: 0.8125rem;" onclick="selectCourseForStructure(' + course.id + ', true)"><i class="bi bi-folder2-open"></i> Kelola Struktur</button>',
-            '    <a href="students.php?course=' + course.id + '" class="btn btn-ghost" style="padding: 0.375rem 0.625rem; font-size: 0.8125rem;"><i class="bi bi-people"></i></a>',
-            '    <a href="../course-detail.php?id=' + course.id + '" class="btn btn-ghost" style="padding: 0.375rem 0.625rem; font-size: 0.8125rem;" title="Pratinjau kursus"><i class="bi bi-eye"></i></a>',
+            '    <a href="students?course=' + course.id + '" class="btn btn-ghost" style="padding: 0.375rem 0.625rem; font-size: 0.8125rem;"><i class="bi bi-people"></i></a>',
+            '    <a href="../course-detail?id=' + course.id + '" class="btn btn-ghost" style="padding: 0.375rem 0.625rem; font-size: 0.8125rem;" title="Pratinjau kursus"><i class="bi bi-eye"></i></a>',
             '  </div>',
             '</td>'
         ].join('');

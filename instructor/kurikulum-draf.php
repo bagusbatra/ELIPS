@@ -6,7 +6,7 @@ $page = [
     'roles' => ['instruktur'],
     'title' => 'Isi Kurikulum - ELIPS LMS',
     'area' => 'instructor',
-    'active' => 'instructor/kurikulum.php',
+    'active' => 'instructor/kurikulum',
     'css' => ['dashboard-glass', 'tentor-glass', 'tentor-app'],
     'scripts' => ['ui', 'pages/instructor/tp-core'],
     'sidebar' => 'instructor',
@@ -20,9 +20,9 @@ layout('app', $page);
             <header class="tp-head">
                 <div>
                     <nav aria-label="Breadcrumb" style="font-size:.8125rem;color:var(--text-secondary);margin-bottom:.35rem;display:flex;align-items:center;gap:.4rem;flex-wrap:wrap;">
-                        <a href="<?= url('instructor/dashboard.php') ?>" style="color:inherit;text-decoration:none;">Dashboard</a>
+                        <a href="<?= url('instructor/dashboard') ?>" style="color:inherit;text-decoration:none;">Dashboard</a>
                         <span aria-hidden="true" style="color:var(--text-light);font-size:.6875rem;"><i class="bi bi-chevron-right"></i></span>
-                        <a href="<?= url('instructor/kurikulum.php') ?>" style="color:inherit;text-decoration:none;">Kurikulum</a>
+                        <a href="<?= url('instructor/kurikulum') ?>" style="color:inherit;text-decoration:none;">Kurikulum</a>
                         <span aria-hidden="true" style="color:var(--text-light);font-size:.6875rem;"><i class="bi bi-chevron-right"></i></span>
                         <span style="color:var(--text-primary);font-weight:600;">Isi Kurikulum</span>
                     </nav>

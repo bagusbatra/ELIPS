@@ -7,7 +7,7 @@ $__glass = strpos((string) ($page['body_class'] ?? ''), 'dash-glass') !== false;
 ?>
 <aside class="dashboard-sidebar" id="dashboardSidebar">
 <?php if ($__glass): ?>
-    <a href="<?= url('student/dashboard.php') ?>" class="dashboard-brand">
+    <a href="<?= url('student/dashboard') ?>" class="dashboard-brand">
         <?= brand_icon('<i class="bi bi-mortarboard-fill"></i>', 30) ?>
         <span><?= e(brand_name()) ?></span>
     </a>
@@ -24,24 +24,24 @@ $__glass = strpos((string) ($page['body_class'] ?? ''), 'dash-glass') !== false;
         </div>
     </div>
     <nav class="dashboard-nav" aria-label="Menu siswa">
-        <a href="<?= url('student/dashboard.php') ?>" class="dashboard-nav-link<?= nav_active('student/dashboard.php') ?>">
+        <a href="<?= url('student/dashboard') ?>" class="dashboard-nav-link<?= nav_active('student/dashboard') ?>">
             <i class="bi bi-speedometer2"></i>
             <span>Dashboard</span>
         </a>
-        <a href="<?= url('student/courses.php') ?>" class="dashboard-nav-link<?= nav_active('student/courses.php') ?>">
+        <a href="<?= url('student/courses') ?>" class="dashboard-nav-link<?= nav_active('student/courses') ?>">
             <i class="bi bi-journal-bookmark"></i>
             <span>Kursus Saya</span>
         </a>
-        <a href="<?= url('student/explore.php') ?>" class="dashboard-nav-link<?= nav_active('student/explore.php') ?>">
+        <a href="<?= url('student/explore') ?>" class="dashboard-nav-link<?= nav_active('student/explore') ?>">
             <i class="bi bi-compass"></i>
             <span>Jelajahi Kursus</span>
         </a>
-        <a href="<?= url('student/certificates.php') ?>" class="dashboard-nav-link<?= nav_active('student/certificates.php') ?>">
+        <a href="<?= url('student/certificates') ?>" class="dashboard-nav-link<?= nav_active('student/certificates') ?>">
             <i class="bi bi-award"></i>
             <span>Sertifikat Saya</span>
         </a>
 <?php if (!$__glass): ?>
-        <a href="<?= url('student/profile.php') ?>" class="dashboard-nav-link<?= nav_active('student/profile.php') ?>">
+        <a href="<?= url('student/profile') ?>" class="dashboard-nav-link<?= nav_active('student/profile') ?>">
             <i class="bi bi-person"></i>
             <span>Profil Saya</span>
         </a>
@@ -49,8 +49,8 @@ $__glass = strpos((string) ($page['body_class'] ?? ''), 'dash-glass') !== false;
     </nav>
 <?php if ($__glass): ?>
     <div class="dashboard-sidebar-foot">
-        <a href="<?= url('student/profile.php') ?>" class="dashboard-nav-link<?= nav_active('student/profile.php') ?>"><i class="bi bi-person-circle"></i><span>Profil Saya</span></a>
-        <a href="<?= url('index.php') ?>" class="dashboard-nav-link dashboard-nav-logout" data-logout><i class="bi bi-box-arrow-right"></i><span>Keluar</span></a>
+        <a href="<?= url('student/profile') ?>" class="dashboard-nav-link<?= nav_active('student/profile') ?>"><i class="bi bi-person-circle"></i><span>Profil Saya</span></a>
+        <a href="<?= url('') ?>" class="dashboard-nav-link dashboard-nav-logout" data-logout><i class="bi bi-box-arrow-right"></i><span>Keluar</span></a>
     </div>
 <?php endif; ?>
 </aside>

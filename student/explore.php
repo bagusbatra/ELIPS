@@ -21,7 +21,7 @@ layout('app', $page);
                     <h1 class="dashboard-title">Jelajahi Kursus</h1>
                     <p class="dashboard-subtitle">Pelatihan yang sedang dibuka. Kursus yang sudah ditugaskan Admin ditandai dan bisa langsung dipelajari.</p>
                 </div>
-                <a href="<?= url('student/courses.php') ?>" class="btn btn-ghost"><i class="bi bi-journal-bookmark"></i> Kursus saya</a>
+                <a href="<?= url('student/courses') ?>" class="btn btn-ghost"><i class="bi bi-journal-bookmark"></i> Kursus saya</a>
             </div>
 
             <div class="sx-tools">

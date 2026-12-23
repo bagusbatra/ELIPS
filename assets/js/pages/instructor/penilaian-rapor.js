@@ -82,7 +82,7 @@ document.addEventListener('DOMContentLoaded', function () {
         document.title = s.name + ' - Nilai akhir - ELIPS LMS';
         $('tpName').textContent = s.name;
         $('tpCrumb').innerHTML = '<i class="bi bi-arrow-left"></i> Penilaian akhir ' + TP.esc(c.name);
-        $('tpCrumb').href = 'penilaian-akhir.php?id=' + c.id;
+        $('tpCrumb').href = 'penilaian-akhir?id=' + c.id;
         $('tpSub').textContent = c.name + ' · siswa ' + info.position + ' dari ' + info.students.length;
         $('tpBadge').innerHTML = info.sentAt ? TP.badge('Terkirim', 'teal') : readOnly ? TP.badge('Hanya lihat', 'gray') : (s.status === 'lengkap' ? TP.badge('Lengkap', 'teal') : TP.badge('Draf', 'amber'));
         $('tpPrev').disabled = !info.prevId;
@@ -132,7 +132,7 @@ document.addEventListener('DOMContentLoaded', function () {
         $('tpStudents').innerHTML = info.students.map(function (s) {
             const dot = s.status === 'lengkap' ? 'tp-dot--teal' : s.status === 'draf' ? 'tp-dot--amber' : '';
             const active = s.enrollmentId === enrollmentId;
-            return '<a class="tp-student' + (active ? ' is-active' : '') + '" data-nav="' + s.enrollmentId + '" href="penilaian-rapor.php?id=' + classId + '&student=' + s.enrollmentId + '">' +
+            return '<a class="tp-student' + (active ? ' is-active' : '') + '" data-nav="' + s.enrollmentId + '" href="penilaian-rapor?id=' + classId + '&student=' + s.enrollmentId + '">' +
                 '<span class="tp-dot ' + dot + '"></span><span class="tp-grow" style="overflow:hidden;text-overflow:ellipsis">' + TP.esc(s.name) + '</span>' +
                 (active ? '<span style="font-size:.6875rem;font-weight:600">Aktif</span>' : '<span class="tp-card-muted" style="font-size:.6875rem">' + (s.status === 'lengkap' ? 'Lengkap' : s.status === 'draf' ? 'Draf' : 'Belum diisi') + '</span>') + '</a>';
         }).join('');
@@ -299,8 +299,8 @@ document.addEventListener('DOMContentLoaded', function () {
             TP.toast(res.message);
             if (advance) {
                 window.location.href = info.nextId ?
-                    'penilaian-rapor.php?id=' + classId + '&student=' + info.nextId :
-                    'penilaian-akhir.php?id=' + classId;
+                    'penilaian-rapor?id=' + classId + '&student=' + info.nextId :
+                    'penilaian-akhir?id=' + classId;
             }
         }).catch(function (err) {
             TP.toast(err.message);
@@ -314,7 +314,7 @@ document.addEventListener('DOMContentLoaded', function () {
     $('tpSaveNext').addEventListener('click', function () { save(true); });
 
     function go(id) {
-        const url = 'penilaian-rapor.php?id=' + classId + '&student=' + id;
+        const url = 'penilaian-rapor?id=' + classId + '&student=' + id;
         if (!dirty()) { window.location.href = url; return; }
         TP.confirm('Perubahan belum disimpan', 'Pindah ke siswa lain akan membuang perubahan pada halaman ini.', 'Pindah tanpa menyimpan').then(function (ok) {
             if (ok) { origSig = sig(); window.location.href = url; }

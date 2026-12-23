@@ -16,22 +16,22 @@ $dsUser = elips_current_user();
                         </div>
                         <div class="modal-actions">
 <?php if (elips_can($dsUser, 'marketing_campaigns')): ?>
-                            <a href="<?= url('employee/marketing/campaigns.php') ?>" class="btn btn-outline">
+                            <a href="<?= url('employee/marketing/campaigns') ?>" class="btn btn-outline">
                                 <i class="bi bi-megaphone"></i> Kelola Campaign
                             </a>
 <?php endif; ?>
 <?php if (elips_can($dsUser, 'marketing_tasks')): ?>
-                            <a href="<?= url('employee/marketing/tasks.php') ?>" class="btn btn-outline">
+                            <a href="<?= url('employee/marketing/tasks') ?>" class="btn btn-outline">
                                 <i class="bi bi-check2-square"></i> Kelola Task
                             </a>
 <?php endif; ?>
 <?php if (elips_can($dsUser, 'marketing_clients')): ?>
-                            <a href="<?= url('employee/marketing/clients.php') ?>" class="btn btn-outline">
+                            <a href="<?= url('employee/marketing/clients') ?>" class="btn btn-outline">
                                 <i class="bi bi-people"></i> Kelola Client
                             </a>
 <?php endif; ?>
 <?php if (elips_can($dsUser, 'marketing_reports')): ?>
-                            <a href="<?= url('employee/marketing/reports.php') ?>" class="btn btn-outline">
+                            <a href="<?= url('employee/marketing/reports') ?>" class="btn btn-outline">
                                 <i class="bi bi-file-earmark-bar-graph"></i> Lihat Report
                             </a>
 <?php endif; ?>

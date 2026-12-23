@@ -4,7 +4,7 @@
 $title = $page['title'] ?? 'ELIPS LMS';
 // Pop up "Pasang ELIPS di layar utama" hanya untuk dashboard admin dan karyawan.
 // Role sudah dijaga oleh 'roles' pada masing-masing halaman.
-$pwaInstall = in_array(current_path(), ['admin/dashboard.php', 'employee/shared/dashboard.php'], true);
+$pwaInstall = in_array(current_path(), ['admin/dashboard', 'employee/shared/dashboard'], true);
 // Karyawan: kirim hak akses ke browser untuk assets/js/access.js.
 $accessClient = null;
 if (in_array('karyawan', (array) ($page['roles'] ?? []), true) && function_exists('elips_current_user')) {

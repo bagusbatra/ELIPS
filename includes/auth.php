@@ -21,10 +21,10 @@ declare(strict_types=1);
 function elips_dashboard_for_role(string $role): string
 {
     switch ($role) {
-        case 'admin': return 'admin/dashboard.php';
-        case 'instruktur': return 'instructor/dashboard.php';
-        case 'karyawan': return 'employee/shared/dashboard.php';
-        default: return 'student/dashboard.php';
+        case 'admin': return 'admin/dashboard';
+        case 'instruktur': return 'instructor/dashboard';
+        case 'karyawan': return 'employee/shared/dashboard';
+        default: return 'student/dashboard';
     }
 }
 
@@ -85,7 +85,7 @@ function elips_forbidden_page(int $code, string $title, string $message): void
     echo '<!DOCTYPE html><html lang="id"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">'
         . '<title>' . e($title) . ' - ELIPS LMS</title></head>'
         . '<body style="font-family:system-ui,sans-serif;max-width:32rem;margin:4rem auto;padding:0 1rem">'
-        . '<h1>' . e($title) . '</h1><p>' . e($message) . '</p><p><a href="' . e(url('login.php')) . '">Kembali ke halaman masuk</a></p></body></html>';
+        . '<h1>' . e($title) . '</h1><p>' . e($message) . '</p><p><a href="' . e(url('login')) . '">Kembali ke halaman masuk</a></p></body></html>';
     exit;
 }
 
@@ -107,7 +107,7 @@ function elips_guard(array $page): void
     }
 
     if (!$user) {
-        elips_redirect('login.php');
+        elips_redirect('login');
     }
     $role = (string) $user['role'];
     if (!in_array($role, $roles, true)) {

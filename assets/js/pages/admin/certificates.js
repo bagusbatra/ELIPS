@@ -195,10 +195,10 @@ document.addEventListener('DOMContentLoaded', function () {
             if (r.hasFiles && r.certificateId) {
                 html += '<div class="ct-actions"><b>Unduh</b><a class="btn btn-outline" href="' + fileUrl(r.certificateId, 'pdf') + '">PDF</a><a class="btn btn-outline" href="' + fileUrl(r.certificateId, 'jpg', 'front') + '">JPG</a><a class="btn btn-outline" href="' + fileUrl(r.certificateId, 'png', 'front') + '">PNG</a></div>';
                 if (r.token) {
-                    html += '<div class="ct-actions"><button type="button" class="btn btn-outline" data-copy="' + esc(r.token) + '">Salin tautan verifikasi</button><a class="btn btn-outline" target="_blank" rel="noopener noreferrer" href="' + base + '/verify-certificate.php?c=' + esc(r.token) + '">Buka halaman verifikasi</a></div>';
+                    html += '<div class="ct-actions"><button type="button" class="btn btn-outline" data-copy="' + esc(r.token) + '">Salin tautan verifikasi</button><a class="btn btn-outline" target="_blank" rel="noopener noreferrer" href="' + base + '/verify-certificate?c=' + esc(r.token) + '">Buka halaman verifikasi</a></div>';
                 }
             } else {
-                html += '<div class="ct-actions"><a class="btn btn-outline" target="_blank" rel="noopener noreferrer" href="' + base + '/certificate-view.php?no=' + encodeURIComponent(r.number) + '">Lihat sertifikat</a></div><p class="ct-note">Sertifikat lama: berkas unduhan belum tersedia.</p>';
+                html += '<div class="ct-actions"><a class="btn btn-outline" target="_blank" rel="noopener noreferrer" href="' + base + '/certificate-view?no=' + encodeURIComponent(r.number) + '">Lihat sertifikat</a></div><p class="ct-note">Sertifikat lama: berkas unduhan belum tersedia.</p>';
             }
             html += '<div class="crs-kvs ct-kvs" style="margin-top:.75rem"><div class="crs-kv"><div class="crs-kv-label">Pengambilan</div><div class="crs-kv-value">' + (r.pickedUp ? 'Sudah diambil' : 'Belum diambil') + '</div></div>'
                 + (r.pickedUpAt ? '<div class="crs-kv"><div class="crs-kv-label">Waktu ambil</div><div class="crs-kv-value">' + esc(ELIPS.formatDateTime ? ELIPS.formatDateTime(r.pickedUpAt) : (r.pickedUpAt || '-')) + '</div></div>' : '')
@@ -216,7 +216,7 @@ document.addEventListener('DOMContentLoaded', function () {
             html += '<div class="ct-actions"><button type="button" class="btn btn-primary" data-issue-one="' + esc(r.key) + '"><i class="bi bi-patch-check"></i> Terbitkan sertifikat ini</button></div>'
                 + '<p class="ct-note">Nomor dibuat otomatis saat diterbitkan dan tidak dapat diubah. Berlaku 3 tahun.</p>';
         } else if (r.state === 'bayar') {
-            html += '<p class="ct-note ct-note-warn">' + esc(r.note) + '. Sertifikat bisa diterbitkan setelah tagihan lunas.</p><div class="ct-actions"><a class="btn btn-outline" href="' + base + '/admin/payments.php">Buka Pembayaran</a></div>';
+            html += '<p class="ct-note ct-note-warn">' + esc(r.note) + '. Sertifikat bisa diterbitkan setelah tagihan lunas.</p><div class="ct-actions"><a class="btn btn-outline" href="' + base + '/admin/payments">Buka Pembayaran</a></div>';
         } else if (r.state === 'nilai') {
             html += '<p class="ct-note ct-note-warn">' + esc(r.note) + '. Menunggu tentor melengkapi nilai akhir.</p>';
         } else if (r.state === 'draft') {
@@ -290,7 +290,7 @@ document.addEventListener('DOMContentLoaded', function () {
         }
         var cp = event.target.closest('[data-copy]');
         if (cp) {
-            var url = window.location.origin + base + '/verify-certificate.php?c=' + cp.getAttribute('data-copy');
+            var url = window.location.origin + base + '/verify-certificate?c=' + cp.getAttribute('data-copy');
             if (navigator.clipboard && navigator.clipboard.writeText) {
                 navigator.clipboard.writeText(url).then(function () { ELIPS.toast('Tautan verifikasi disalin.'); }, function () { ELIPS.toast(url); });
             } else { ELIPS.toast(url); }

@@ -11,14 +11,14 @@
             <div class="footer-links">
                 <div class="footer-column">
                     <h4 class="footer-title">Navigasi</h4>
-                    <a href="<?= url('index.php') ?>" class="footer-link">Beranda</a>
-                    <a href="<?= url('index.php') ?>#courses" class="footer-link">Kursus</a>
-                    <a href="<?= url('verify-certificate.php') ?>" class="footer-link">Verifikasi Sertifikat</a>
+                    <a href="<?= url('') ?>" class="footer-link">Beranda</a>
+                    <a href="<?= url('') ?>#courses" class="footer-link">Kursus</a>
+                    <a href="<?= url('verify-certificate') ?>" class="footer-link">Verifikasi Sertifikat</a>
                 </div>
                 <div class="footer-column">
                     <h4 class="footer-title">Akun</h4>
-                    <a href="<?= url('login.php') ?>" class="footer-link">Masuk</a>
-                    <a href="<?= url('index.php#pelatihan') ?>" class="footer-link">Daftar</a>
+                    <a href="<?= url('login') ?>" class="footer-link">Masuk</a>
+                    <a href="<?= url('#pelatihan') ?>" class="footer-link">Daftar</a>
                 </div>
             </div>
         </div>

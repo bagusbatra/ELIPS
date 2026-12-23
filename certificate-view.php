@@ -15,9 +15,9 @@ layout('page', $page);
         <section class="page-header">
             <div class="container">
                 <div class="breadcrumb">
-                    <a href="<?= url('student/dashboard.php') ?>">Dashboard</a>
+                    <a href="<?= url('student/dashboard') ?>">Dashboard</a>
                     <i class="bi bi-chevron-right"></i>
-                    <a href="<?= url('student/certificates.php') ?>">Sertifikat Saya</a>
+                    <a href="<?= url('student/certificates') ?>">Sertifikat Saya</a>
                     <i class="bi bi-chevron-right"></i>
                     <span>Lihat Sertifikat</span>
                 </div>
@@ -29,7 +29,7 @@ layout('page', $page);
                 <i class="bi bi-shield-lock" style="font-size: 3rem; color: var(--warning);"></i>
                 <h2 style="margin: 1rem 0 0.5rem; font-size: 1.25rem;">Sertifikat Tidak Dapat Ditampilkan</h2>
                 <p id="certUnavailableMessage" style="color: var(--text-secondary); margin-bottom: 1.5rem;">Sertifikat tidak ditemukan atau belum berstatus Publish.</p>
-                <a href="<?= url('verify-certificate.php') ?>" class="btn btn-primary"><i class="bi bi-patch-check"></i> Verifikasi Sertifikat</a>
+                <a href="<?= url('verify-certificate') ?>" class="btn btn-primary"><i class="bi bi-patch-check"></i> Verifikasi Sertifikat</a>
             </div>
 
             <div id="certFrame" class="certificate-frame" style="max-width: 1000px; margin: 0 auto 1.5rem;">
@@ -43,11 +43,11 @@ layout('page', $page);
                 <a id="dlPng" class="btn btn-outline btn-lg" href="#"><i class="bi bi-file-earmark-image"></i> PNG (depan)</a>
                 <a id="dlJpgB" class="btn btn-outline btn-lg" href="#"><i class="bi bi-file-earmark-image"></i> JPG (belakang)</a>
                 <a id="dlPngB" class="btn btn-outline btn-lg" href="#"><i class="bi bi-file-earmark-image"></i> PNG (belakang)</a>
-                <a href="<?= url('verify-certificate.php') ?>" class="btn btn-outline btn-lg">
+                <a href="<?= url('verify-certificate') ?>" class="btn btn-outline btn-lg">
                     <i class="bi bi-patch-check"></i>
                     Verifikasi Sertifikat
                 </a>
-                <a href="<?= url('student/certificates.php') ?>" class="btn btn-ghost btn-lg">
+                <a href="<?= url('student/certificates') ?>" class="btn btn-ghost btn-lg">
                     <i class="bi bi-arrow-left"></i>
                     Kembali ke Daftar
                 </a>

@@ -94,8 +94,8 @@ function initLearning() {
         const backLink = document.getElementById('learningBackLink');
         if (backLink) {
             backLink.href = activeStudent.role === 'instruktur'
-                ? 'instructor/manage-course.php?course=' + activeCourse.id
-                : 'admin/courses.php';
+                ? 'instructor/manage-course?course=' + activeCourse.id
+                : 'admin/courses';
             const label = backLink.querySelector('span');
             if (label) label.textContent = 'Kembali ke Kelola Kursus';
         }
@@ -268,7 +268,7 @@ function renderBlocked(title, message) {
     document.getElementById('learningProgressText').textContent = 'Progres tidak tersedia';
     document.getElementById('learningProgressFill').style.width = '0%';
 
-    const backPath = activeStudent ? ELIPS.dashboardPathForRole(activeStudent.role) : 'student/dashboard.php';
+    const backPath = activeStudent ? ELIPS.dashboardPathForRole(activeStudent.role) : 'student/dashboard';
     const layout = document.getElementById('learningLayout');
     layout.style.display = 'block';
     layout.innerHTML = [
@@ -1099,7 +1099,7 @@ function renderLesson(lessonId) {
         completionNotice = '<div style="padding: 1rem; background: #fef3c7; color: #92400e; border-radius: var(--radius); margin-top: 1.5rem;"><i class="bi bi-hourglass-split"></i> Kelas ini mewajibkan konfirmasi instruktur. Hubungi instruktur setelah Anda menyelesaikan materi ini.</div>';
     } else if (allComplete) {
         if (certificate && certificate.status === 'publish') {
-            completionNotice = '<div style="padding: 1rem; background: #dcfce7; color: #166534; border-radius: var(--radius); margin-top: 1.5rem;"><i class="bi bi-patch-check-fill"></i> Selamat! Seluruh materi selesai dan e-sertifikat Anda sudah terbit. <a href="student/certificates.php">Lihat sertifikat</a>.</div>';
+            completionNotice = '<div style="padding: 1rem; background: #dcfce7; color: #166534; border-radius: var(--radius); margin-top: 1.5rem;"><i class="bi bi-patch-check-fill"></i> Selamat! Seluruh materi selesai dan e-sertifikat Anda sudah terbit. <a href="student/certificates">Lihat sertifikat</a>.</div>';
         } else if (certificate && certificate.status === 'draft') {
             completionNotice = '<div style="padding: 1rem; background: #fef3c7; color: #92400e; border-radius: var(--radius); margin-top: 1.5rem;"><i class="bi bi-hourglass-split"></i> Seluruh materi selesai. E-sertifikat Anda sedang menunggu persetujuan Admin.</div>';
         } else {

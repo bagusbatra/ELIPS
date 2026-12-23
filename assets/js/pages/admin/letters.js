@@ -223,7 +223,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 '<td class="lm-who"><b>' + esc(r.name) + '</b><small>' + esc(r.course) + (r.className ? ' · ' + esc(r.className) : '') + '</small></td>' +
                 '<td class="lm-nw">' + esc(r.branchName || '–') + '</td><td class="lm-nw">' + esc(fmtDate(r.issuedAt)) + '</td><td class="lm-nw">' + esc(fmtDate(r.validUntil)) + '</td>' +
                 '<td>' + chip(CST, r.state) + '<small>' + esc(left) + '</small></td>' +
-                '<td class="lm-r lm-nw">' + (r.token ? '<a class="btn btn-outline lm-act" target="_blank" rel="noopener noreferrer" href="' + base + '/verify-certificate.php?c=' + esc(r.token) + '">Verifikasi</a> ' : '') +
+                '<td class="lm-r lm-nw">' + (r.token ? '<a class="btn btn-outline lm-act" target="_blank" rel="noopener noreferrer" href="' + base + '/verify-certificate?c=' + esc(r.token) + '">Verifikasi</a> ' : '') +
                 '<button type="button" class="btn btn-outline lm-act" data-copy="' + esc(r.number) + '">Salin</button></td></tr>';
         });
         return html + '</tbody></table>';

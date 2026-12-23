@@ -38,7 +38,7 @@ document.addEventListener('DOMContentLoaded', function () {
         $('tpTitle').textContent = a.title;
         $('tpSub').textContent = a.className + (a.sessionNumber ? ' · Sesi ' + a.sessionNumber : '') + ' · Skala 0–' + TP.num(a.maxScore, 0);
         $('tpCrumb').innerHTML = '<i class="bi bi-arrow-left"></i> ' + esc(a.className);
-        $('tpCrumb').href = 'penilaian-angkatan.php?id=' + encodeURIComponent(a.classId);
+        $('tpCrumb').href = 'penilaian-angkatan?id=' + encodeURIComponent(a.classId);
 
         const want = TP.id('student');
         const first = students.find(function (s) { return s.enrollmentId === want; }) ||

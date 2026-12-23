@@ -76,7 +76,7 @@
         if (course.status !== 'archived') {
             b.push('<button type="button" class="btn btn-ghost" data-act="archive" title="Arsipkan"><i class="bi bi-archive"></i></button>');
         }
-        b.push('<a class="btn btn-ghost" href="' + ELIPS.basePathPrefix() + 'course-detail.php?id=' + course.id + '" title="Lihat"><i class="bi bi-eye"></i></a>');
+        b.push('<a class="btn btn-ghost" href="' + ELIPS.basePathPrefix() + 'course-detail?id=' + course.id + '" title="Lihat"><i class="bi bi-eye"></i></a>');
         var unused = !course.classes && !course.enrollments;
         if (unused && course.status !== 'published') {
             b.push('<button type="button" class="btn btn-ghost crs-danger" data-act="delete" title="Hapus (hanya kursus yang belum pernah dipakai)"><i class="bi bi-trash"></i></button>');
@@ -339,7 +339,7 @@
                 ? '<button type="button" class="btn btn-primary" data-act="publish" title="Susun modul dan materi, lalu publikasikan"><i class="bi bi-send-check"></i> Publikasi</button>'
                 : '<button type="button" class="btn btn-primary" data-act="draft"><i class="bi bi-arrow-counterclockwise"></i> Aktifkan</button>';
         var foot = '<button type="button" class="btn btn-ghost" data-act="edit"><i class="bi bi-pencil"></i> Ubah kursus</button>'
-            + '<a class="btn btn-ghost" href="' + ELIPS.basePathPrefix() + 'course-detail.php?id=' + c.id + '"><i class="bi bi-eye"></i> Lihat halaman kursus</a>'
+            + '<a class="btn btn-ghost" href="' + ELIPS.basePathPrefix() + 'course-detail?id=' + c.id + '"><i class="bi bi-eye"></i> Lihat halaman kursus</a>'
             + (c.status === 'published' ? '<button type="button" class="btn btn-ghost" data-act="draft"><i class="bi bi-eye-slash"></i> Kembalikan ke Draft</button>' : '')
             + '<span class="crs-d-spacer"></span>'
             + (c.status !== 'archived' ? '<button type="button" class="btn btn-ghost" data-act="archive"><i class="bi bi-archive"></i> Arsipkan</button>' : '')
@@ -706,8 +706,8 @@
 
     function publishPagePath() {
         return window.location.pathname.indexOf('/employee/operasional/') !== -1
-            ? 'employee/operasional/kursus-publikasi.php'
-            : 'admin/course-publish.php';
+            ? 'employee/operasional/kursus-publikasi'
+            : 'admin/course-publish';
     }
 
     function runStatus(course, status, question) {

@@ -57,7 +57,7 @@ if (!$enabled) {
                 'httponly' => true,
                 'samesite' => 'Lax',
             ]);
-            header('Location: ' . $base . '/index.php', true, 302);
+            header('Location: ' . $base . '/', true, 302);
             exit;
         }
         $error = 'Kode tidak sesuai. Coba lagi.';

@@ -14,7 +14,7 @@
 
 const CACHE_VERSION = 'v11-tentor-aktivasi';
 const STATIC_CACHE = 'elips-static-' + CACHE_VERSION;
-const OFFLINE_URL = './offline.php';
+const OFFLINE_URL = './offline';
 
 // Hanya halaman offline dan ikon yang disiapkan saat instalasi.
 // Halaman aplikasi tidak pernah dimasukkan ke cache.
