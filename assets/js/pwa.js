@@ -3,6 +3,9 @@
 // Registrasi service worker, banner "Pasang di layar utama",
 // petunjuk pemasangan iOS, dan pemberitahuan saat offline.
 //
+// Banner pemasangan hanya tampil bila window.ELIPS_PWA_INSTALL === true
+// (diisi partials/head.php: dashboard admin dan karyawan).
+//
 // Dimuat terakhir di setiap halaman. Semua fitur bersifat progresif:
 // browser tanpa dukungan PWA tetap menjalankan aplikasi seperti biasa.
 // ============================================================
@@ -95,8 +98,12 @@
         hideInstallBanner();
     }
 
+    function installAllowedHere() {
+        return window.ELIPS_PWA_INSTALL === true;
+    }
+
     function canShowInstall() {
-        return !isStandalone() && !installDismissed() && !promptedThisSession();
+        return installAllowedHere() && !isStandalone() && !installDismissed() && !promptedThisSession();
     }
 
     function setBodyClass(name, active) {

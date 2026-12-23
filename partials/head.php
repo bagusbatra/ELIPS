@@ -2,6 +2,9 @@
 // Direktori: partials/head.php
 /** <head> bersama. Kunci $page: title, description, css[], head_extra (HTML), noindex. */
 $title = $page['title'] ?? 'ELIPS LMS';
+// Pop up "Pasang ELIPS di layar utama" hanya untuk dashboard admin dan karyawan.
+// Role sudah dijaga oleh 'roles' pada masing-masing halaman.
+$pwaInstall = in_array(current_path(), ['admin/dashboard.php', 'employee/shared/dashboard.php'], true);
 ?>
 <!DOCTYPE html>
 <html lang="id">
@@ -32,7 +35,7 @@ $title = $page['title'] ?? 'ELIPS LMS';
     <meta name="apple-mobile-web-app-title" content="ELIPS">
     <link rel="icon" type="image/png" sizes="32x32" href="<?= asset('icons/favicon-32.png') ?>">
     <link rel="apple-touch-icon" href="<?= asset('icons/apple-touch-icon.png') ?>">
-    <script>window.ELIPS_BASE = <?= json_encode(BASE_URL) ?>;</script>
+    <script>window.ELIPS_BASE = <?= json_encode(BASE_URL) ?>; window.ELIPS_PWA_INSTALL = <?= json_encode($pwaInstall) ?>;</script>
     <script src="<?= asset('js/pwa.js') ?>" defer></script>
 </head>
 <body<?= !empty($page['body_class']) ? ' class="' . e($page['body_class']) . '"' : '' ?>>
