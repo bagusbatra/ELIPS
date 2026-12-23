@@ -405,6 +405,10 @@ function elips_dispatch_core(string $action, array $payload): array
             return elips_action_cert_pickup_confirm($payload);
         case 'cert.pickup.history':
             return elips_action_cert_pickup_history($payload);
+        case 'permission.get':
+            return elips_action_permission_get($payload);
+        case 'permission.save':
+            return elips_action_permission_save($payload);
         case 'certificate.draft':
             return elips_action_certificate_draft($payload);
         case 'certificate.approve':
@@ -8470,6 +8474,7 @@ require_once __DIR__ . '/tutor_portal.php';
 require_once __DIR__ . '/course_publish.php';
 require_once __DIR__ . '/class_lifecycle.php';
 require_once __DIR__ . '/certificate_issue.php';
+require_once __DIR__ . '/division_permissions.php';
 require_once __DIR__ . '/reports.php';
 require_once __DIR__ . '/shifts_board.php';
 require_once __DIR__ . '/attendance_board.php';

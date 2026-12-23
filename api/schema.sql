@@ -1086,3 +1086,13 @@ CREATE TABLE IF NOT EXISTS `marketing_clients` (
     CONSTRAINT `fk_marketing_clients_campaign` FOREIGN KEY (`campaign_id`) REFERENCES `marketing_campaigns` (`id`)
         ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Hak akses karyawan per divisi (diisi lewat admin/permissions.php).
+CREATE TABLE IF NOT EXISTS `division_permissions` (
+    `division` VARCHAR(40) NOT NULL,
+    `feature` VARCHAR(60) NOT NULL,
+    `actions` VARCHAR(4) NOT NULL DEFAULT '',
+    `updated_by` INT UNSIGNED NULL,
+    `updated_at` DATETIME NOT NULL,
+    PRIMARY KEY (`division`, `feature`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

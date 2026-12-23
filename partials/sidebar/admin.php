@@ -33,6 +33,7 @@ $__menu = [
         ['letters', 'envelope-paper', 'Surat Menyurat', null],
     ]],
     ['id' => 'sistem', 'label' => 'Sistem', 'icon' => 'sliders', 'items' => [
+        ['permissions', 'shield-lock', 'Hak Akses', null],
         ['audit', 'clock-history', 'Audit Trail', null],
         ['settings', 'gear', 'Pengaturan', null],
         ['grading-certificates', 'award', 'Nilai & Sertifikat', null],

@@ -113,7 +113,7 @@ body.dash-glass .dashboard-avatar { background: var(--dg-orange); color: var(--d
 body.dash-glass .dashboard-user-name { color: var(--dg-ink); }
 body.dash-glass .dashboard-user-role { color: var(--dg-muted); }
 
-body.dash-glass .dashboard-nav { padding: 0; flex: 1 1 auto; min-height: 0; }
+body.dash-glass .dashboard-nav { padding: 0; flex: 1 1 auto; min-height: 0; overflow: hidden auto; }
 
 /* Tautan menu */
 body.dash-glass .dashboard-nav-link {
