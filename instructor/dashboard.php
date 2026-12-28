@@ -48,6 +48,7 @@ layout('app', $page);
                             <a class="tg-link" href="<?= url('instructor/angkatan') ?>">Lihat semua <i class="bi bi-arrow-right"></i></a>
                         </div>
                         <div id="tpClasses"></div>
+                <div id="tpClassesPager" class="lm-pager"></div>
                     </section>
                 </div>
 

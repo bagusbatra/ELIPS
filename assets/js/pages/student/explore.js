@@ -170,19 +170,38 @@ function filteredCourses() {
     return list;
 }
 
+var explorePage = 1;
+var exploreSig = '';
+
 function renderGrid() {
     const grid = document.getElementById('exploreGrid');
     const list = filteredCourses();
     document.getElementById('exploreCount').textContent = list.length + ' kursus ditemukan';
+    const sig = [
+        exploreCategory, document.getElementById('exploreLocation').value,
+        document.getElementById('exploreSearch').value.trim(),
+        document.getElementById('exploreSort').value, list.length
+    ].join('|');
+    if (sig !== exploreSig) { exploreSig = sig; explorePage = 1; }
+    const ids = list.map(function (c) { return c.id; });
+    const paged = ELIPS.pagination ? ELIPS.pagination.dataList('courses', {
+        ids: ids, orderIds: ids, page: explorePage, pageSize: 20, localItems: list
+    }) : { items: list.slice((explorePage - 1) * 20, explorePage * 20), pagination: { page: explorePage, pageSize: 20, total: list.length, totalPages: Math.max(1, Math.ceil(list.length / 20)) } };
+    const visible = paged.items || [];
+    explorePage = (paged.pagination && paged.pagination.page) || explorePage;
+    if (ELIPS.pagination) ELIPS.pagination.render('explorePager', paged.pagination, function (next) {
+        explorePage = next;
+        renderGrid();
+    });
 
-    if (list.length === 0) {
+    if (visible.length === 0) {
         grid.innerHTML = '<div class="sx-empty"><i class="bi bi-search" aria-hidden="true"></i><strong>' +
             (exploreCourses.length === 0 ? 'Belum ada kursus yang dipublikasikan' : 'Tidak ada kursus yang sesuai') + '</strong>' +
             '<span>' + (exploreCourses.length === 0 ? 'Silakan cek lagi nanti.' : 'Ubah filter atau kata pencarian.') + '</span></div>';
         return;
     }
 
-    grid.innerHTML = list.map(function (course) {
+    grid.innerHTML = visible.map(function (course) {
         const status = exploreStatus(course);
         const date = exploreDateText(course);
         const meta = [course.category || 'Kursus'];

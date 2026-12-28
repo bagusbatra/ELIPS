@@ -90,6 +90,7 @@
                 </div>
                 <div class="ct-table-wrap">
                     <div class="ct-table ct-table-exp" id="certExpiring" role="table" aria-label="Sertifikat akan kedaluwarsa"></div>
+                    <div id="certExpiringPager" class="lm-pager"></div>
                 </div>
             </section>
         </main>

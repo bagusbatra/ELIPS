@@ -16,7 +16,9 @@
         dashboard: null,
         campaigns: [],
         tasks: [],
-        clients: []
+        clients: [],
+        reportPages: {},
+        reportSigs: {}
     };
 
     function el(id) { return document.getElementById(id); }
@@ -223,6 +225,15 @@
             return true;
         });
 
+        const seenFollowups = {};
+        followups = followups.map(function (f) {
+            const base = [f.leadId == null ? '' : f.leadId, f.followupDate || '', f.channel || '',
+                f.outcome || '', f.nextDate || '', f.note || ''].map(String).join('|');
+            const n = seenFollowups[base] ? seenFollowups[base] + 1 : 0;
+            seenFollowups[base] = n;
+            return Object.assign({}, f, { _key: base + '#' + n });
+        });
+
         return { range: range, leads: leads, followups: followups, campaigns: campaigns, tasks: tasks, clients: clients };
     }
 
@@ -348,11 +359,41 @@
         return '<tr><td colspan="' + cols + '" style="text-align:center; color: var(--text-secondary);">' + escapeHtml(text) + '</td></tr>';
     }
 
+    function pagedReport(collection, rows, name, keyField) {
+        keyField = keyField || 'id';
+        const keys = rows.map(function (row) { return String(row[keyField] == null ? '' : row[keyField]); });
+        const sig = [
+            name, state.scopeUserId || '',
+            (el('reportCampaign') || {}).value || '',
+            (el('reportLeadStatus') || {}).value || '',
+            (el('reportTaskStatus') || {}).value || '',
+            keys.length, keys[0] || '', keys[keys.length - 1] || ''
+        ].join('|');
+        if (sig !== state.reportSigs[name]) {
+            state.reportSigs[name] = sig;
+            state.reportPages[name] = 1;
+        }
+        const params = {
+            ids: keys, orderIds: keys, keyField: keyField,
+            page: state.reportPages[name] || 1, pageSize: 20, localItems: rows
+        };
+        if (state.scopeUserId !== null && state.scopeUserId !== undefined) params.userId = state.scopeUserId;
+        const res = ELIPS.pagination ? ELIPS.pagination.dataList(collection, params)
+            : { items: rows.slice(((params.page) - 1) * 20, params.page * 20), pagination: { page: params.page, pageSize: 20, total: rows.length, totalPages: Math.max(1, Math.ceil(rows.length / 20)) } };
+        state.reportPages[name] = (res.pagination && res.pagination.page) || params.page;
+        if (ELIPS.pagination) ELIPS.pagination.render('report' + name + 'Pager', res.pagination, function (next) {
+            state.reportPages[name] = next;
+            render();
+        });
+        return res.items || [];
+    }
+
     function renderTables(data) {
         const leadBody = el('reportLeadBody');
         if (leadBody) {
             el('reportLeadCount').textContent = data.leads.length + ' data';
-            leadBody.innerHTML = data.leads.length ? data.leads.map(function (l) {
+            const pageLeads = pagedReport('marketingLeads', data.leads, 'Lead');
+            leadBody.innerHTML = pageLeads.length ? pageLeads.map(function (l) {
                 const contact = [l.phone, l.email].filter(Boolean).join(' / ') || '-';
                 const next = l.nextFollowupDate ? formatDate(l.nextFollowupDate) : '-';
                 return '<tr><td>' + escapeHtml(l.name) + '</td><td>' + escapeHtml(contact) + '</td><td>'
@@ -366,7 +407,8 @@
         const campBody = el('reportCampaignBody');
         if (campBody) {
             el('reportCampaignCount').textContent = data.campaigns.length + ' data';
-            campBody.innerHTML = data.campaigns.length ? data.campaigns.map(function (c) {
+            const pageCampaigns = pagedReport('marketingCampaigns', data.campaigns, 'Campaign');
+            campBody.innerHTML = pageCampaigns.length ? pageCampaigns.map(function (c) {
                 const period = c.startDate || c.endDate ? (formatDate(c.startDate) + ' - ' + formatDate(c.endDate)) : '-';
                 return '<tr><td>' + escapeHtml(c.name) + '</td><td>'
                     + escapeHtml((ELIPS.marketingCampaignChannelLabel ? ELIPS.marketingCampaignChannelLabel(c.channel) : c.channel) || '-') + '</td><td>'
@@ -379,7 +421,8 @@
         const taskBody = el('reportTaskBody');
         if (taskBody) {
             el('reportTaskCount').textContent = data.tasks.length + ' data';
-            taskBody.innerHTML = data.tasks.length ? data.tasks.map(function (t) {
+            const pageTasks = pagedReport('marketingTasks', data.tasks, 'Task');
+            taskBody.innerHTML = pageTasks.length ? pageTasks.map(function (t) {
                 return '<tr><td>' + escapeHtml(t.title) + '</td><td>'
                     + escapeHtml((ELIPS.marketingTaskTypeLabel ? ELIPS.marketingTaskTypeLabel(t.type) : t.type) || '-') + '</td><td>'
                     + escapeHtml((ELIPS.marketingTaskPriorityLabel ? ELIPS.marketingTaskPriorityLabel(t.priority) : t.priority) || '-') + '</td><td>'
@@ -392,7 +435,8 @@
         const clientBody = el('reportClientBody');
         if (clientBody) {
             el('reportClientCount').textContent = data.clients.length + ' data';
-            clientBody.innerHTML = data.clients.length ? data.clients.map(function (c) {
+            const pageClients = pagedReport('marketingClients', data.clients, 'Client');
+            clientBody.innerHTML = pageClients.length ? pageClients.map(function (c) {
                 const contact = [c.phone, c.email].filter(Boolean).join(' / ') || '-';
                 const name = c.company ? (c.name + ' (' + c.company + ')') : c.name;
                 return '<tr><td>' + escapeHtml(name) + '</td><td>' + escapeHtml(c.pic || '-') + '</td><td>'
@@ -405,7 +449,8 @@
         const fuBody = el('reportFollowupBody');
         if (fuBody) {
             el('reportFollowupCount').textContent = data.followups.length + ' data';
-            fuBody.innerHTML = data.followups.length ? data.followups.map(function (f) {
+            const pageFollowups = pagedReport('marketingFollowups', data.followups, 'Followup', '_key');
+            fuBody.innerHTML = pageFollowups.length ? pageFollowups.map(function (f) {
                 const lead = (state.dashboard && state.dashboard.leads ? state.dashboard.leads : []).find(function (l) { return Number(l.id) === Number(f.leadId); });
                 const leadName = (lead && lead.name) || f.leadName || '-';
                 return '<tr><td>' + escapeHtml(leadName) + '</td><td>' + escapeHtml(f.followupDate ? formatDate(f.followupDate) : '-') + '</td><td>'

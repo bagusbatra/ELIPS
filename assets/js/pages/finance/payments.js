@@ -11,6 +11,10 @@ document.addEventListener('DOMContentLoaded', function () {
     var glass = !!$('payList');
     var invoices = [];
     var current = null;     // tagihan yang sedang dibuka
+    var page = 1;
+    var pageSize = 20;
+    var pagination = { page: 1, pageSize: 20, total: 0, totalPages: 1 };
+    var serverStats = null;
     var action = null;      // { type, payment }
     var base = (typeof window.ELIPS_BASE === 'string' ? window.ELIPS_BASE : '');
 
@@ -157,6 +161,7 @@ document.addEventListener('DOMContentLoaded', function () {
                         : '<span class="pay-bc-t">' + (c.key === 'none' ? 'Tanpa target' : rp(bd.monthPaid) + ' masuk bulan ini') + '</span>')
                     + '</button>';
             }).join('');
+        renderPager('finPager');
     }
 
     var SERIES = ['#e98c1e', '#14683a', '#2f6fb0', '#7a4fa3', '#b3261e', '#6b5646'];
@@ -260,34 +265,50 @@ document.addEventListener('DOMContentLoaded', function () {
     }
 
     function load() {
-        var payload = { status: statusParam(), q: $('finSearch').value.trim() };
+        var payload = { status: statusParam(), q: $('finSearch').value.trim(), page: page, pageSize: pageSize };
         if (glass && branch !== 'all') payload.branchId = branch;
         var result = ELIPS.api.call('payment.invoices', payload);
         if (!result.ok) {
             ELIPS.toast(result.message || 'Gagal memuat tagihan.');
             invoices = [];
+            pagination = { page: 1, pageSize: pageSize, total: 0, totalPages: 1 };
+            serverStats = null;
         } else {
-            invoices = result.data || [];
+            var data = result.data || {};
+            invoices = Array.isArray(data) ? data : (data.items || []);
+            pagination = (!Array.isArray(data) && data.pagination) ? data.pagination : { page: page, pageSize: pageSize, total: invoices.length, totalPages: 1 };
+            serverStats = (!Array.isArray(data) && data.stats) ? data.stats : null;
+            page = pagination.page || page;
         }
         render();
         if (glass) loadSummary(); else loadStats();
     }
 
-    // Statistik (tampilan lama) memakai seluruh tagihan, tidak terpengaruh filter tabel.
+    // Statistik (tampilan lama) dari server (agregat, tidak terpengaruh filter tabel).
     function loadStats() {
         if (!$('finStatPending')) return;
-        var all = ELIPS.api.call('payment.invoices', { status: 'all' });
-        if (!all.ok) return;
-        var pending = 0, open = 0, paid = 0, remaining = 0;
-        (all.data || []).forEach(function (i) {
-            pending += i.pendingCount;
-            if (i.status === 'paid') paid += 1;
-            else { open += 1; remaining += i.remaining; }
-        });
-        $('finStatPending').textContent = pending;
-        $('finStatOpen').textContent = open;
-        $('finStatRemaining').textContent = rp(remaining);
-        $('finStatPaid').textContent = paid;
+        var st = serverStats;
+        if (!st) return;
+        $('finStatPending').textContent = Number(st.pendingProofs || 0);
+        $('finStatOpen').textContent = Number(st.openCount || 0);
+        $('finStatRemaining').textContent = rp(Number(st.remainingTotal || 0));
+        $('finStatPaid').textContent = Number(st.paidCount || 0);
+    }
+
+    function renderPager(containerId) {
+        var pager = $(containerId);
+        if (!pager) return;
+        var total = Number((pagination && pagination.total) || 0);
+        var pages = Math.max(1, Number((pagination && pagination.totalPages) || 1));
+        var p = Number((pagination && pagination.page) || page || 1);
+        if (!total) { pager.innerHTML = ''; return; }
+        if (pages <= 1) { pager.innerHTML = '<span class="us-count">Menampilkan semua ' + total + '</span>'; return; }
+        var from = (p - 1) * pageSize + 1;
+        var to = Math.min(total, p * pageSize);
+        pager.innerHTML = '<span class="us-count">Menampilkan ' + from + '-' + to + ' dari ' + total + '</span><span class="lm-pages">' +
+            '<button type="button" class="btn btn-outline" data-page="' + (p - 1) + '"' + (p <= 1 ? ' disabled' : '') + ' aria-label="Halaman sebelumnya"><i class="bi bi-chevron-left"></i></button>' +
+            '<b>' + p + ' / ' + pages + '</b>' +
+            '<button type="button" class="btn btn-outline" data-page="' + (p + 1) + '"' + (p >= pages ? ' disabled' : '') + ' aria-label="Halaman berikutnya"><i class="bi bi-chevron-right"></i></button></span>';
     }
 
     function render() {
@@ -342,6 +363,7 @@ document.addEventListener('DOMContentLoaded', function () {
                     + '</button>';
             }).join('');
         }
+        renderPager('payPager');
         // Pilihan dipertahankan bila masih ada di daftar; bila tidak, maju ke item pertama antrean.
         var still = invoices.filter(function (i) { return String(i.id) === String(selectedId); })[0];
         if (!still) {
@@ -656,6 +678,7 @@ document.addEventListener('DOMContentLoaded', function () {
         var btn = event.target.closest('[data-branch]');
         if (!btn) return;
         branch = btn.getAttribute('data-branch');
+        page = 1;
         clearDetail();
         load();
     });
@@ -667,19 +690,32 @@ document.addEventListener('DOMContentLoaded', function () {
             b.classList.toggle('is-active', b === btn);
             b.setAttribute('aria-selected', b === btn ? 'true' : 'false');
         });
+        page = 1;
         clearDetail();
         load();
     });
     on('payPrev', 'click', function () { month = shiftMonth(month, -1); loadSummary(); });
     on('payNext', 'click', function () { if (month < curMonth()) { month = shiftMonth(month, 1); loadSummary(); } });
     on('payNow', 'click', function () { month = curMonth(); loadSummary(); });
-    on('finRefreshBtn', 'click', load);
-    on('finFilterStatus', 'change', function () { clearDetail(); load(); });
+    on('finRefreshBtn', 'click', function () { load(); });
+    on('finFilterStatus', 'change', function () { page = 1; clearDetail(); load(); });
     var timer = null;
     on('finSearch', 'input', function () {
         clearTimeout(timer);
-        timer = setTimeout(function () { clearDetail(); load(); }, 300);
+        timer = setTimeout(function () { page = 1; clearDetail(); load(); }, 300);
     });
+    function bindPager(id) {
+        var el = $(id);
+        if (!el) return;
+        el.addEventListener('click', function (e) {
+            var btn = e.target.closest('[data-page]');
+            if (!btn || btn.disabled) return;
+            page = Number(btn.getAttribute('data-page')) || 1;
+            load();
+        });
+    }
+    bindPager('finPager');
+    bindPager('payPager');
     document.addEventListener('keydown', function (event) {
         if (event.key !== 'Escape') return;
         if (isOpen('finActionModal')) closeAction();

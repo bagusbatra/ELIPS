@@ -96,6 +96,7 @@ layout('app', $page);
                     <div class="campaign-grid" id="campaignList">
                         <div class="campaign-empty">Memuat campaign&hellip;</div>
                     </div>
+                    <div id="campaignPager" class="lm-pager"></div>
                 </div>
             </div>
         </main>

@@ -24,7 +24,7 @@ document.addEventListener('DOMContentLoaded', function () {
     var MON3 = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
     var KIND_CLASS = { Buat: 'k-buat', Ubah: 'k-ubah', Hapus: 'k-hapus', Verifikasi: 'k-verif' };
 
-    var state = { date: '', range: 'day', branch: 0, domain: 'all', log: { page: 1, domain: '', kind: '', actor: 0, q: '' } };
+    var state = { date: '', range: 'day', branch: 0, domain: 'all', tablePage: 1, tableCache: {}, log: { page: 1, domain: '', kind: '', actor: 0, q: '' } };
     var data = null;
     var logData = null;
     var openLogId = null;
@@ -58,6 +58,8 @@ document.addEventListener('DOMContentLoaded', function () {
         var d = call('report.daily', basePayload());
         if (!d) return;
         data = d;
+        state.tablePage = 1;
+        state.tableCache = {};
         state.date = d.range.date;
         renderBar();
         renderBranches();
@@ -85,6 +87,8 @@ document.addEventListener('DOMContentLoaded', function () {
         renderLog();
     }
     function reloadAll() {
+        state.tablePage = 1;
+        state.tableCache = {};
         state.log.page = 1;
         loadSummary();
         loadLog();
@@ -233,7 +237,18 @@ document.addEventListener('DOMContentLoaded', function () {
                 return '<td' + (i === 0 ? ' class="rp-time"' : '') + '>' + esc(c) + '</td>';
             }).join('') + '</tr>';
         }).join('');
-        return '<div class="rp-tablewrap"><table class="rp-table"><thead>' + head + '</thead><tbody>' + body + '</tbody></table></div>';
+        var html = '<div class="rp-tablewrap"><table class="rp-table"><thead>' + head + '</thead><tbody>' + body + '</tbody></table></div>';
+        var pg = t.pagination;
+        if (pg && pg.totalPages > 1) {
+            var p = Number(pg.page || 1), pages = Number(pg.totalPages || 1);
+            var from = (p - 1) * Number(pg.pageSize || 20) + 1;
+            var to = Math.min(Number(pg.total || 0), p * Number(pg.pageSize || 20));
+            html += '<div class="lm-pager"><span class="us-count">Menampilkan ' + from + '-' + to + ' dari ' + pg.total + '</span><span class="lm-pages">' +
+                '<button type="button" class="btn btn-outline" data-table-page="' + (p - 1) + '"' + (p <= 1 ? ' disabled' : '') + ' aria-label="Halaman sebelumnya"><i class="bi bi-chevron-left"></i></button>' +
+                '<b>' + p + ' / ' + pages + '</b>' +
+                '<button type="button" class="btn btn-outline" data-table-page="' + (p + 1) + '"' + (p >= pages ? ' disabled' : '') + ' aria-label="Halaman berikutnya"><i class="bi bi-chevron-right"></i></button></span></div>';
+        }
+        return html;
     }
 
     function renderDetail(key) {
@@ -257,6 +272,7 @@ document.addEventListener('DOMContentLoaded', function () {
                     return '<div class="rp-attn"><b>' + esc(a.title) + '</b><span>' + esc(a.sub) + '</span><a class="btn btn-outline" href="' + esc(a.link) + '">Lihat</a></div>';
                 }).join('') + '</div></section>';
         }
+        var detailTable = state.tableCache[key] || s.table;
         if (s.branches && s.branches.length) {
             html += '<section class="dashboard-section us-card rp-card"><div class="rp-card-head"><h2 class="dashboard-section-title">Per cabang</h2></div><div class="rp-bars">' +
                 s.branches.map(function (b) {
@@ -265,7 +281,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 }).join('') + '</div></section>';
         }
         (s.soon || []).forEach(function (x) { html += '<div class="rp-soon-wide">' + soonBox(x) + '</div>'; });
-        html += '<section class="dashboard-section us-card rp-card"><div class="rp-card-head"><h2 class="dashboard-section-title">Rincian</h2></div>' + tableHtml(s.table) + '</section>';
+        html += '<section class="dashboard-section us-card rp-card"><div class="rp-card-head"><h2 class="dashboard-section-title">Rincian</h2></div>' + tableHtml(detailTable) + '</section>';
         if (s.note) html += '<p class="rp-note">' + esc(s.note) + '</p>';
         if (s.branchBound === false && state.branch) {
             html += '<p class="rp-note">Domain ini belum terikat cabang, sehingga filter cabang tidak berlaku.</p>';
@@ -388,11 +404,27 @@ document.addEventListener('DOMContentLoaded', function () {
         if (b) selectDomain(b.getAttribute('data-dom'));
     });
     $('rpContent').addEventListener('click', function (e) {
+        var pg = e.target.closest('[data-table-page]');
+        if (pg) {
+            if (pg.disabled || state.domain === 'all') return;
+            state.tablePage = Number(pg.getAttribute('data-table-page')) || 1;
+            var payload = basePayload();
+            payload.domain = state.domain;
+            payload.page = state.tablePage;
+            var d = call('report.table', payload);
+            if (d && d.table) {
+                state.tableCache[state.domain] = d.table;
+                if (d.table.pagination) state.tablePage = d.table.pagination.page;
+                renderContent();
+            }
+            return;
+        }
         var b = e.target.closest('.rp-dcard');
         if (b) selectDomain(b.getAttribute('data-dom'));
     });
     function selectDomain(key) {
         state.domain = key;
+        state.tablePage = 1;
         state.log.domain = key === 'all' ? '' : key;
         state.log.page = 1;
         $('rpLogDomain').value = state.log.domain;

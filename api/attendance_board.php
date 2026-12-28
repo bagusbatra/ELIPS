@@ -58,6 +58,16 @@ function elips_action_attendance_board(array $p): array
     }
     $branchFilter = (int) ($p['branchId'] ?? 0);
     $userFilter = (int) ($p['userId'] ?? 0);
+    $q = mb_strtolower(trim((string) ($p['q'] ?? '')));
+    $issue = strtolower(trim((string) ($p['issue'] ?? '')));
+    if ($issue !== '' && !in_array($issue, ['late', 'early', 'missingOut', 'absent'], true)) $issue = '';
+    $sort = strtolower(trim((string) ($p['sort'] ?? 'name')));
+    if (!in_array($sort, ['name', 'issue', 'pct'], true)) $sort = 'name';
+    $page = max(1, (int) ($p['page'] ?? 1));
+    $pageSize = (int) ($p['pageSize'] ?? 20);
+    if ($pageSize < 1) $pageSize = 20;
+    if ($pageSize > 20) $pageSize = 20;
+    $all = !empty($p['all']);
 
     $db = elips_db();
     $cfg = elips_attendance_cfg();
@@ -234,11 +244,55 @@ function elips_action_attendance_board(array $p): array
     $den = $totals['present'] + $totals['absent'];
     $totals['pct'] = $den > 0 ? (int) round($totals['present'] * 100 / $den) : null;
 
+    $staffTotal = count($rows);
+
+    // Filter pencarian & "perlu perhatian" (sebelum sorting/paginasi).
+    $filtered = [];
+    foreach ($rows as $r) {
+        if ($q !== '') {
+            $hay = mb_strtolower((string) $r['name'] . ' ' . (string) $r['email'] . ' ' . (string) $r['division']);
+            if (mb_strpos($hay, $q) === false) continue;
+        }
+        if ($issue !== '' && (int) ($r[$issue] ?? 0) <= 0) continue;
+        $filtered[] = $r;
+    }
+
+    usort($filtered, static function ($a, $b) use ($sort) {
+        if ($sort === 'issue') {
+            $ia = (int) $a['late'] + (int) $a['early'] + (int) $a['missingOut'] + (int) $a['absent'];
+            $ib = (int) $b['late'] + (int) $b['early'] + (int) $b['missingOut'] + (int) $b['absent'];
+            $cmp = $ib <=> $ia;
+        } elseif ($sort === 'pct') {
+            $pa = $a['pct'] === null ? 101 : (int) $a['pct'];
+            $pb = $b['pct'] === null ? 101 : (int) $b['pct'];
+            $cmp = $pa <=> $pb;
+        } else {
+            $cmp = 0;
+        }
+        $name = strcasecmp((string) $a['name'], (string) $b['name']);
+        return $cmp !== 0 ? $cmp : ($name !== 0 ? $name : ((int) $a['id'] <=> (int) $b['id']));
+    });
+
+    $total = count($filtered);
+    $totalPages = max(1, (int) ceil($total / $pageSize));
+    if ($page > $totalPages) $page = $totalPages;
+    $offset = ($page - 1) * $pageSize;
+    $paged = $all ? $filtered : array_slice($filtered, $offset, $pageSize);
+
     return elips_ok('Rekap absensi dimuat.', [
         'from' => $from, 'to' => $to, 'today' => $today, 'dates' => $dates,
         'rule' => ['lateGrace' => $lateGrace, 'earlyGrace' => (int) $cfg['early_grace_minutes'], 'defaultStart' => $defStart, 'defaultEnd' => $defEnd],
         'branches' => array_values($branches),
         'totals' => $totals,
-        'staff' => $rows,
+        'staff' => $paged,
+        'staffTotal' => $staffTotal,
+        'pagination' => [
+            'page' => $all ? 1 : $page,
+            'pageSize' => $all ? max(1, $total) : $pageSize,
+            'total' => $total,
+            'totalPages' => $all ? 1 : $totalPages,
+            'hasPrev' => !$all && $page > 1,
+            'hasNext' => !$all && $page < $totalPages,
+        ],
     ]);
 }

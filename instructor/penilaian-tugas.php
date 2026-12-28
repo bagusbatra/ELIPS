@@ -36,6 +36,7 @@ layout('app', $page);
                         <div class="tg-filters" id="tpFilters" role="group" aria-label="Filter siswa"></div>
                     </div>
                     <div class="tg-student-list" id="tpStudents"></div>
+                <div id="tpStudentsPager" class="lm-pager"></div>
                 </aside>
                 <section class="dashboard-section tg-grading-detail" id="tpDetail" aria-live="polite"></section>
             </div>

@@ -24,6 +24,10 @@
     var statusFilter = 'all';
     var attn = '';
     var selectedId = null;
+    var timelinePage = 1;
+    var timelineSig = '';
+    var focusSelected = false;
+    var PAGE_SIZE = 20;
 
     var esc = function (v) { return ELIPS.escapeHtml(String(v == null ? '' : v)); };
     var $ = function (id) { return document.getElementById(id); };
@@ -242,7 +246,7 @@
         attn = key;
         statusFilter = 'all';
         var first = ELIPS.getClasses().filter(matchesAttn)[0];
-        if (first) { selectedId = first.id; revealClass(first); }
+        if (first) { selectedId = first.id; focusSelected = true; revealClass(first); }
         render();
         $('acTimeline').scrollIntoView({ behavior: 'smooth', block: 'center' });
     }
@@ -357,7 +361,26 @@
         if (attn) $('acAttnText').textContent = ATTN_LABEL[attn];
         var last = addMonths(viewStart, MONTHS - 1);
         $('acRange').textContent = FULL[viewStart.getMonth()] + ' ' + viewStart.getFullYear() + ' - ' + FULL[last.getMonth()] + ' ' + last.getFullYear();
-        var outside = renderTimeline(list);
+
+        var sig = [$('classCourseFilter').value, $('classBranchFilter').value, $('acSearch').value.trim().toLowerCase(),
+            statusFilter, attn, iso(viewStart), list.map(function (k) { return k.id; }).join(',')].join('|');
+        if (sig !== timelineSig) { timelineSig = sig; timelinePage = 1; }
+        var pg = ELIPS.pagination ? ELIPS.pagination.normalize({ page: timelinePage, pageSize: PAGE_SIZE, total: list.length }) : null;
+        if (focusSelected && pg) {
+            var selIdx = -1;
+            list.forEach(function (k, i) { if (Number(k.id) === Number(selectedId)) selIdx = i; });
+            if (selIdx !== -1) pg = ELIPS.pagination.normalize({ page: Math.floor(selIdx / PAGE_SIZE) + 1, pageSize: PAGE_SIZE, total: list.length });
+            focusSelected = false;
+        }
+        timelinePage = pg ? pg.page : 1;
+        var visible = pg ? list.slice((pg.page - 1) * PAGE_SIZE, pg.page * PAGE_SIZE) : list;
+        if (ELIPS.pagination) {
+            ELIPS.pagination.render('acTimelinePager', pg || { page: 1, pageSize: PAGE_SIZE, total: 0, totalPages: 1 }, function (next) {
+                timelinePage = next;
+                render();
+            });
+        }
+        var outside = renderTimeline(visible);
         $('acCount').textContent = list.length + ' dari ' + ELIPS.getClasses().length + ' kelas'
             + (outside ? ' · ' + outside + ' di luar rentang waktu ini' : '');
         renderSelected(list);

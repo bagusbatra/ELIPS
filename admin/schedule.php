@@ -80,6 +80,7 @@ layout('app', $page);
                     <div class="wk-scroll">
                         <div class="wk-inner" id="wkGrid"></div>
                     </div>
+                    <div id="wkWeekPager" class="lm-pager"></div>
                     <p class="wk-hint">Klik blok sesi untuk membuka jalur pertemuannya di bawah. Klik area kosong untuk menambah sesi pada hari dan jam itu.</p>
                 </div>
             </section>
@@ -95,6 +96,7 @@ layout('app', $page);
                     </div>
                 </div>
                 <div class="wk-jalur" id="wkJalur"></div>
+                <div id="wkJalurPager" class="lm-pager"></div>
                 <div class="wk-detail" id="wkDetail"></div>
             </section>
         </main>

@@ -11,7 +11,12 @@ document.addEventListener('DOMContentLoaded', function () {
     const assignmentId = TP.id('assignment');
 
     let a = null;        // penugasan
-    let students = [];
+    let students = [];   // halaman siswa saat ini
+    let selected = null; // siswa yang dibuka di panel detail
+    let nextPending = null;
+    let counts = { semua: 0, perlu: 0, dinilai: 0, belum: 0 };
+    let pagination = { page: 1, pageSize: 20, total: 0 };
+    let page = 1;
     let current = 0;     // enrollmentId aktif
     let filter = 'semua';
     let query = '';
@@ -31,29 +36,45 @@ document.addEventListener('DOMContentLoaded', function () {
         return;
     }
 
-    TP.data('tp.grading.submissions', { assignmentId: assignmentId }).then(function (res) {
-        a = res.data.assignment;
-        students = res.data.students;
-        document.title = a.title + ' - ELIPS LMS';
-        $('tpTitle').textContent = a.title;
-        $('tpSub').textContent = a.className + (a.sessionNumber ? ' · Sesi ' + a.sessionNumber : '') + ' · Skala 0–' + TP.num(a.maxScore, 0);
-        $('tpCrumb').innerHTML = '<i class="bi bi-arrow-left"></i> ' + esc(a.className);
-        $('tpCrumb').href = 'penilaian-angkatan?id=' + encodeURIComponent(a.classId);
+    let initialStudent = true;
 
-        const want = TP.id('student');
-        const first = students.find(function (s) { return s.enrollmentId === want; }) ||
-            students.find(function (s) { return s.state === 'perlu'; }) || students[0];
-        current = first ? first.enrollmentId : 0;
-        renderFilters();
-        renderList();
-        renderDetail();
-    }).catch(function (err) {
-        $('tpTitle').textContent = 'Tugas tidak dapat dibuka';
-        $('tpError').innerHTML = alertBox(err.message);
-    });
+    function load(extra) {
+        const p = {
+            assignmentId: assignmentId,
+            state: filter,
+            q: query,
+            page: page,
+            pageSize: 20,
+            student: initialStudent ? TP.id('student') : current
+        };
+        initialStudent = false;
+        if (extra) Object.keys(extra).forEach(function (k) { p[k] = extra[k]; });
+        TP.data('tp.grading.submissions', p).then(function (res) {
+            a = res.data.assignment;
+            students = res.data.students || [];
+            selected = res.data.selected || null;
+            nextPending = res.data.nextPending || null;
+            counts = res.data.counts || counts;
+            pagination = res.data.pagination || pagination;
+            page = pagination.page || page;
+            current = selected ? selected.enrollmentId : 0;
+            document.title = a.title + ' - ELIPS LMS';
+            $('tpTitle').textContent = a.title;
+            $('tpSub').textContent = a.className + (a.sessionNumber ? ' · Sesi ' + a.sessionNumber : '') + ' · Skala 0–' + TP.num(a.maxScore, 0);
+            $('tpCrumb').innerHTML = '<i class="bi bi-arrow-left"></i> ' + esc(a.className);
+            $('tpCrumb').href = 'penilaian-angkatan?id=' + encodeURIComponent(a.classId);
+            renderFilters();
+            renderList();
+            renderDetail();
+        }).catch(function (err) {
+            $('tpTitle').textContent = 'Tugas tidak dapat dibuka';
+            $('tpError').innerHTML = alertBox(err.message);
+        });
+    }
+    load();
 
     function count(state) {
-        return students.filter(function (s) { return state === 'semua' || s.state === state; }).length;
+        return counts[state] || 0;
     }
 
     function renderFilters() {
@@ -78,25 +99,33 @@ document.addEventListener('DOMContentLoaded', function () {
                 '<span class="tg-dot ' + dot + '"></span><span class="tg-student-name">' + esc(s.name) + '</span>' +
                 '<span class="tg-dim tg-small">' + esc(meta) + '</span></button>';
         }).join('') : empty('bi-search', 'Tidak ada siswa', 'Ubah filter atau kata kunci.');
+        if (window.ELIPS && ELIPS.pagination) {
+            ELIPS.pagination.render('tpStudentsPager', pagination, function (next) {
+                page = next;
+                load();
+            });
+        }
     }
 
     $('tpFilters').addEventListener('click', function (event) {
         const btn = event.target.closest('[data-f]');
         if (!btn) return;
         filter = btn.getAttribute('data-f');
-        renderFilters();
-        renderList();
+        page = 1;
+        current = 0;
+        load({ student: 0 });
     });
     $('tpSearch').addEventListener('input', TP.debounce(function () {
-        query = $('tpSearch').value.trim().toLowerCase();
-        renderList();
+        query = $('tpSearch').value.trim();
+        page = 1;
+        current = 0;
+        load({ student: 0 });
     }, 150));
     $('tpStudents').addEventListener('click', function (event) {
         const btn = event.target.closest('[data-e]');
         if (!btn) return;
         current = Number(btn.getAttribute('data-e'));
-        renderList();
-        renderDetail();
+        load({ student: current });
     });
 
     function fileHref(path) {
@@ -104,20 +133,13 @@ document.addEventListener('DOMContentLoaded', function () {
         return '../' + String(path).replace(/^\/+/, '');
     }
 
-    function nextPending(after) {
-        const idx = students.findIndex(function (s) { return s.enrollmentId === after; });
-        for (let i = idx + 1; i < students.length; i++) if (students[i].state === 'perlu') return students[i];
-        for (let j = 0; j < idx; j++) if (students[j].state === 'perlu') return students[j];
-        return null;
-    }
-
     function renderDetail() {
-        const s = students.find(function (x) { return x.enrollmentId === current; });
+        const s = selected;
         if (!s) {
             $('tpDetail').innerHTML = empty('bi-people', 'Belum ada siswa', 'Siswa yang aktif pada angkatan ini akan muncul di sini.');
             return;
         }
-        const next = nextPending(s.enrollmentId);
+        const next = nextPending;
         const state = s.state === 'dinilai' ? badge('Sudah dinilai', 'success') : s.state === 'perlu' ? badge('Perlu dinilai', 'warning') : badge('Belum mengumpulkan', 'muted');
 
         let work = '';
@@ -162,7 +184,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
     function save(advance) {
         if (saving) return;
-        const s = students.find(function (x) { return x.enrollmentId === current; });
+        const s = selected;
         const input = $('tpScore');
         if (!s || !input) return;
         const raw = input.value.trim().replace(',', '.');
@@ -175,14 +197,10 @@ document.addEventListener('DOMContentLoaded', function () {
         }
         saving = true;
         TP.data('tp.grading.score', { submissionId: s.submissionId, score: value, feedback: s.feedback }).then(function (res) {
-            s.score = res.data.score;
-            s.state = 'dinilai';
             TP.toast('Nilai ' + s.name.split(' ')[0] + ' tersimpan.');
-            const next = advance ? nextPending(s.enrollmentId) : null;
-            if (next) current = next.enrollmentId;
-            renderFilters();
-            renderList();
-            renderDetail();
+            const next = advance ? nextPending : null;
+            if (next) page = 1;
+            load(next ? { student: next.enrollmentId } : { student: s.enrollmentId });
         }).catch(function (err) {
             TP.toast(err.message);
         }).then(function () { saving = false; });

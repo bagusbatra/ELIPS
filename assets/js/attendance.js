@@ -619,12 +619,27 @@
         return 'Lokasi tidak tersedia';
     }
 
+    let attendanceHistoryPage = 1;
+    let attendanceHistorySig = '';
+
     function renderAttendanceHistory() {
         const container = $('attendanceHistory');
         const counter = $('attendanceHistoryCount');
         if (!container) return;
-        const records = state.records || [];
-        if (counter) counter.textContent = records.length + ' catatan';
+        const all = state.records || [];
+        if (counter) counter.textContent = all.length + ' catatan';
+        const ids = all.map(function (r) { return r.id; });
+        const sig = ids.join(',');
+        if (sig !== attendanceHistorySig) { attendanceHistorySig = sig; attendanceHistoryPage = 1; }
+        const paged = ELIPS.pagination ? ELIPS.pagination.dataList('staffAttendanceHistory', {
+            ids: ids, orderIds: ids, page: attendanceHistoryPage, pageSize: 20, localItems: all
+        }) : { items: all.slice((attendanceHistoryPage - 1) * 20, attendanceHistoryPage * 20), pagination: { page: attendanceHistoryPage, pageSize: 20, total: all.length, totalPages: Math.max(1, Math.ceil(all.length / 20)) } };
+        const records = paged.items || [];
+        attendanceHistoryPage = (paged.pagination && paged.pagination.page) || attendanceHistoryPage;
+        if (ELIPS.pagination) ELIPS.pagination.render('attendanceHistoryPager', paged.pagination, function (next) {
+            attendanceHistoryPage = next;
+            renderAttendanceHistory();
+        });
         if (!records.length) {
             container.innerHTML = '<div class="attendance-empty">'
                 + '<i class="bi bi-camera"></i>'

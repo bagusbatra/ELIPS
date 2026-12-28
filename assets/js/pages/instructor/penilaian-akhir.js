@@ -5,6 +5,7 @@ document.addEventListener('DOMContentLoaded', function () {
     const $ = function (id) { return document.getElementById(id); };
     const classId = TP.id('id');
     let data = null;
+    let page = 1;
 
     if (!classId) {
         $('tpSub').textContent = '';
@@ -16,8 +17,9 @@ document.addEventListener('DOMContentLoaded', function () {
     load();
 
     function load() {
-        TP.data('tp.final.list', { classId: classId }).then(function (res) {
+        TP.data('tp.final.list', { classId: classId, page: page, pageSize: 20 }).then(function (res) {
             data = res.data;
+            if (data.pagination && data.pagination.page) page = data.pagination.page;
             render();
         }).catch(function (err) {
             $('tpSub').textContent = '';
@@ -65,6 +67,12 @@ document.addEventListener('DOMContentLoaded', function () {
         send.hidden = sent;
         send.title = ready ? '' : (!g.canEdit ? g.reason : !allReady ? 'Aktif setelah materi semua siswa terkonfirmasi dan nilai lengkap' : 'Aktif setelah semua siswa lengkap');
 
+        if (window.ELIPS && ELIPS.pagination) {
+            ELIPS.pagination.render('tpListPager', data.pagination, function (next) {
+                page = next;
+                load();
+            });
+        }
         if (!data.students.length) {
             $('tpList').innerHTML = '<div class="tp-card">' + TP.empty('bi-people', 'Belum ada siswa', 'Belum ada siswa aktif pada angkatan ini.') + '</div>';
             return;

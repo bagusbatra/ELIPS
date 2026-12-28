@@ -58,9 +58,24 @@ document.addEventListener('DOMContentLoaded', function () {
         }).join('');
     }
 
+    var pmPage = 1;
+    var pmSig = '';
+
     function renderRows() {
+        var sig = current + '|' + data.features.length + '|' + data.features.map(function (f) { return f.key; }).join(',');
+        if (sig !== pmSig) { pmSig = sig; pmPage = 1; }
+        var keys = data.features.map(function (f) { return f.key; });
+        var paged = ELIPS.pagination ? ELIPS.pagination.dataList('permissionFeatures', {
+            ids: keys, orderIds: keys, page: pmPage, pageSize: 20, localItems: data.features
+        }) : { items: data.features.slice((pmPage - 1) * 20, pmPage * 20), pagination: { page: pmPage, pageSize: 20, total: data.features.length, totalPages: Math.max(1, Math.ceil(data.features.length / 20)) } };
+        var visible = paged.items || [];
+        pmPage = (paged.pagination && paged.pagination.page) || pmPage;
+        if (ELIPS.pagination) ELIPS.pagination.render('pmRowsPager', paged.pagination, function (next) {
+            pmPage = next;
+            renderRows();
+        });
         var group = '';
-        $('pmRows').innerHTML = data.features.map(function (f) {
+        $('pmRows').innerHTML = visible.map(function (f) {
             var html = '';
             if (f.group !== group) {
                 group = f.group;

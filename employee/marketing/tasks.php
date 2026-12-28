@@ -102,6 +102,7 @@ layout('app', $page);
                     <div class="task-grid" id="taskList">
                         <div class="task-empty">Memuat task&hellip;</div>
                     </div>
+                    <div id="taskPager" class="lm-pager"></div>
                 </div>
             </div>
         </main>

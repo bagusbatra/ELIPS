@@ -26,6 +26,33 @@ const ELIPS_TP_ACTIVE_STATUSES = ['open', 'ready', 'ongoing'];
 const ELIPS_TP_TASK_FORMATS = ['file_upload', 'text_submission', 'in_class_practice', 'external_reference'];
 const ELIPS_TP_MATERIAL_KINDS = ['teks', 'dokumen', 'video', 'tautan'];
 
+/** Nomor halaman dan ukuran halaman (maksimal 20) untuk sebuah koleksi. */
+function elips_tp_page(array $p, string $prefix = ''): array
+{
+    $page = max(1, (int) ($p[$prefix . 'page'] ?? $p['page'] ?? 1));
+    $pageSize = (int) ($p[$prefix . 'pageSize'] ?? $p['pageSize'] ?? 20);
+    if ($pageSize < 1) $pageSize = 20;
+    if ($pageSize > 20) $pageSize = 20;
+    return [$page, $pageSize];
+}
+
+/** Potong koleksi menjadi satu halaman beserta metadata pagination. */
+function elips_tp_paginate(array $items, int $page, int $pageSize, bool $all = false): array
+{
+    $total = count($items);
+    $totalPages = max(1, (int) ceil($total / $pageSize));
+    if ($page > $totalPages) $page = $totalPages;
+    $slice = $all ? $items : array_slice($items, ($page - 1) * $pageSize, $pageSize);
+    return [$slice, [
+        'page' => $all ? 1 : $page,
+        'pageSize' => $all ? max(1, $total) : $pageSize,
+        'total' => $total,
+        'totalPages' => $all ? 1 : $totalPages,
+        'hasPrev' => !$all && $page > 1,
+        'hasNext' => !$all && $page < $totalPages,
+    ]];
+}
+
 /** Buat tabel pendukung portal tentor (aman dipanggil berulang). */
 function elips_ensure_tp_schema(): void
 {
@@ -504,6 +531,9 @@ function elips_action_tp_dashboard(array $p): array
         }
     }
 
+    [$page, $pageSize] = elips_tp_page($p);
+    [$classSlice, $classPagination] = elips_tp_paginate($active, $page, $pageSize, !empty($p['all']));
+    $finalOpen = array_values(array_filter($classes, static fn ($c) => $c['finalState'] === 'open'));
     $user = elips_user_row((int) $user['id']);
     return elips_ok('', [
         'name' => (string) $user['name'],
@@ -514,17 +544,47 @@ function elips_action_tp_dashboard(array $p): array
             'courses' => count($courseIds),
             'pending' => $pending,
         ],
-        'todaySessions' => $todaySessions,
-        'classes' => $active,
+        'todaySessions' => array_slice($todaySessions, 0, 20),
+        'classes' => $classSlice,
+        'pagination' => $classPagination,
         'needsTask' => $needsTask,
-        'finalOpen' => array_values(array_filter($classes, static fn ($c) => $c['finalState'] === 'open')),
+        'finalOpen' => array_slice($finalOpen, 0, 20),
     ]);
 }
 
 function elips_action_tp_classes(array $p): array
 {
     $user = elips_tp_user();
-    return elips_ok('', ['classes' => elips_tp_my_classes($user)]);
+    $allClasses = elips_tp_my_classes($user);
+    $counts = ['all' => count($allClasses), 'berjalan' => 0, 'pendaftaran' => 0, 'selesai' => 0];
+    foreach ($allClasses as $c) {
+        if (isset($counts[$c['group']])) $counts[$c['group']]++;
+    }
+    $group = trim((string) ($p['group'] ?? 'all'));
+    if (!in_array($group, ['all', 'berjalan', 'pendaftaran', 'selesai'], true)) $group = 'all';
+    $q = mb_strtolower(trim((string) ($p['q'] ?? '')));
+    $sort = trim((string) ($p['sort'] ?? 'status'));
+    $order = ['ongoing' => 0, 'ready' => 1, 'open' => 2, 'completed' => 3];
+    $items = array_values(array_filter($allClasses, static function ($c) use ($group, $q) {
+        if ($group !== 'all' && ($c['group'] ?? '') !== $group) return false;
+        if ($q !== '') {
+            $hay = mb_strtolower((string) $c['name'] . ' ' . (string) $c['courseTitle'] . ' ' . (string) $c['code']);
+            if (mb_strpos($hay, $q) === false) return false;
+        }
+        return true;
+    }));
+    usort($items, static function ($a, $b) use ($sort, $order) {
+        if ($sort === 'name') return strcasecmp((string) $a['name'], (string) $b['name']);
+        if ($sort === 'period') return strcmp((string) ($b['periodStart'] ?? ''), (string) ($a['periodStart'] ?? ''));
+        if ($sort === 'pending') return ((int) ($b['pending'] ?? 0)) <=> ((int) ($a['pending'] ?? 0));
+        $da = $order[$a['status'] ?? ''] ?? 9;
+        $db = $order[$b['status'] ?? ''] ?? 9;
+        $cmp = $da <=> $db;
+        return $cmp !== 0 ? $cmp : strcmp((string) ($b['periodStart'] ?? ''), (string) ($a['periodStart'] ?? ''));
+    });
+    [$page, $pageSize] = elips_tp_page($p);
+    [$slice, $pagination] = elips_tp_paginate($items, $page, $pageSize, !empty($p['all']));
+    return elips_ok('', ['classes' => $slice, 'counts' => $counts, 'pagination' => $pagination]);
 }
 
 function elips_action_tp_class_detail(array $p): array
@@ -603,11 +663,38 @@ function elips_action_tp_class_detail(array $p): array
 
     $tasks = elips_tp_task_rows($classId, (int) $class['curriculum_version_id']);
 
+    $lockedNums = array_values(array_map(static fn ($x) => $x['number'], array_filter($sessions, static fn ($x) => $x['locked'])));
+    $range = !$lockedNums ? '' : ('Sesi ' . $lockedNums[0] . (count($lockedNums) > 1 ? '–' . end($lockedNums) : ''));
+    $all = !empty($p['all']);
+    $sessionEditable = count($sessions) - count($lockedNums);
+    [$sp, $ss] = elips_tp_page($p, 'sessions');
+    [$stp, $sts] = elips_tp_page($p, 'students');
+    [$tp, $ts] = elips_tp_page($p, 'tasks');
+    [$gp, $gs] = elips_tp_page($p, 'grades');
+    [$sessions, $sessionsPg] = elips_tp_paginate($sessions, $sp, $ss, $all);
+    [$allStudents, $studentsPg] = elips_tp_paginate($students, $stp, $sts, $all);
+    [$tasks, $tasksPg] = elips_tp_paginate($tasks, $tp, $ts, $all);
+    [$grades, $gradesPg] = elips_tp_paginate($students, $gp, $gs, $all);
+    $students = $allStudents;
+
     return elips_ok('', [
         'class' => $card,
         'sessions' => $sessions,
         'students' => $students,
         'tasks' => $tasks,
+        'grades' => $grades,
+        'sessionBanner' => ['range' => $range, 'editable' => $sessionEditable],
+        'counts' => [
+            'sessions' => $sessionsPg['total'],
+            'students' => $studentsPg['total'],
+            'tasks' => $tasksPg['total'],
+        ],
+        'pagination' => [
+            'sessions' => $sessionsPg,
+            'students' => $studentsPg,
+            'tasks' => $tasksPg,
+            'grades' => $gradesPg,
+        ],
     ]);
 }
 
@@ -754,7 +841,9 @@ function elips_action_tp_curriculum_courses(array $p): array
             'modules' => $modules, 'sessions' => $sessions, 'classes' => $classes,
         ];
     }
-    return elips_ok('', ['courses' => $cards]);
+    [$page, $pageSize] = elips_tp_page($p);
+    [$slice, $pagination] = elips_tp_paginate($cards, $page, $pageSize, !empty($p['all']));
+    return elips_ok('', ['courses' => $slice, 'pagination' => $pagination]);
 }
 
 function elips_tp_lesson_full(int $lessonId): array
@@ -1171,8 +1260,15 @@ function elips_action_tp_curriculum_save(array $p): array
 function elips_action_tp_grading_classes(array $p): array
 {
     $user = elips_tp_user();
-    $classes = elips_tp_my_classes($user, ['open', 'ready', 'ongoing', 'completed']);
-    return elips_ok('', ['classes' => $classes]);
+    $all = elips_tp_my_classes($user, ['open', 'ready', 'ongoing', 'completed']);
+    $counts = ['pending' => 0, 'ready' => 0];
+    foreach ($all as $c) {
+        $counts['pending'] += (int) ($c['pending'] ?? 0);
+        if (($c['finalState'] ?? '') === 'open') $counts['ready']++;
+    }
+    [$page, $pageSize] = elips_tp_page($p);
+    [$slice, $pagination] = elips_tp_paginate($all, $page, $pageSize, !empty($p['all']));
+    return elips_ok('', ['classes' => $slice, 'counts' => $counts, 'pagination' => $pagination]);
 }
 
 function elips_action_tp_grading_tasks(array $p): array
@@ -1181,9 +1277,13 @@ function elips_action_tp_grading_tasks(array $p): array
     $class = elips_tp_class((int) ($p['classId'] ?? 0), $user);
     $classId = (int) $class['id'];
     $summary = elips_tp_summaries([$classId])[$classId];
+    $tasks = elips_tp_task_rows($classId, (int) $class['curriculum_version_id']);
+    [$page, $pageSize] = elips_tp_page($p);
+    [$slice, $pagination] = elips_tp_paginate($tasks, $page, $pageSize, !empty($p['all']));
     return elips_ok('', [
         'class' => elips_tp_class_card($class, $summary),
-        'tasks' => elips_tp_task_rows($classId, (int) $class['curriculum_version_id']),
+        'tasks' => $slice,
+        'pagination' => $pagination,
     ]);
 }
 
@@ -1245,6 +1345,49 @@ function elips_action_tp_grading_submissions(array $p): array
         ];
     }
 
+    $counts = ['semua' => count($students), 'perlu' => 0, 'dinilai' => 0, 'belum' => 0];
+    foreach ($students as $s) {
+        if (isset($counts[$s['state']])) $counts[$s['state']]++;
+    }
+    $state = trim((string) ($p['state'] ?? 'semua'));
+    if (!in_array($state, ['semua', 'perlu', 'dinilai', 'belum'], true)) $state = 'semua';
+    $q = mb_strtolower(trim((string) ($p['q'] ?? '')));
+    $filtered = array_values(array_filter($students, static function ($s) use ($state, $q) {
+        if ($state !== 'semua' && $s['state'] !== $state) return false;
+        if ($q !== '' && mb_strpos(mb_strtolower((string) $s['name']), $q) === false) return false;
+        return true;
+    }));
+    $want = (int) ($p['student'] ?? 0);
+    $selected = null;
+    if ($want) {
+        foreach ($students as $s) {
+            if ($s['enrollmentId'] === $want) { $selected = $s; break; }
+        }
+    }
+    if (!$selected) {
+        foreach ($filtered as $s) {
+            if ($s['state'] === 'perlu') { $selected = $s; break; }
+        }
+    }
+    if (!$selected) $selected = $filtered[0] ?? null;
+    $nextPending = null;
+    if ($selected) {
+        $idx = -1;
+        foreach ($filtered as $i => $s) {
+            if ($s['enrollmentId'] === $selected['enrollmentId']) { $idx = $i; break; }
+        }
+        $n = count($filtered);
+        for ($i = 1; $i <= $n; $i++) {
+            $cand = $filtered[($idx + $i) % $n];
+            if ($cand['state'] === 'perlu' && $cand['enrollmentId'] !== $selected['enrollmentId']) {
+                $nextPending = ['enrollmentId' => $cand['enrollmentId'], 'name' => $cand['name']];
+                break;
+            }
+        }
+    }
+    [$page, $pageSize] = elips_tp_page($p);
+    [$slice, $pagination] = elips_tp_paginate($filtered, $page, $pageSize, !empty($p['all']));
+
     $numbers = [];
     foreach (elips_tp_lessons((int) $assignment['curriculum_version_id']) as $l) {
         $numbers[$l['id']] = $l['number'];
@@ -1261,7 +1404,11 @@ function elips_action_tp_grading_submissions(array $p): array
             'dueAt' => $assignment['due_at'],
             'sessionNumber' => $assignment['lesson_id'] !== null ? ($numbers[(int) $assignment['lesson_id']] ?? null) : null,
         ],
-        'students' => $students,
+        'students' => $slice,
+        'selected' => $selected,
+        'nextPending' => $nextPending,
+        'counts' => $counts,
+        'pagination' => $pagination,
     ]);
 }
 
@@ -1685,10 +1832,13 @@ function elips_action_tp_final_list(array $p): array
     $stmt = elips_db()->prepare('SELECT sent_at FROM final_dispatches WHERE class_id = ?');
     $stmt->execute([(int) $class['id']]);
     $sentAt = $stmt->fetchColumn();
+    [$page, $pageSize] = elips_tp_page($p);
+    [$slice, $pagination] = elips_tp_paginate($students, $page, $pageSize, !empty($p['all']));
     return elips_ok('', [
         'class' => elips_tp_class_card($class, $summary),
         'gate' => elips_tp_final_gate($class, $summary, (bool) $sentAt),
-        'students' => $students,
+        'students' => $slice,
+        'pagination' => $pagination,
         'counts' => ['total' => count($students), 'complete' => $complete, 'draft' => $draft, 'empty' => count($students) - $complete - $draft],
         'template' => ['source' => $template['source'], 'items' => $metrics['count'], 'jp' => $metrics['jp']],
         'sentAt' => $sentAt ?: null,

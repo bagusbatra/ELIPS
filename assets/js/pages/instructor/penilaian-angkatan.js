@@ -35,7 +35,11 @@ document.addEventListener('DOMContentLoaded', function () {
         return;
     }
 
-    TP.data('tp.grading.tasks', { classId: classId }).then(function (res) {
+    let page = 1;
+
+    function load() {
+    TP.data('tp.grading.tasks', { classId: classId, page: page, pageSize: 20 }).then(function (res) {
+        page = (res.data.pagination && res.data.pagination.page) || page;
         const c = res.data.class;
         const tasks = res.data.tasks;
         document.title = 'Penilaian ' + c.name + ' - ELIPS LMS';
@@ -83,9 +87,17 @@ document.addEventListener('DOMContentLoaded', function () {
                 '<a class="btn btn-ghost" href="' + link + '">Lihat siswa &amp; progres</a>';
         }
         $('tpFinal').innerHTML = final;
+        if (window.ELIPS && ELIPS.pagination) {
+            ELIPS.pagination.render('tpTasksPager', res.data.pagination, function (next) {
+                page = next;
+                load();
+            });
+        }
     }).catch(function (err) {
         $('tpName').textContent = 'Penilaian tidak dapat dibuka';
         $('tpTasks').innerHTML = '';
         $('tpError').innerHTML = alertBox(err.message);
     });
+    }
+    load();
 });

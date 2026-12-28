@@ -47,6 +47,7 @@ layout('app', $page);
 
             <p class="us-count" id="exploreCount" aria-live="polite"></p>
 
+            <div id="explorePager" class="lm-pager"></div>
             <div class="sx-layout">
                 <div class="sx-grid" id="exploreGrid"></div>
                 <div class="sx-backdrop" id="exploreBackdrop" hidden></div>

@@ -166,6 +166,8 @@ document.addEventListener('DOMContentLoaded', function () {
         document.getElementById('statJp').textContent = fmtNum(jp);
     }
 
+    let certOthersPage = 1;
+
     function renderCertificates() {
         const locked = lockedCourses();
         const result = ELIPS.api && ELIPS.api.enabled ? ELIPS.api.call('cert.mine', {}) : { ok: false };
@@ -197,12 +199,24 @@ document.addEventListener('DOMContentLoaded', function () {
         heroEl.style.display = 'grid';
 
         const rest = certificates.slice(1);
-        if (rest.length) {
-            othersEl.innerHTML = rest.map(miniHtml).join('');
+        const ids = rest.map(function (c) { return c.id; });
+        const paged = ELIPS.pagination ? ELIPS.pagination.dataList('certificates', {
+            ids: ids, orderIds: ids, page: certOthersPage, pageSize: 20, localItems: rest
+        }) : { items: rest.slice((certOthersPage - 1) * 20, certOthersPage * 20), pagination: { page: certOthersPage, pageSize: 20, total: rest.length, totalPages: Math.max(1, Math.ceil(rest.length / 20)) } };
+        const pageRest = paged.items || [];
+        certOthersPage = (paged.pagination && paged.pagination.page) || certOthersPage;
+        if (ELIPS.pagination) ELIPS.pagination.render('certOthersPager', paged.pagination, function (next) {
+            certOthersPage = next;
+            renderCertificates();
+        });
+        if (pageRest.length) {
+            othersEl.innerHTML = pageRest.map(miniHtml).join('');
             othersEl.querySelectorAll('.sct-frame').forEach(function (frame, idx) {
-                bindFrame(frame, fileUrl(rest[idx].id, 'jpg', 'front'));
+                bindFrame(frame, fileUrl(pageRest[idx].id, 'jpg', 'front'));
             });
             othersSection.style.display = 'block';
+        } else {
+            othersSection.style.display = 'none';
         }
     }
 

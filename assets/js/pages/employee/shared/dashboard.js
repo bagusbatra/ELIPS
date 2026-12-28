@@ -20,8 +20,23 @@
 
     const marketingState = {
         data: null,
-        loading: false
+        loading: false,
+        actionPage: 1,
+        leadPage: 1,
+        sig: ''
     };
+
+    function marketingPage(collection, rows, page) {
+        const orderIds = rows.map(function (r) { return r.id; });
+        const res = ELIPS.pagination ? ELIPS.pagination.dataList(collection, {
+            period: currentPeriod(), orderIds: orderIds, page: page, pageSize: 20, localItems: rows
+        }) : { items: rows.slice((page - 1) * 20, page * 20), pagination: { page: page, pageSize: 20, total: rows.length, totalPages: Math.max(1, Math.ceil(rows.length / 20)) } };
+        return res;
+    }
+
+    function marketingPager(container, pagination, onPage) {
+        if (ELIPS.pagination) ELIPS.pagination.render(container, pagination, onPage);
+    }
 
     function el(id) {
         return document.getElementById(id);
@@ -401,8 +416,15 @@
 
         const overdue = Array.isArray(data.overdueFollowups) ? data.overdueFollowups : [];
         const today = Array.isArray(data.todayFollowups) ? data.todayFollowups : [];
-        const rows = overdue.concat(today);
-        setText('marketingActionCount', rows.length + ' follow-up');
+        const all = overdue.concat(today);
+        setText('marketingActionCount', all.length + ' follow-up');
+        const paged = marketingPage('marketingActions', all, marketingState.actionPage);
+        const rows = paged.items || [];
+        marketingState.actionPage = (paged.pagination && paged.pagination.page) || marketingState.actionPage;
+        marketingPager('marketingActionPager', paged.pagination, function (next) {
+            marketingState.actionPage = next;
+            renderMarketingActions(marketingState.data || {});
+        });
 
         if (rows.length === 0) {
             container.innerHTML = '<div class="marketing-action-empty">'
@@ -461,7 +483,14 @@
     function renderMarketingLeads(data) {
         const tbody = el('marketingLeadBody');
         if (!tbody) return;
-        const leads = Array.isArray(data.leads) ? data.leads : [];
+        const allLeads = Array.isArray(data.leads) ? data.leads : [];
+        const paged = marketingPage('marketingLeads', allLeads, marketingState.leadPage);
+        const leads = paged.items || [];
+        marketingState.leadPage = (paged.pagination && paged.pagination.page) || marketingState.leadPage;
+        marketingPager('marketingLeadPager', paged.pagination, function (next) {
+            marketingState.leadPage = next;
+            renderMarketingLeads(marketingState.data || {});
+        });
         if (leads.length === 0) {
             tbody.innerHTML = '<tr><td colspan="5"><div class="marketing-lead-empty">'
                 + '<i class="bi bi-person-plus" style="font-size: 2rem; display: block; opacity: .5; margin-bottom: .5rem;"></i>'
@@ -499,6 +528,12 @@
 
     function renderMarketing(data) {
         marketingState.data = data || {};
+        const sig = currentPeriod() + '|' + ((data.leads || []).length) + '|' + ((data.overdueFollowups || []).length) + '|' + ((data.todayFollowups || []).length);
+        if (sig !== marketingState.sig) {
+            marketingState.sig = sig;
+            marketingState.actionPage = 1;
+            marketingState.leadPage = 1;
+        }
         renderMarketingStats(marketingState.data);
         renderMarketingActions(marketingState.data);
         renderMarketingPipeline(marketingState.data);

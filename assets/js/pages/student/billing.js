@@ -69,16 +69,32 @@
         return html + historyHtml(inv.payments || []) + '</div>';
     }
 
+    var billPage = 1;
+
     function render(container) {
-        var invoices = state.invoices;
+        var invoices = (state.invoices || []).slice();
         if (!invoices.length) {
             container.innerHTML = '';
+            if (ELIPS.pagination) ELIPS.pagination.render('billPager', { page: 1, pageSize: 20, total: 0, totalPages: 1 });
             return;
         }
-        // Tagihan belum lunas tampil lebih dulu.
-        invoices = invoices.slice().sort(function (a, b) { return (a.status === 'paid') - (b.status === 'paid'); });
+        // Tagihan belum lunas tampil lebih dulu, lalu stabil berdasarkan id.
+        invoices.sort(function (a, b) {
+            var paid = (a.status === 'paid') - (b.status === 'paid');
+            return paid !== 0 ? paid : Number(a.id || 0) - Number(b.id || 0);
+        });
+        var ids = invoices.map(function (i) { return i.id; });
+        var paged = ELIPS.pagination ? ELIPS.pagination.dataList('paymentInvoices', {
+            ids: ids, orderIds: ids, page: billPage, pageSize: 20, localItems: invoices
+        }) : { items: invoices.slice((billPage - 1) * 20, billPage * 20), pagination: { page: billPage, pageSize: 20, total: invoices.length, totalPages: Math.max(1, Math.ceil(invoices.length / 20)) } };
+        var visible = paged.items || [];
+        billPage = (paged.pagination && paged.pagination.page) || billPage;
+        if (ELIPS.pagination) ELIPS.pagination.render('billPager', paged.pagination, function (next) {
+            billPage = next;
+            render(container);
+        });
         container.innerHTML = '<h2 class="dashboard-section-title" style="margin-bottom:.75rem">Tagihan &amp; Pembayaran</h2>'
-            + invoices.map(function (i) { return cardHtml(i, state.bank); }).join('');
+            + visible.map(function (i) { return cardHtml(i, state.bank); }).join('');
     }
 
     // ---------- Unggah bukti ----------
@@ -208,6 +224,7 @@
         var result = ELIPS.api.call('payment.mine', {});
         if (!result.ok) { container.innerHTML = ''; return; }
         state = result.data;
+        billPage = 1;
         render(container);
     }
 

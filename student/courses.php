@@ -70,5 +70,6 @@ layout('app', $page);
             </div>
 
             <div class="scs-grid" id="studentCourses" aria-live="polite"></div>
+            <div id="studentCoursesPager" class="lm-pager"></div>
         </main>
 <?php end_layout(); ?>

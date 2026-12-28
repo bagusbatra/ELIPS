@@ -536,11 +536,66 @@ function elips_action_payment_invoices(array $p): array
     $order = $status === 'pending'
         ? 'pending_since ASC, i.id ASC'
         : '(pending_count > 0) DESC, i.created_at DESC, i.id DESC';
-    $sql = elips_invoice_select_sql() . ($where ? ' WHERE ' . implode(' AND ', $where) : '')
-        . ' ORDER BY ' . $order . ' LIMIT 500';
+
+    $page = max(1, (int) ($p['page'] ?? 1));
+    $pageSize = (int) ($p['pageSize'] ?? 20);
+    if ($pageSize < 1) $pageSize = 20;
+    if ($pageSize > 20) $pageSize = 20;
+    $all = !empty($p['all']);
+
+    $base = elips_invoice_select_sql() . ($where ? ' WHERE ' . implode(' AND ', $where) : '');
+    $countSql = "SELECT COUNT(*) FROM (" . $base . ") t";
+    $stmt = elips_db()->prepare($countSql);
+    $stmt->execute($params);
+    $total = (int) $stmt->fetchColumn();
+
+    $totalPages = max(1, (int) ceil($total / $pageSize));
+    if ($page > $totalPages) $page = $totalPages;
+    $offset = ($page - 1) * $pageSize;
+    $limitSql = $all ? '' : (' LIMIT ' . (int) $pageSize . ' OFFSET ' . (int) $offset);
+    $sql = $base . ' ORDER BY ' . $order . $limitSql;
     $stmt = elips_db()->prepare($sql);
     $stmt->execute($params);
-    return elips_ok('', array_map('elips_invoice_public', $stmt->fetchAll()));
+    $items = array_map('elips_invoice_public', $stmt->fetchAll());
+
+    // Stats overall (tanpa filter status/q agar kartu ringkasan stabil seperti sebelumnya)
+    $statWhere = [];
+    $statParams = [];
+    if ($branch === 'none') {
+        $statWhere[] = 'c.branch_id IS NULL';
+    } elseif ($branch !== '' && ctype_digit($branch)) {
+        $statWhere[] = 'c.branch_id = ?';
+        $statParams[] = (int) $branch;
+    }
+    $statBase = elips_invoice_select_sql() . ($statWhere ? ' WHERE ' . implode(' AND ', $statWhere) : '');
+    $statRow = elips_db()->prepare("SELECT
+            COALESCE(SUM(pending_count),0) AS pending_proofs,
+            COALESCE(SUM(CASE WHEN status <> 'paid' THEN 1 ELSE 0 END),0) AS open_count,
+            COALESCE(SUM(CASE WHEN status = 'paid' THEN 1 ELSE 0 END),0) AS paid_count,
+            COALESCE(SUM(CASE WHEN status <> 'paid' THEN GREATEST(amount_due - paid_total, 0) ELSE 0 END),0) AS remaining_total
+        FROM (" . $statBase . ") s");
+    $statRow->execute($statParams);
+    $stats = $statRow->fetch() ?: [];
+
+    $metaPage = $all ? 1 : $page;
+    $metaPages = $all ? 1 : $totalPages;
+    return elips_ok('', [
+        'items' => $items,
+        'stats' => [
+            'pendingProofs' => (int) ($stats['pending_proofs'] ?? 0),
+            'openCount' => (int) ($stats['open_count'] ?? 0),
+            'paidCount' => (int) ($stats['paid_count'] ?? 0),
+            'remainingTotal' => (float) ($stats['remaining_total'] ?? 0),
+        ],
+        'pagination' => [
+            'page' => $metaPage,
+            'pageSize' => $all ? max(1, $total) : $pageSize,
+            'total' => $total,
+            'totalPages' => $metaPages,
+            'hasPrev' => !$all && $metaPage > 1,
+            'hasNext' => !$all && $metaPage < $metaPages,
+        ],
+    ]);
 }
 
 // ---------- Target & ringkasan per cabang ----------

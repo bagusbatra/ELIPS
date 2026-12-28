@@ -53,6 +53,7 @@ layout('app', $page);
                         </thead>
                         <tbody id="pmRows"></tbody>
                     </table>
+                    <div id="pmRowsPager" class="lm-pager"></div>
                 </div>
                 <div class="pm-bar">
                     <p class="pm-status" id="pmStatus" aria-live="polite"></p>

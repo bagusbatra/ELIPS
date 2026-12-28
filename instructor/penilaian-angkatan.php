@@ -30,6 +30,7 @@ layout('app', $page);
                 <section class="dashboard-section" aria-label="Daftar tugas">
                     <div class="dashboard-section-header"><h2 class="dashboard-section-title">Tugas</h2></div>
                     <div id="tpTasks"><div class="tg-skel" style="height: 180px; margin: 0 1.5rem 1.5rem"></div></div>
+            <div id="tpTasksPager" class="lm-pager"></div>
                 </section>
                 <aside class="tg-detail-side">
                     <section class="dashboard-section" aria-label="Penilaian akhir">

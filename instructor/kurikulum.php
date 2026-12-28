@@ -32,5 +32,6 @@ layout('app', $page);
                 <div class="tg-skel" style="height: 240px"></div>
                 <div class="tg-skel" style="height: 240px"></div>
             </div>
+            <div id="tpCardsPager" class="lm-pager"></div>
         </main>
 <?php end_layout(); ?>

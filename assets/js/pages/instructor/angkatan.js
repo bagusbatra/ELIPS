@@ -6,25 +6,34 @@ document.addEventListener('DOMContentLoaded', function () {
 
     const $ = function (id) { return document.getElementById(id); };
     const esc = TP.esc;
-    const STATUS_ORDER = { ongoing: 0, ready: 1, open: 2, completed: 3 };
 
     let classes = [];
+    let counts = { all: 0, berjalan: 0, pendaftaran: 0, selesai: 0 };
     let filter = 'all';
     let sortKey = 'status';
     let query = '';
+    let page = 1;
+    let pagination = { page: 1, pageSize: 20, total: 0, totalPages: 1 };
 
-    TP.data('tp.classes').then(function (res) {
-        classes = res.data.classes || [];
-        ['all', 'berjalan', 'pendaftaran', 'selesai'].forEach(function (key) {
-            const n = key === 'all' ? classes.length : classes.filter(function (c) { return c.group === key; }).length;
-            const el = $('c' + key.charAt(0).toUpperCase() + key.slice(1));
-            if (el) el.textContent = String(n);
+    function load() {
+        TP.data('tp.classes', {
+            group: filter, q: query, sort: sortKey, page: page, pageSize: 20
+        }).then(function (res) {
+            classes = res.data.classes || [];
+            counts = res.data.counts || counts;
+            pagination = res.data.pagination || { page: page, pageSize: 20, total: classes.length, totalPages: 1 };
+            page = pagination.page || page;
+            ['all', 'berjalan', 'pendaftaran', 'selesai'].forEach(function (key) {
+                const el = $('c' + key.charAt(0).toUpperCase() + key.slice(1));
+                if (el) el.textContent = String(counts[key] || 0);
+            });
+            render();
+        }).catch(function (err) {
+            $('tpRows').innerHTML = '';
+            $('tpError').innerHTML = '<div class="tg-note" role="alert"><i class="bi bi-exclamation-triangle"></i><span>' + esc(err.message) + '</span></div>';
         });
-        render();
-    }).catch(function (err) {
-        $('tpRows').innerHTML = '';
-        $('tpError').innerHTML = '<div class="tg-note" role="alert"><i class="bi bi-exclamation-triangle"></i><span>' + esc(err.message) + '</span></div>';
-    });
+    }
+    load();
 
     $('tpFilter').addEventListener('click', function (event) {
         const btn = event.target.closest('[data-f]');
@@ -36,15 +45,18 @@ document.addEventListener('DOMContentLoaded', function () {
             b.setAttribute('aria-selected', on ? 'true' : 'false');
             b.setAttribute('tabindex', on ? '0' : '-1');
         });
-        render();
+        page = 1;
+        load();
     });
     $('tpSearch').addEventListener('input', TP.debounce(function () {
-        query = $('tpSearch').value.trim().toLowerCase();
-        render();
+        query = $('tpSearch').value.trim();
+        page = 1;
+        load();
     }, 150));
     $('tpSort').addEventListener('change', function () {
         sortKey = $('tpSort').value;
-        render();
+        page = 1;
+        load();
     });
 
     // ---------- Komponen ----------
@@ -92,36 +104,21 @@ document.addEventListener('DOMContentLoaded', function () {
         return '<span class="badge badge-warning">' + esc(label) + '</span>';
     }
 
-    function sorted(list) {
-        const out = list.slice();
-        if (sortKey === 'name') {
-            out.sort(function (a, b) { return String(a.name).localeCompare(String(b.name), 'id'); });
-        } else if (sortKey === 'period') {
-            out.sort(function (a, b) { return String(b.periodStart || '').localeCompare(String(a.periodStart || '')); });
-        } else if (sortKey === 'pending') {
-            out.sort(function (a, b) { return (b.pending || 0) - (a.pending || 0); });
-        } else {
-            out.sort(function (a, b) {
-                const d = (STATUS_ORDER[a.status] === undefined ? 9 : STATUS_ORDER[a.status]) - (STATUS_ORDER[b.status] === undefined ? 9 : STATUS_ORDER[b.status]);
-                return d !== 0 ? d : String(b.periodStart || '').localeCompare(String(a.periodStart || ''));
+    function render() {
+        const list = classes;
+        const total = Number((pagination && pagination.total) || list.length);
+        $('tpCount').textContent = total
+            ? 'Menampilkan ' + list.length + ' dari ' + total + ' angkatan'
+            : '';
+        if (window.ELIPS && ELIPS.pagination) {
+            ELIPS.pagination.render('tpPager', pagination, function (next) {
+                page = next;
+                load();
             });
         }
-        return out;
-    }
-
-    function render() {
-        const list = sorted(classes.filter(function (c) {
-            if (filter !== 'all' && c.group !== filter) return false;
-            if (!query) return true;
-            return [c.name, c.courseTitle, c.code].join(' ').toLowerCase().indexOf(query) !== -1;
-        }));
-
-        $('tpCount').textContent = classes.length
-            ? 'Menampilkan ' + list.length + ' dari ' + classes.length + ' angkatan'
-            : '';
 
         if (!list.length) {
-            const none = !classes.length;
+            const none = !total;
             $('tpRows').innerHTML = '<div class="tg-empty"><i class="bi bi-people"></i><strong>' +
                 (none ? 'Belum ada angkatan' : 'Tidak ada angkatan yang cocok') + '</strong><span>' +
                 (none ? 'Angkatan yang ditugaskan admin akan muncul di sini.' : 'Ubah kata kunci atau pilih filter lain.') + '</span></div>';

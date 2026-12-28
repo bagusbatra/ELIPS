@@ -18,6 +18,11 @@ let assignmentDetail = null;
 let examDetail = null;
 let pendingSubmissionFiles = [];
 let transcriptMode = false;
+let sidebarModulePage = 1;
+let sidebarModuleSig = '';
+let transcriptComponentPage = 1;
+let transcriptCorrectionPage = 1;
+let transcriptPageSig = '';
 
 const TASK_ASSIGNMENT_TYPE_LABELS = {
     file_upload: 'Unggah File',
@@ -409,6 +414,9 @@ function appendSidebarModule(container, title, itemsHtml, isOpen, meta) {
 function renderSidebar() {
     const container = document.getElementById('learningModules');
     container.innerHTML = '';
+    const blocks = [];
+    let extras = [];
+    let sig = '';
 
     if (classroom) {
         const modules = [];
@@ -429,62 +437,67 @@ function renderSidebar() {
 
         const activeEntry = flatLessons.find(function (entry) { return entry.lesson.id === activeLessonId; });
         const activeModuleId = activeEntry ? Number(activeEntry.module.id) : null;
+        sig = [activeCourse && activeCourse.id, activeClassId, modules.map(function (m) { return m.id; }).join(',')].join('|');
 
         modules.forEach(function (item, moduleIndex) {
             const isOpen = activeModuleId
                 ? Number(item.id) === activeModuleId
                 : (!activeMaterialId && moduleIndex === 0);
             const meta = moduleMeta(item.lessons);
-            meta.last = moduleIndex === modules.length - 1;
-            appendSidebarModule(container, item.title, item.lessons.map(lessonSidebarHtml).join(''), isOpen, meta);
+            blocks.push({ title: item.title, html: item.lessons.map(lessonSidebarHtml).join(''), open: isOpen, meta: meta });
         });
 
         if (classroom.materials.length > 0) {
-            appendSidebarModule(
-                container,
-                'Materi Tambahan Kelas',
-                classroom.materials.map(materialSidebarHtml).join(''),
-                !!activeMaterialId
-            );
+            extras.push({ title: 'Materi Tambahan Kelas', html: classroom.materials.map(materialSidebarHtml).join(''), open: !!activeMaterialId });
         }
-
         if (taskClassroom && (taskClassroom.assignments.length > 0 || taskClassroom.exams.length > 0)) {
-            appendSidebarModule(
-                container,
-                'Tugas & Ujian',
-                renderTaskSidebarItems(),
-                !!activeAssignmentId || !!activeExamId
-            );
+            extras.push({ title: 'Tugas & Ujian', html: renderTaskSidebarItems(), open: !!activeAssignmentId || !!activeExamId });
         }
         if (activeEnrollment) {
-            appendSidebarModule(container, 'Hasil Belajar', transcriptSidebarHtml(), transcriptMode);
+            extras.push({ title: 'Hasil Belajar', html: transcriptSidebarHtml(), open: transcriptMode });
         }
-        return;
-    }
+    } else if (activeCourse) {
+        const structure = ELIPS.getCourseStructure(activeCourse.id);
+        const activeEntry = flatLessons.find(function (entry) { return entry.lesson.id === activeLessonId; });
+        const activeModuleId = activeEntry ? activeEntry.module.id : null;
+        sig = [activeCourse.id, structure.map(function (s) { return s.module.id; }).join(',')].join('|');
 
-    const structure = ELIPS.getCourseStructure(activeCourse.id);
-    const activeEntry = flatLessons.find(function (entry) { return entry.lesson.id === activeLessonId; });
-    const activeModuleId = activeEntry ? activeEntry.module.id : null;
-
-    structure.forEach(function (item, moduleIndex) {
-        const lessons = item.lessons.map(function (lesson) {
-            return {
-                id: lesson.id,
-                title: lesson.title,
-                type: lesson.type,
-                completed: ELIPS.isLessonCompleted(activeStudent.id, activeCourse.id, lesson.id),
-                locked: !lessonUnlocked(lesson.id),
-                reason: ''
-            };
+        structure.forEach(function (item, moduleIndex) {
+            const lessons = item.lessons.map(function (lesson) {
+                return {
+                    id: lesson.id,
+                    title: lesson.title,
+                    type: lesson.type,
+                    completed: ELIPS.isLessonCompleted(activeStudent.id, activeCourse.id, lesson.id),
+                    locked: !lessonUnlocked(lesson.id),
+                    reason: ''
+                };
+            });
+            const isModuleOpen = activeModuleId ? item.module.id === activeModuleId : moduleIndex === 0;
+            blocks.push({ title: item.module.title, html: lessons.map(lessonSidebarHtml).join(''), open: isModuleOpen, meta: moduleMeta(lessons) });
         });
-        const isModuleOpen = activeModuleId ? item.module.id === activeModuleId : moduleIndex === 0;
-        const meta = moduleMeta(lessons);
-        meta.last = moduleIndex === structure.length - 1;
-        appendSidebarModule(container, item.module.title, lessons.map(lessonSidebarHtml).join(''), isModuleOpen, meta);
-    });
-    if (activeEnrollment) {
-        appendSidebarModule(container, 'Hasil Belajar', transcriptSidebarHtml(), transcriptMode);
+        if (activeEnrollment) {
+            extras.push({ title: 'Hasil Belajar', html: transcriptSidebarHtml(), open: transcriptMode });
+        }
     }
+
+    if (ELIPS.pagination) {
+        if (sig !== sidebarModuleSig) { sidebarModuleSig = sig; sidebarModulePage = 1; }
+        const p = ELIPS.pagination.normalize({ page: sidebarModulePage, pageSize: 20, total: blocks.length });
+        sidebarModulePage = p.page;
+        const visible = blocks.slice((p.page - 1) * 20, p.page * 20);
+        visible.forEach(function (block, idx) {
+            if (block.meta) block.meta.last = idx === visible.length - 1 && !p.hasNext;
+            appendSidebarModule(container, block.title, block.html, block.open, block.meta);
+        });
+        ELIPS.pagination.render('learningModulesPager', p, function (next) {
+            sidebarModulePage = next;
+            renderSidebar();
+        });
+    } else {
+        blocks.forEach(function (block) { appendSidebarModule(container, block.title, block.html, block.open, block.meta); });
+    }
+    extras.forEach(function (extra) { appendSidebarModule(container, extra.title, extra.html, extra.open); });
 }
 
 function transcriptSidebarHtml() {
@@ -706,6 +719,16 @@ function renderTranscript() {
     const components = computed.components || [];
     const corrections = data.corrections || [];
     const hasScheme = computed.status !== 'no_scheme' && components.length > 0;
+    const tSig = [activeEnrollment.id, components.length, corrections.length].join('|');
+    if (tSig !== transcriptPageSig) {
+        transcriptPageSig = tSig;
+        transcriptComponentPage = 1;
+        transcriptCorrectionPage = 1;
+    }
+    const compPager = ELIPS.pagination ? ELIPS.pagination.normalize({ page: transcriptComponentPage, pageSize: 20, total: components.length }) : null;
+    const corrPager = ELIPS.pagination ? ELIPS.pagination.normalize({ page: transcriptCorrectionPage, pageSize: 20, total: corrections.length }) : null;
+    if (compPager) transcriptComponentPage = compPager.page;
+    if (corrPager) transcriptCorrectionPage = corrPager.page;
 
     const statusNote = !hasScheme
         ? '<div class="form-hint" style="margin-bottom:1rem;">Skema penilaian kelas belum disiapkan instruktur.</div>'
@@ -743,7 +766,10 @@ function renderTranscript() {
             ELIPS.escapeHtml(computed.missing.join(', ')) + '</div>'
         : '';
 
-    const componentRows = components.map(function (component) {
+    const visibleComponents = compPager
+        ? components.slice((compPager.page - 1) * 20, compPager.page * 20)
+        : components;
+    const componentRows = visibleComponents.map(function (component) {
         const activities = (component.activities || []).map(function (activity) {
             return '<li>' + ELIPS.escapeHtml(activity.title || 'Aktivitas') +
                 ' — ' + gradeScoreText(activity.normalized) +
@@ -763,13 +789,17 @@ function renderTranscript() {
 
     const componentTable = hasScheme
         ? '<div style="overflow-x:auto;"><table class="dashboard-table"><thead><tr><th>Komponen</th><th>Nilai</th><th>Status</th><th>Kewajiban</th></tr></thead><tbody>' +
-            componentRows + '</tbody></table></div>'
+            componentRows + '</tbody></table></div>' +
+            '<div id="learningComponentsPager" class="lm-pager"></div>'
         : '';
 
+    const visibleCorrections = corrPager
+        ? corrections.slice((corrPager.page - 1) * 20, corrPager.page * 20)
+        : corrections;
     const correctionTable = corrections.length
         ? '<h3 style="font-size:1rem; margin:1.5rem 0 0.5rem;">Riwayat Koreksi Nilai</h3>' +
             '<div style="overflow-x:auto;"><table class="dashboard-table"><thead><tr><th>Waktu</th><th>Perubahan</th><th>Alasan</th><th>Oleh</th></tr></thead><tbody>' +
-            corrections.map(function (correction) {
+            visibleCorrections.map(function (correction) {
                 return '<tr>' +
                     '<td>' + ELIPS.escapeHtml(taskFormatDateTime(correction.createdAt)) + '</td>' +
                     '<td>' + gradeScoreText(correction.previousScore) + ' (' + ELIPS.escapeHtml(correction.previousLetter || '-') + ') → ' +
@@ -777,7 +807,8 @@ function renderTranscript() {
                     '<td>' + ELIPS.escapeHtml(correction.reason || '-') + '</td>' +
                     '<td>' + ELIPS.escapeHtml(correction.actorName || '-') + '</td>' +
                     '</tr>';
-            }).join('') + '</tbody></table></div>'
+            }).join('') + '</tbody></table></div>' +
+            '<div id="learningCorrectionsPager" class="lm-pager"></div>'
         : '';
 
     container.innerHTML = [
@@ -791,6 +822,14 @@ function renderTranscript() {
         correctionTable,
         '</div>'
     ].join('');
+    if (compPager) ELIPS.pagination.render('learningComponentsPager', compPager, function (next) {
+        transcriptComponentPage = next;
+        renderTranscript();
+    });
+    if (corrPager) ELIPS.pagination.render('learningCorrectionsPager', corrPager, function (next) {
+        transcriptCorrectionPage = next;
+        renderTranscript();
+    });
 }
 
 function renderAssignment() {

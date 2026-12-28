@@ -24,8 +24,8 @@
     var category = '';       // filter kategori
     var sortBy = 'newest';
     var selectedId = null;   // kursus yang rinciannya tampil di panel kanan
-    var listLimit = 40;
-    var LIST_STEP = 40;
+    var coursePage = 1;
+    var coursePagination = { page: 1, pageSize: 20, total: 0, totalPages: 1 };
     var attn = '';           // filter dari antrean: incomplete | noinstr | overdue | full
     var ATTN_LABEL = {
         incomplete: 'Menampilkan draft yang belum lengkap (harga atau modul belum diisi).',
@@ -125,7 +125,7 @@
 
     function setAttn(key) {
         attn = key;
-        listLimit = LIST_STEP;
+        coursePage = 1;
         if (key === 'incomplete') filter = 'draft';
         else if (key === 'noinstr' || key === 'overdue' || key === 'full') filter = 'published';
         if (key === 'overdue' || key === 'full') {
@@ -203,6 +203,31 @@
         return rows.sort(by[sortBy] || by.newest);
     }
 
+    function coursePageData() {
+        var rows = visibleCourses();
+        var ids = rows.map(function (c) { return c.id; });
+        var p = {
+            ids: ids,
+            orderIds: ids,
+            page: coursePage,
+            pageSize: 20
+        };
+        var res = ELIPS.pagination ? ELIPS.pagination.dataList('courses', p)
+            : { items: rows.slice((coursePage - 1) * 20, coursePage * 20), pagination: { page: coursePage, pageSize: 20, total: rows.length, totalPages: Math.max(1, Math.ceil(rows.length / 20)) } };
+        coursePagination = res.pagination || { page: 1, pageSize: 20, total: rows.length, totalPages: 1 };
+        coursePage = coursePagination.page || 1;
+        return { items: res.items || [], total: coursePagination.total || 0, pagination: coursePagination };
+    }
+
+    function renderCoursePager(container) {
+        if (ELIPS.pagination) ELIPS.pagination.render(container, coursePagination, function (next) {
+            coursePage = next;
+            render();
+        });
+    }
+
+    function resetCoursePage() { coursePage = 1; }
+
     function exportCsv() {
         var rows = visibleCourses().map(function (c) {
             return [c.title, c.category || '', LABEL[c.status] || c.status, c.instructorName || '',
@@ -218,20 +243,23 @@
     function render() {
         var courses = ELIPS.getCourses();
         renderStats(courses);
-        var rows = visibleCourses();
+        var paged = coursePageData();
+        var rows = paged.items;
         if (glass) {
             fillCategories();
             renderQueue();
             $('crsAttn').hidden = !attn;
             if (attn) $('crsAttnText').textContent = ATTN_LABEL[attn];
-            $('crsCount').textContent = rows.length + ' dari ' + courses.length + ' kursus';
+            $('crsCount').textContent = paged.total + ' dari ' + courses.length + ' kursus';
             renderSplit(rows, courses);
+            renderCoursePager('crsPager');
             return;
         }
         var tbody = $('coursesTableBody');
 
         if (!rows.length) {
             tbody.innerHTML = '<tr><td colspan="6" class="crs-empty">' + (courses.length ? 'Tidak ada kursus yang cocok.' : 'Belum ada kursus. Klik "Tambah Kursus" untuk memulai.') + '</td></tr>';
+            renderCoursePager('coursesTablePager');
             return;
         }
 
@@ -251,6 +279,7 @@
                 + '<td><div class="crs-actions">' + actionButtons(c) + '</div></td></tr>'
                 + (isOpen(c) ? classRows(c) : '');
         }).join('');
+        renderCoursePager('coursesTablePager');
     }
 
 
@@ -364,18 +393,15 @@
         var list = $('crsList');
         var detail = $('crsDetail');
         var keep = list.scrollTop;
+        $('crsMore').hidden = true;
         if (!rows.length) {
             list.innerHTML = '<div class="crs-empty-note">' + (courses.length ? 'Tidak ada kursus yang cocok.' : 'Belum ada kursus. Klik "Tambah Kursus" untuk memulai.') + '</div>';
             detail.innerHTML = '<div class="crs-empty-note">Pilih kursus di daftar untuk melihat rinciannya.</div>';
-            $('crsMore').hidden = true;
             return;
         }
         if (!rows.some(function (c) { return Number(c.id) === Number(selectedId); })) selectedId = rows[0].id;
-        list.innerHTML = rows.slice(0, listLimit).map(listItem).join('');
+        list.innerHTML = rows.map(listItem).join('');
         list.scrollTop = keep;
-        var more = rows.length - listLimit;
-        $('crsMore').hidden = more <= 0;
-        if (more > 0) $('crsMore').textContent = 'Muat ' + Math.min(LIST_STEP, more) + ' lagi (' + more + ' tersisa)';
         var current = ELIPS.getCourseById(Number(selectedId));
         var scroll = detail.scrollTop;
         detail.innerHTML = current ? detailHtml(current) : '';
@@ -803,12 +829,11 @@
         $('clsCancelBtn').addEventListener('click', closeClassModal);
         $('clsSaveBtn').addEventListener('click', saveClass);
         $('clsModal').addEventListener('click', function (e) { if (e.target === this) closeClassModal(); });
-        $('searchCourse').addEventListener('input', render);
+        $('searchCourse').addEventListener('input', function () { resetCoursePage(); render(); });
         glass = !!$('crsQueue');
         if (glass) {
             $('crsList').addEventListener('click', onListClick);
             $('crsList').addEventListener('keydown', onListKey);
-            $('crsMore').addEventListener('click', function () { listLimit += LIST_STEP; render(); });
             $('crsDetail').addEventListener('click', onDetailAction);
             $('crsDetail').addEventListener('change', onClassChange);
         } else {
@@ -820,6 +845,7 @@
             if (!tab) return;
             filter = tab.getAttribute('data-filter');
             attn = '';
+            resetCoursePage();
             syncTabs();
             render();
         });
@@ -829,13 +855,14 @@
                 if (!card) return;
                 filter = card.getAttribute('data-filter');
                 attn = '';
+                resetCoursePage();
                 syncTabs();
                 render();
             });
-            $('filterCourseCategory').addEventListener('change', function () { category = this.value; render(); });
-            $('sortCourse').addEventListener('change', function () { sortBy = this.value; render(); });
+            $('filterCourseCategory').addEventListener('change', function () { category = this.value; resetCoursePage(); render(); });
+            $('sortCourse').addEventListener('change', function () { sortBy = this.value; resetCoursePage(); render(); });
             $('crsExportBtn').addEventListener('click', exportCsv);
-            $('crsAttnClear').addEventListener('click', function () { attn = ''; render(); });
+            $('crsAttnClear').addEventListener('click', function () { attn = ''; resetCoursePage(); render(); });
         }
         render();
     });

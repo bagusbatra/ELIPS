@@ -8,7 +8,10 @@ document.addEventListener('DOMContentLoaded', function () {
     const $ = function (id) { return document.getElementById(id); };
     const esc = TP.esc;
     const TABS = ['sesi', 'siswa', 'tugas', 'nilai'];
+    const PAGES = { sesi: 'sessions', siswa: 'students', tugas: 'tasks', nilai: 'grades' };
+    const PAGERS = { sesi: 'tpPagerSesi', siswa: 'tpPagerSiswa', tugas: 'tpPagerTugas', nilai: 'tpPagerNilai' };
     let data = null;
+    let pageState = { sessions: 1, students: 1, tasks: 1, grades: 1 };
 
     function note(text, tone) {
         const cls = tone ? ' tg-note--' + tone : '';
@@ -36,15 +39,44 @@ document.addEventListener('DOMContentLoaded', function () {
         return;
     }
 
-    TP.data('tp.class.detail', { classId: classId }).then(function (res) {
-        data = res.data;
-        render();
-        const hash = (window.location.hash || '').replace('#', '');
-        if (TABS.indexOf(hash) >= 0) showTab(hash);
-    }).catch(function (err) {
-        $('tpName').textContent = 'Angkatan tidak dapat dibuka';
-        $('tpError').innerHTML = alertBox(err.message);
-    });
+    function load(extra) {
+        const p = {
+            classId: classId,
+            sessionsPage: pageState.sessions,
+            studentsPage: pageState.students,
+            tasksPage: pageState.tasks,
+            gradesPage: pageState.grades
+        };
+        if (extra) Object.keys(extra).forEach(function (k) { p[k] = extra[k]; });
+        TP.data('tp.class.detail', p).then(function (res) {
+            data = res.data;
+            const pg = data.pagination || {};
+            Object.keys(pageState).forEach(function (k) {
+                if (pg[k] && pg[k].page) pageState[k] = pg[k].page;
+            });
+            render();
+            const hash = (window.location.hash || '').replace('#', '');
+            if (TABS.indexOf(hash) >= 0) showTab(hash);
+        }).catch(function (err) {
+            $('tpName').textContent = 'Angkatan tidak dapat dibuka';
+            $('tpError').innerHTML = alertBox(err.message);
+        });
+    }
+    function renderPager(tab, key) {
+        if (!window.ELIPS || !ELIPS.pagination) return '';
+        const pg = (data.pagination && data.pagination[key]) || { page: 1, pageSize: 20, total: 0 };
+        const id = PAGERS[tab];
+        setTimeout(function () {
+            ELIPS.pagination.render(id, pg, function (next) {
+                pageState[key] = next;
+                const extra = {};
+                extra[key + 'Page'] = next;
+                load(extra);
+            });
+        }, 0);
+        return '<div id="' + id + '" class="lm-pager"></div>';
+    }
+    load();
 
     $('tpTabs').addEventListener('click', function (event) {
         const btn = event.target.closest('[data-t]');
@@ -62,12 +94,6 @@ document.addEventListener('DOMContentLoaded', function () {
         if (history.replaceState) history.replaceState(null, '', '#' + name);
     }
 
-    function lockedRange(sessions) {
-        const nums = sessions.filter(function (s) { return s.locked; }).map(function (s) { return s.number; });
-        if (!nums.length) return '';
-        return nums.length === 1 ? 'Sesi ' + nums[0] : 'Sesi ' + nums[0] + '–' + nums[nums.length - 1];
-    }
-
     function render() {
         const c = data.class;
         document.title = c.name + ' - ELIPS LMS';
@@ -80,14 +106,14 @@ document.addEventListener('DOMContentLoaded', function () {
         acts.push('<a class="btn btn-primary" href="kurikulum-draf?course=' + encodeURIComponent(c.courseId) + '&version=' + encodeURIComponent(c.versionId) + '"><i class="bi bi-pencil-square"></i> Isi kurikulum</a>');
         $('tpHeadActions').innerHTML = acts.join('');
 
-        const range = lockedRange(data.sessions);
-        const editable = data.sessions.filter(function (s) { return !s.locked; });
-        $('tpBanner').innerHTML = range
-            ? note(esc(range) + ' sudah dikonfirmasi admin dan terkunci. ' + (editable.length ? 'Isi sesi lainnya masih bisa Anda edit.' : 'Semua sesi sudah terkunci.'), 'amber')
+        const banner = data.sessionBanner || { range: '', editable: 0 };
+        $('tpBanner').innerHTML = banner.range
+            ? note(esc(banner.range) + ' sudah dikonfirmasi admin dan terkunci. ' + (banner.editable ? 'Isi sesi lainnya masih bisa Anda edit.' : 'Semua sesi sudah terkunci.'), 'amber')
             : '';
 
-        $('nSiswa').textContent = String(data.students.length);
-        $('nTugas').textContent = String(data.tasks.length);
+        const counts = data.counts || {};
+        $('nSiswa').textContent = String(counts.students !== undefined ? counts.students : data.students.length);
+        $('nTugas').textContent = String(counts.tasks !== undefined ? counts.tasks : data.tasks.length);
 
         renderSessions();
         renderStudents();
@@ -99,7 +125,7 @@ document.addEventListener('DOMContentLoaded', function () {
     function renderSessions() {
         const c = data.class;
         if (!data.sessions.length) {
-            $('panel-sesi').innerHTML = empty('bi-journal', 'Kurikulum belum memiliki sesi', 'Admin perlu menambahkan modul dan sesi lebih dulu.');
+            $('panel-sesi').innerHTML = empty('bi-journal', 'Kurikulum belum memiliki sesi', 'Admin perlu menambahkan modul dan sesi lebih dulu.') + renderPager('sesi', 'sessions');
             return;
         }
         $('panel-sesi').innerHTML = wrap('<table class="dashboard-table"><thead><tr>' +
@@ -113,7 +139,7 @@ document.addEventListener('DOMContentLoaded', function () {
                     '<td class="tg-dim">' + esc(s.materials) + ' materi · ' + esc(s.tasks) + ' tugas</td>' +
                     '<td>' + (s.locked ? badge('Terkonfirmasi', 'muted') : badge('Dapat diedit', 'success')) + '</td>' +
                     '<td><a class="btn btn-ghost tg-btn-sm" href="' + link + '">' + (s.locked ? '<i class="bi bi-lock"></i> Lihat' : 'Edit isi') + '</a></td></tr>';
-            }).join('') + '</tbody></table>');
+            }).join('') + '</tbody></table>') + renderPager('sesi', 'sessions');
     }
 
     function person(s) {
@@ -124,7 +150,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
     function renderStudents() {
         if (!data.students.length) {
-            $('panel-siswa').innerHTML = empty('bi-people', 'Belum ada siswa', 'Siswa yang mendaftar dan diaktifkan akan muncul di sini.');
+            $('panel-siswa').innerHTML = empty('bi-people', 'Belum ada siswa', 'Siswa yang mendaftar dan diaktifkan akan muncul di sini.') + renderPager('siswa', 'students');
             return;
         }
         $('panel-siswa').innerHTML = wrap('<table class="dashboard-table"><thead><tr>' +
@@ -132,12 +158,12 @@ document.addEventListener('DOMContentLoaded', function () {
             data.students.map(function (s) {
                 const st = s.status === 'active' ? badge('Aktif', 'success') : s.status === 'completed' ? badge('Selesai', 'muted') : badge('Menunggu', 'warning');
                 return '<tr><td>' + person(s) + '</td><td>' + st + '</td><td>' + esc(s.submitted) + '</td></tr>';
-            }).join('') + '</tbody></table>');
+            }).join('') + '</tbody></table>') + renderPager('siswa', 'students');
     }
 
     function renderTasks() {
         if (!data.tasks.length) {
-            $('panel-tugas').innerHTML = empty('bi-card-checklist', 'Belum ada tugas', 'Tambahkan penugasan pada sesi di halaman Kurikulum.');
+            $('panel-tugas').innerHTML = empty('bi-card-checklist', 'Belum ada tugas', 'Tambahkan penugasan pada sesi di halaman Kurikulum.') + renderPager('tugas', 'tasks');
             return;
         }
         $('panel-tugas').innerHTML = wrap('<table class="dashboard-table"><thead><tr>' +
@@ -147,7 +173,7 @@ document.addEventListener('DOMContentLoaded', function () {
                     '<td>' + esc(TP.date(t.dueAt)) + '</td><td>' + esc(t.total) + '</td>' +
                     '<td>' + (t.pending ? badge(String(t.pending), 'warning') : '0') + '</td>' +
                     '<td><a class="btn btn-ghost tg-btn-sm" href="penilaian-tugas?assignment=' + encodeURIComponent(t.id) + '">Nilai <i class="bi bi-arrow-right"></i></a></td></tr>';
-            }).join('') + '</tbody></table>');
+            }).join('') + '</tbody></table>') + renderPager('tugas', 'tasks');
     }
 
     function renderGrades() {
@@ -158,16 +184,16 @@ document.addEventListener('DOMContentLoaded', function () {
         } else if (c.finalState === 'sent') {
             html += '<div class="tg-sec-note">' + note('Nilai akhir sudah dikirim ke operasional.', 'teal') + '</div>';
         }
-        if (!data.students.length) {
-            $('panel-nilai').innerHTML = html + empty('bi-bar-chart', 'Belum ada nilai', 'Nilai muncul setelah siswa mengumpulkan tugas.');
+        if (!data.grades || !data.grades.length) {
+            $('panel-nilai').innerHTML = html + empty('bi-bar-chart', 'Belum ada nilai', 'Nilai muncul setelah siswa mengumpulkan tugas.') + renderPager('nilai', 'grades');
             return;
         }
         $('panel-nilai').innerHTML = html + wrap('<table class="dashboard-table"><thead><tr>' +
             '<th>Siswa</th><th>Tugas terkumpul</th><th>Perlu dinilai</th><th>Rata-rata tugas</th></tr></thead><tbody>' +
-            data.students.map(function (s) {
+            (data.grades || []).map(function (s) {
                 return '<tr><td class="table-course-title">' + esc(s.name) + '</td><td>' + esc(s.submitted) + '</td>' +
                     '<td>' + esc(s.pending) + '</td><td>' + (s.average === null ? '-' : esc(TP.num(s.average, 1))) + '</td></tr>';
-            }).join('') + '</tbody></table>');
+            }).join('') + '</tbody></table>') + renderPager('nilai', 'grades');
     }
 
     function renderSummary() {

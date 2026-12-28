@@ -332,7 +332,39 @@ function elips_action_settings_branches(array $p): array
             'classCount' => $classes[$id] ?? 0, 'staffCount' => $staff[$id] ?? 0,
         ] + elips_branch_geo_fields($row);
     }
-    return elips_ok('', ['branches' => $rows]);
+    $q = mb_strtolower(trim((string) ($p['q'] ?? '')));
+    $status = trim((string) ($p['status'] ?? 'all'));
+    $filtered = array_values(array_filter($rows, static function ($r) use ($q, $status) {
+        if ($status === 'active' || $status === 'inactive') {
+            if ($r['status'] !== $status) return false;
+        }
+        if ($q !== '') {
+            $hay = mb_strtolower($r['name'] . ' ' . $r['code'] . ' ' . $r['city'] . ' ' . $r['address']);
+            if (mb_strpos($hay, $q) === false) return false;
+        }
+        return true;
+    }));
+    $page = max(1, (int) ($p['page'] ?? 1));
+    $pageSize = (int) ($p['pageSize'] ?? 20);
+    if ($pageSize < 1) $pageSize = 20;
+    if ($pageSize > 20) $pageSize = 20;
+    $all = !empty($p['all']);
+    $total = count($filtered);
+    $totalPages = max(1, (int) ceil($total / $pageSize));
+    if ($page > $totalPages) $page = $totalPages;
+    $paged = $all ? $filtered : array_slice($filtered, ($page - 1) * $pageSize, $pageSize);
+    return elips_ok('', [
+        'branches' => $paged,
+        'allBranches' => $rows,
+        'pagination' => [
+            'page' => $all ? 1 : $page,
+            'pageSize' => $all ? max(1, $total) : $pageSize,
+            'total' => $total,
+            'totalPages' => $all ? 1 : $totalPages,
+            'hasPrev' => !$all && $page > 1,
+            'hasNext' => !$all && $page < $totalPages,
+        ],
+    ]);
 }
 
 // ============================================================

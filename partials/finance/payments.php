@@ -103,6 +103,7 @@ $payGlass = (($page['body_class'] ?? '') === 'dash-glass');
                 </div>
                 <div class="pay-split">
                     <div class="pay-list" id="payList" aria-label="Daftar tagihan"></div>
+                    <div id="payPager" class="lm-pager"></div>
                     <div class="pay-detail-wrap">
                         <div class="crs-empty-note" id="finEmpty">Pilih tagihan di daftar untuk memverifikasi pembayarannya.</div>
                         <div class="pay-detail" id="finModal" hidden>
@@ -244,6 +245,7 @@ $payGlass = (($page['body_class'] ?? '') === 'dash-glass');
                         </thead>
                         <tbody id="finTable"></tbody>
                     </table>
+                    <div id="finPager" class="lm-pager"></div>
                 </div>
             </div>
         </main>

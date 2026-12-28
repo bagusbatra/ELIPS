@@ -24,6 +24,10 @@ function elips_dispatch(string $action, array $payload): array
 function elips_dispatch_core(string $action, array $payload): array
 {
     switch ($action) {
+        case 'data.list':
+            return elips_action_data_list($payload);
+        case 'public.list':
+            return elips_action_public_list($payload);
         case 'auth.login':
             return elips_action_auth_login($payload);
         case 'auth.resume':

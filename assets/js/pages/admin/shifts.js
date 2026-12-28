@@ -28,6 +28,8 @@ document.addEventListener('DOMContentLoaded', function () {
     var staffById = {};
     var branchById = {};
     var modal = null;
+    var boardPage = 1, boardSig = '';
+    var dayPages = {}, daySig = '';
 
     // ---------- tanggal ----------
     function parseDate(s) { var p = String(s).split('-'); return new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2])); }
@@ -198,6 +200,11 @@ document.addEventListener('DOMContentLoaded', function () {
             $('shBoard').innerHTML = '<p class="sh-empty-board"><i class="bi bi-building"></i> Belum ada cabang aktif. <a href="settings">Tambah atau aktifkan cabang di Pengaturan</a>.</p>';
             return;
         }
+        var bSig = [state.range, state.anchor, state.branch, state.sort, state.onlyGaps, rows.map(function (x) { return x.b.id; }).join(',')].join('|');
+        if (bSig !== boardSig) { boardSig = bSig; boardPage = 1; }
+        var bp = ELIPS.pagination ? ELIPS.pagination.normalize({ page: boardPage, pageSize: 20, total: rows.length }) : null;
+        if (bp) boardPage = bp.page;
+        var visibleRows = bp ? rows.slice((bp.page - 1) * 20, bp.page * 20) : rows;
         var html = '<div class="sh-grid ' + (month ? 'is-month' : 'is-week') + '" style="--cols:' + dates.length + '" role="grid">';
         html += '<div class="sh-head sh-corner">Cabang</div>';
         dates.forEach(function (d) {
@@ -205,7 +212,7 @@ document.addEventListener('DOMContentLoaded', function () {
             html += '<div class="sh-head' + (d === today ? ' is-today' : '') + (isWeekend(d) ? ' is-weekend' : '') + '">' +
                 '<span>' + (month ? DAY3[dt.getDay()].charAt(0) : DAY3[dt.getDay()]) + '</span><b>' + dt.getDate() + '</b></div>';
         });
-        rows.forEach(function (x) {
+        visibleRows.forEach(function (x) {
             var b = x.b, s = x.sum;
             var done = s.complete, pct = s.days ? Math.round(done * 100 / s.days) : 0;
             var off = b.status !== 'active';
@@ -230,6 +237,11 @@ document.addEventListener('DOMContentLoaded', function () {
             html = '<p class="sh-empty-board"><i class="bi bi-check2-circle"></i> Semua cabang sudah terpenuhi pada rentang ini.</p>';
         }
         $('shBoard').innerHTML = html;
+        if (bp && ELIPS.pagination) ELIPS.pagination.render('shBoardPager', bp, function (next) {
+            boardPage = next;
+            renderBoard();
+        });
+        else if (ELIPS.pagination) ELIPS.pagination.render('shBoardPager', { page: 1, pageSize: 20, total: 0, totalPages: 1 });
     }
 
     function cellHtml(bid, d, today, month) {
@@ -254,12 +266,37 @@ document.addEventListener('DOMContentLoaded', function () {
     }
 
     // ---------- panel hari ----------
+    function dayPager(key, list) {
+        var st = ELIPS.pagination ? ELIPS.pagination.normalize({ page: dayPages[key] || 1, pageSize: 20, total: list.length }) : null;
+        if (st) dayPages[key] = st.page;
+        return {
+            items: st ? list.slice((st.page - 1) * 20, st.page * 20) : list,
+            state: st
+        };
+    }
+
+    function bindDayPagers() {
+        if (!ELIPS.pagination) return;
+        ['pagi', 'sore', 'custom', 'legacy'].forEach(function (key) {
+            var st = dayPagerStates[key];
+            if (!st) return;
+            ELIPS.pagination.render('shDay' + key + 'Pager', st, function (next) {
+                dayPages[key] = next;
+                renderDay();
+            });
+        });
+    }
+    var dayPagerStates = {};
+
     function renderDay() {
         var box = $('shDay');
+        dayPagerStates = {};
         if (!state.sel) { box.hidden = true; box.innerHTML = ''; return; }
         var bid = state.sel.branchId, d = state.sel.date;
+        var sig = bid + '|' + d;
+        if (sig !== daySig) { daySig = sig; dayPages = {}; }
         box.hidden = false;
-        if (bid === 0) { renderLegacyDay(box, d); return; }
+        if (bid === 0) { renderLegacyDay(box, d); bindDayPagers(); return; }
         var b = branchById[bid];
         if (!b) { box.hidden = true; return; }
         var off = !isActive(bid);
@@ -273,9 +310,12 @@ document.addEventListener('DOMContentLoaded', function () {
         html += '<div class="sh-slots">' + slotHtml('pagi', c.pagi, off) + slotHtml('sore', c.sore, off) + '</div>';
         html += '<div class="sh-others"><div class="sh-others-head"><b>Shift Custom</b><small>opsional, tidak dihitung sebagai Pagi atau Sore</small>' +
             (off ? '' : '<button type="button" class="btn btn-ghost" data-act="add" data-type="custom"><i class="bi bi-plus-lg"></i> Tambah karyawan</button>') + '</div>';
-        html += c.custom.length ? c.custom.map(personHtml).join('') : '<p class="sh-none">Tidak ada shift custom.</p>';
-        html += '</div>';
+        var cust = dayPager('custom', c.custom);
+        dayPagerStates.custom = cust.state;
+        html += cust.items.length ? cust.items.map(personHtml).join('') : '<p class="sh-none">Tidak ada shift custom.</p>';
+        html += '<div id="shDaycustomPager" class="lm-pager"></div></div>';
         box.innerHTML = html;
+        bindDayPagers();
         if (state.scrollToDay) {
             state.scrollToDay = false;
             if (box.scrollIntoView) box.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
@@ -286,9 +326,12 @@ document.addEventListener('DOMContentLoaded', function () {
         var t = TYPE[type], miss = !list.length && !off;
         var h = '<div class="sh-slot is-' + type + (miss ? ' is-miss' : '') + '">' +
             '<div class="sh-slot-head"><span class="sh-slot-tag">' + t.label + (type === 'sore' ? ' · malam' : '') + '</span><small>' + t.time + (off ? '' : ' · wajib minimal 1') + '</small></div>';
+        var pg = dayPager(type, list);
+        dayPagerStates[type] = pg.state;
         h += miss
             ? '<p class="sh-need"><i class="bi bi-exclamation-circle"></i> Belum ada karyawan ' + t.label + '. Wajib diisi.</p>'
-            : (list.length ? list.map(personHtml).join('') : '<p class="sh-none">Tidak ada.</p>');
+            : (pg.items.length ? pg.items.map(personHtml).join('') : '<p class="sh-none">Tidak ada.</p>');
+        h += '<div id="shDay' + type + 'Pager" class="lm-pager"></div>';
         if (off) return h + '</div>';
         h += '<button type="button" class="btn ' + (miss ? 'btn-primary' : 'btn-outline') + ' sh-add" data-act="add" data-type="' + type + '">' +
             '<i class="bi bi-plus-lg"></i> ' + (miss ? 'Pilih karyawan ' + t.label : 'Tambah karyawan') + '</button></div>';
@@ -311,12 +354,14 @@ document.addEventListener('DOMContentLoaded', function () {
         var html = '<div class="sh-day-head"><div><h2 class="dashboard-section-title">Tanpa cabang</h2><p class="us-count">' + esc(longDate(d)) +
             ' · shift lama dari sebelum fitur cabang. Tempatkan ke cabang agar dihitung.</p></div>' +
             '<div class="sh-day-actions"><button type="button" class="btn btn-ghost" data-act="close"><i class="bi bi-x-lg"></i> Tutup</button></div></div><div class="sh-others">';
-        html += list.map(function (s) {
+        var pg = dayPager('legacy', list);
+        dayPagerStates.legacy = pg.state;
+        html += pg.items.map(function (s) {
             return '<div class="sh-person"><span class="sh-av" aria-hidden="true">' + esc(initials(s.userName)) + '</span>' +
                 '<div class="sh-person-text"><b>' + esc(s.userName) + '</b><small>' + TYPE[s.type].label + ' · ' + s.start + '–' + s.end + '</small></div>' +
                 '<div class="sh-person-btns"><select class="form-input" data-place="' + s.id + '" aria-label="Cabang untuk ' + esc(s.userName) + '">' + opts + '</select></div></div>';
         }).join('');
-        html += '</div>';
+        html += '<div id="shDaylegacyPager" class="lm-pager"></div></div>';
         box.innerHTML = html;
     }
 

@@ -83,6 +83,7 @@
                         </nav>
                         <div class="crs-list" id="crsList"></div>
                         <button type="button" class="btn btn-ghost crs-more" id="crsMore" hidden>Muat lagi</button>
+                        <div id="crsPager" class="lm-pager"></div>
                     </aside>
                     <article class="crs-detail" id="crsDetail" aria-live="polite" aria-label="Rincian kursus"></article>
                 </div>
@@ -146,6 +147,7 @@
                         </thead>
                         <tbody id="coursesTableBody"></tbody>
                     </table>
+                    <div id="coursesTablePager" class="lm-pager"></div>
                 </div>
             </div>
         </main>

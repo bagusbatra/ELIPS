@@ -40,5 +40,6 @@ layout('app', $page);
                     <div class="tg-stack" id="tpFinals"><div class="tg-skel" style="height: 120px"></div><div class="tg-skel" style="height: 120px"></div></div>
                 </section>
             </div>
+            <div id="tpGradingPager" class="lm-pager"></div>
         </main>
 <?php end_layout(); ?>

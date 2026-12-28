@@ -8,14 +8,20 @@ document.addEventListener('DOMContentLoaded', function () {
     const $ = function (id) { return document.getElementById(id); };
     const esc = TP.esc;
 
-    TP.data('tp.dashboard').then(function (res) {
-        render(res.data);
-    }).catch(function (err) {
-        $('tpGreeting').textContent = 'Ringkasan belum dapat dimuat.';
-        $('tpStats').innerHTML = '';
-        $('tpError').innerHTML = '<div class="tg-note" role="alert"><i class="bi bi-exclamation-triangle"></i><span>' + esc(err.message) + '</span></div>';
-    });
+    let page = 1;
+    let dashPagination = { page: 1, pageSize: 20, total: 0 };
 
+    function load() {
+        TP.data('tp.dashboard', { page: page, pageSize: 20 }).then(function (res) {
+            if (res.data.pagination && res.data.pagination.page) page = res.data.pagination.page;
+            render(res.data);
+        }).catch(function (err) {
+            $('tpGreeting').textContent = 'Ringkasan belum dapat dimuat.';
+            $('tpStats').innerHTML = '';
+            $('tpError').innerHTML = '<div class="tg-note" role="alert"><i class="bi bi-exclamation-triangle"></i><span>' + esc(err.message) + '</span></div>';
+        });
+    }
+    load();
     // ---------- Komponen kecil ----------
 
     function badge(text, kind) {
@@ -38,6 +44,7 @@ document.addEventListener('DOMContentLoaded', function () {
     // ---------- Render ----------
 
     function render(d) {
+        dashPagination = d.pagination || { page: page, pageSize: 20, total: d.classes ? d.classes.length : 0 };
         const first = String(d.name || '').split(',')[0];
         $('tpGreeting').textContent = 'Halo, ' + first + '. ' + TP.date(d.today) + '.';
 
@@ -82,6 +89,7 @@ document.addEventListener('DOMContentLoaded', function () {
         const box = $('tpClasses');
         if (!list.length) {
             box.innerHTML = '<div class="tg-pad">' + empty('bi-people', 'Belum ada angkatan', 'Angkatan yang ditugaskan admin akan muncul di sini.') + '</div>';
+            ELIPS.pagination.render('tpClassesPager', dashPagination, function () {});
             return;
         }
         box.innerHTML = '<div class="tg-table-wrap"><table class="dashboard-table"><thead><tr>' +
@@ -96,6 +104,10 @@ document.addEventListener('DOMContentLoaded', function () {
                     '<td>' + (c.sessionsTotal ? esc(c.sessionsConfirmed + ' dari ' + c.sessionsTotal) : '-') + '</td>' +
                     '<td class="tg-right"><a class="tg-link" href="angkatan-detail?id=' + encodeURIComponent(c.id) + '">Buka <i class="bi bi-arrow-right"></i></a></td></tr>';
             }).join('') + '</tbody></table></div>';
+        ELIPS.pagination.render('tpClassesPager', dashPagination, function (next) {
+            page = next;
+            load();
+        });
     }
 
     function todo(icon, tone, title, text, href) {

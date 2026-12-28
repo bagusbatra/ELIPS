@@ -118,14 +118,63 @@ function isPendingKaryawan(user) {
     return user.role === 'karyawan' && user.status === 'menunggu';
 }
 
+let userPage = 1;
+let userPagination = { page: 1, pageSize: 20, total: 0, totalPages: 1 };
+
+/** Parameter server-side untuk daftar akun (filter Hak Akses, kategori, status, cari). */
+function userListParams(all) {
+    const p = {
+        roles: ['admin', 'instruktur', 'peserta', 'karyawan'].filter(canSeeRole),
+        fields: ['name', 'email'],
+        page: all ? 1 : userPage,
+        pageSize: 20,
+        all: !!all
+    };
+    const filter = {};
+    if (activeRole !== 'all') filter.role = activeRole;
+    const statusEl = document.getElementById('filterUserStatus');
+    const status = statusEl ? statusEl.value : 'all';
+    if (['aktif', 'menunggu', 'nonaktif'].indexOf(status) >= 0) filter.status = status;
+    if (Object.keys(filter).length) p.filter = filter;
+    const qEl = document.getElementById('searchUser');
+    const q = qEl ? qEl.value.trim() : '';
+    if (q) p.q = q;
+    if (status === 'reset') {
+        p.ids = Object.keys(passwordRequests);
+        if (!p.ids.length) p.ids = ['__none__'];
+    } else if (status === 'dormant') {
+        p.ids = ELIPS.getUsers().filter(isDormant).map(function (u) { return u.id; });
+        if (!p.ids.length) p.ids = ['__none__'];
+    }
+    return p;
+}
+
 function renderUsers() {
-    const tbody = document.getElementById('usersTableBody');
-    const users = ELIPS.getUsers();
     const courses = ELIPS.getCourses();
+    const enrollments = ELIPS.getEnrollments();
     loadPasswordRequests();
     loadUserActivity();
-    const enrollments = ELIPS.getEnrollments();
+    updateUserStats(ELIPS.getUsers());
+    userPage = 1;
+    loadUserPage(courses, enrollments);
+    renderQueue();
+}
+
+function loadUserPage(courses, enrollments) {
+    const res = ELIPS.pagination
+        ? ELIPS.pagination.dataList('users', userListParams(false))
+        : { items: [], pagination: { page: 1, pageSize: 20, total: 0, totalPages: 1 } };
+    const users = res.items || [];
+    userPagination = res.pagination || { page: userPage, pageSize: 20, total: users.length, totalPages: 1 };
+    userPage = userPagination.page || userPage;
+    renderUserRows(users, courses || ELIPS.getCourses(), enrollments || ELIPS.getEnrollments());
+    updateUserCount(users.length, userPagination.total);
+}
+
+function renderUserRows(users, courses, enrollments) {
+    const tbody = document.getElementById('usersTableBody');
     tbody.innerHTML = '';
+    visibleUserIds = [];
 
     users.forEach(function (user) {
         const assignedCourses = courses.filter(function (c) { return c.instructorId === user.id; });
@@ -173,10 +222,25 @@ function renderUsers() {
             '</td>'
         ].join('');
         tbody.appendChild(tr);
+        visibleUserIds.push(Number(user.id));
     });
-    updateUserStats(users);
-    applyUserFilters();
-    renderQueue();
+}
+
+function updateUserCount(shown, total) {
+    const label = (CATEGORY_META[activeRole] || CATEGORY_META.all).title.toLowerCase();
+    const countEl = document.getElementById('usCount');
+    if (countEl) countEl.textContent = total ? total + ' akun' : '0 akun';
+    const empty = document.getElementById('usEmpty');
+    if (empty) {
+        empty.hidden = shown !== 0;
+        empty.textContent = total === 0 ? 'Belum ada akun ' + (activeRole === 'all' ? '' : label) + '.' : 'Tidak ada pengguna yang cocok dengan filter.';
+    }
+    if (window.ELIPS && ELIPS.pagination) {
+        ELIPS.pagination.render('usUsersPager', userPagination, function (next) {
+            userPage = next;
+            loadUserPage();
+        });
+    }
 }
 
 function openUserModal(userId, presetRole) {
@@ -381,41 +445,10 @@ function updateUserStats(users) {
     }
 }
 
-/** Terapkan kategori aktif, status, dan pencarian pada baris tabel akun. */
+/** Muat ulang halaman pertama saat kategori, status, atau pencarian berubah. */
 function applyUserFilters() {
-    const q = (document.getElementById('searchUser').value || '').trim().toLowerCase();
-    const status = document.getElementById('filterUserStatus').value;
-    const rows = document.querySelectorAll('#usersTableBody tr');
-    let shown = 0;
-    visibleUserIds = [];
-    rows.forEach(function (row) {
-        const role = row.getAttribute('data-role');
-        const nameEl = row.querySelector('.table-course-title');
-        const name = nameEl ? nameEl.textContent.toLowerCase() : '';
-        const email = row.querySelector('td:nth-child(2)').textContent.toLowerCase();
-        const matchQuery = !q || name.includes(q) || email.includes(q);
-        const matchStatus = status === 'all'
-            || (status === 'reset' ? row.hasAttribute('data-reset')
-                : status === 'dormant' ? row.hasAttribute('data-dormant')
-                    : row.getAttribute('data-status') === status);
-        const matchRole = activeRole === 'all' || role === activeRole;
-        const visible = canSeeRole(role) && matchQuery && matchStatus && matchRole;
-        row.style.display = visible ? '' : 'none';
-        if (visible) { shown++; visibleUserIds.push(Number(row.getAttribute('data-id'))); }
-    });
-    const total = Array.prototype.filter.call(rows, function (row) {
-        const r = row.getAttribute('data-role');
-        if (!canSeeRole(r)) return false;
-        return activeRole === 'all' || r === activeRole;
-    }).length;
-    const label = (CATEGORY_META[activeRole] || CATEGORY_META.all).title.toLowerCase();
-    const countEl = document.getElementById('usCount');
-    if (countEl) countEl.textContent = shown === total ? total + ' akun' : shown + ' dari ' + total + ' akun';
-    const empty = document.getElementById('usEmpty');
-    if (empty) {
-        empty.hidden = shown !== 0;
-        empty.textContent = total === 0 ? 'Belum ada akun ' + (activeRole === 'all' ? '' : label) + '.' : 'Tidak ada pengguna yang cocok dengan filter.';
-    }
+    userPage = 1;
+    loadUserPage();
 }
 
 /** Pindah kategori: Semua, Admin, Tentor, Siswa, Karyawan, atau Pendaftar. */
@@ -530,10 +563,8 @@ document.addEventListener('registrations:updated', renderQueue);
 function exportUsersCsv() {
     const roleLabel = { admin: 'Admin', instruktur: 'Tentor', peserta: 'Siswa', karyawan: 'Karyawan' };
     const statusLabel = { aktif: 'Aktif', menunggu: 'Menunggu aktivasi', nonaktif: 'Nonaktif' };
-    const ids = {};
-    visibleUserIds.forEach(function (id) { ids[id] = true; });
-    const enrollments = ELIPS.getEnrollments();
-    const rows = ELIPS.getUsers().filter(function (u) { return ids[u.id]; }).map(function (u) {
+    const res = ELIPS.pagination.dataList('users', userListParams(true));
+    const rows = (res.items || []).map(function (u) {
         const act = userActivity[u.id];
         const email = /@pending\.invalid$/i.test(u.email || '') ? '' : (u.email || '');
         return [

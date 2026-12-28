@@ -135,6 +135,7 @@ layout('app', $page);
                         <thead><tr><th>Nama</th><th>Kontak</th><th>Sumber</th><th>Status</th><th>Campaign</th><th>Follow-up</th><th>Nilai</th></tr></thead>
                         <tbody id="reportLeadBody"></tbody>
                     </table>
+                    <div id="reportLeadPager" class="lm-pager"></div>
                 </div>
             </div>
 
@@ -145,6 +146,7 @@ layout('app', $page);
                         <thead><tr><th>Campaign</th><th>Kanal</th><th>Status</th><th>Periode</th><th>Lead</th><th>Pendaftaran</th><th>Pendapatan</th></tr></thead>
                         <tbody id="reportCampaignBody"></tbody>
                     </table>
+                    <div id="reportCampaignPager" class="lm-pager"></div>
                 </div>
             </div>
 
@@ -155,6 +157,7 @@ layout('app', $page);
                         <thead><tr><th>Task</th><th>Jenis</th><th>Prioritas</th><th>Status</th><th>Tenggat</th><th>Campaign</th><th>Lead</th></tr></thead>
                         <tbody id="reportTaskBody"></tbody>
                     </table>
+                    <div id="reportTaskPager" class="lm-pager"></div>
                 </div>
             </div>
 
@@ -165,6 +168,7 @@ layout('app', $page);
                         <thead><tr><th>Client</th><th>PIC</th><th>Kontak</th><th>Kota</th><th>Status</th><th>Campaign</th></tr></thead>
                         <tbody id="reportClientBody"></tbody>
                     </table>
+                    <div id="reportClientPager" class="lm-pager"></div>
                 </div>
             </div>
 
@@ -175,6 +179,7 @@ layout('app', $page);
                         <thead><tr><th>Lead</th><th>Tanggal</th><th>Kanal</th><th>Hasil</th><th>Berikutnya</th><th>Catatan</th></tr></thead>
                         <tbody id="reportFollowupBody"></tbody>
                     </table>
+                    <div id="reportFollowupPager" class="lm-pager"></div>
                 </div>
             </div>
         </main>

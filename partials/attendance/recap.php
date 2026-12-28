@@ -78,6 +78,7 @@
                 <p class="ar-filter-note" id="arFilterNote" hidden></p>
                 <div class="rp-tablewrap" id="arTable" aria-live="polite"></div>
                 <div class="ar-calwrap" id="arCal" hidden></div>
+                <div id="arPager" class="lm-pager"></div>
                 <p class="sh-hint" id="arHint">Klik baris karyawan untuk melihat grafik jam masuk dan rincian harian.</p>
             </section>
 

@@ -35,15 +35,28 @@ document.addEventListener('DOMContentLoaded', function () {
             '</article>';
     }
 
-    TP.data('tp.curriculum.courses').then(function (res) {
-        const courses = res.data.courses || [];
-        if (!courses.length) {
-            $('tpCards').innerHTML = '<div class="tg-card tg-grid-all"><div class="tg-empty"><i class="bi bi-journal-text"></i><strong>Belum ada kursus</strong><span>Kursus yang Anda ampu akan muncul di sini.</span></div></div>';
-            return;
-        }
-        $('tpCards').innerHTML = courses.map(card).join('');
-    }).catch(function (err) {
-        $('tpCards').innerHTML = '';
-        $('tpError').innerHTML = '<div class="tg-note" role="alert"><i class="bi bi-exclamation-triangle"></i><span>' + esc(err.message) + '</span></div>';
-    });
+    let page = 1;
+
+    function load() {
+        TP.data('tp.curriculum.courses', { page: page, pageSize: 20 }).then(function (res) {
+            const courses = res.data.courses || [];
+            const pagination = res.data.pagination || { page: page, pageSize: 20, total: courses.length };
+            page = pagination.page || page;
+            if (window.ELIPS && ELIPS.pagination) {
+                ELIPS.pagination.render('tpCardsPager', pagination, function (next) {
+                    page = next;
+                    load();
+                });
+            }
+            if (!courses.length) {
+                $('tpCards').innerHTML = '<div class="tg-card tg-grid-all"><div class="tg-empty"><i class="bi bi-journal-text"></i><strong>Belum ada kursus</strong><span>Kursus yang Anda ampu akan muncul di sini.</span></div></div>';
+                return;
+            }
+            $('tpCards').innerHTML = courses.map(card).join('');
+        }).catch(function (err) {
+            $('tpCards').innerHTML = '';
+            $('tpError').innerHTML = '<div class="tg-note" role="alert"><i class="bi bi-exclamation-triangle"></i><span>' + esc(err.message) + '</span></div>';
+        });
+    }
+    load();
 });

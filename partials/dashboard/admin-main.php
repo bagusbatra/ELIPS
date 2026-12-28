@@ -94,6 +94,7 @@
                             <div class="mini-cal-grid" id="miniCalGrid" role="grid" aria-labelledby="miniCalTitle"></div>
                         </div>
                         <div class="sched-agenda" id="schedAgenda"></div>
+                        <div id="schedAgendaPager" class="lm-pager"></div>
                     </div>
                 </div>
             </section>

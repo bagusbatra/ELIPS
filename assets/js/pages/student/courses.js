@@ -2,6 +2,8 @@
 // ELIPS LMS - skrip halaman student/courses.php (kartu kursus, tema glass)
 let studentOverview = [];
 let courseFilter = 'all';
+let studentCoursePage = 1;
+let studentCourseSig = '';
 
 const stateMap = {
     'locked': { label: 'Belum Dibuka', className: 'badge-warning', icon: 'bi-lock-fill', group: 'active' },
@@ -61,6 +63,7 @@ document.addEventListener('DOMContentLoaded', function () {
     document.querySelectorAll('#courseTabs .us-tab').forEach(function (tab) {
         tab.addEventListener('click', function () {
             courseFilter = tab.getAttribute('data-filter') || 'all';
+            studentCoursePage = 1;
             document.querySelectorAll('#courseTabs .us-tab').forEach(function (other) {
                 other.classList.toggle('is-active', other === tab);
             });
@@ -85,14 +88,30 @@ function renderCourseRows() {
         return true;
     });
 
-    if (filtered.length === 0) {
+    const sig = [courseFilter, search, filtered.length].join('|');
+    if (sig !== studentCourseSig) { studentCourseSig = sig; studentCoursePage = 1; }
+    const byEnroll = {};
+    filtered.forEach(function (item) { byEnroll[item.enrollment.id] = item; });
+    const enrollments = filtered.map(function (item) { return item.enrollment; });
+    const ids = enrollments.map(function (e) { return e.id; });
+    const paged = ELIPS.pagination ? ELIPS.pagination.dataList('enrollments', {
+        ids: ids, orderIds: ids, page: studentCoursePage, pageSize: 20, localItems: enrollments
+    }) : { items: enrollments.slice((studentCoursePage - 1) * 20, studentCoursePage * 20), pagination: { page: studentCoursePage, pageSize: 20, total: enrollments.length, totalPages: Math.max(1, Math.ceil(enrollments.length / 20)) } };
+    const visible = (paged.items || []).map(function (e) { return byEnroll[e.id]; }).filter(Boolean);
+    studentCoursePage = (paged.pagination && paged.pagination.page) || studentCoursePage;
+    if (ELIPS.pagination) ELIPS.pagination.render('studentCoursesPager', paged.pagination, function (next) {
+        studentCoursePage = next;
+        renderCourseRows();
+    });
+
+    if (visible.length === 0) {
         box.innerHTML = '<div class="scs-empty"><i class="bi bi-journal-x" aria-hidden="true"></i>' +
             '<strong>' + (studentOverview.length === 0 ? 'Belum ada kursus yang ditugaskan' : 'Tidak ada kursus yang sesuai')+ '</strong>' +
             '<span>' + (studentOverview.length === 0 ? 'Hubungi Admin untuk mendapatkan penugasan kursus.' : 'Ubah filter atau kata pencarian.') + '</span></div>';
         return;
     }
 
-    box.innerHTML = filtered.map(function (item) {
+    box.innerHTML = visible.map(function (item) {
         const course = item.course;
         const progress = item.progress;
         const grade = item.grade;

@@ -406,6 +406,29 @@ function eventHtml(item, startHour) {
         (flag ? '<span class="wk-ev-f">' + flag + '</span>' : '') + '</button>';
 }
 
+// ---------- Paginasi server-side (20/halaman) ----------
+
+var weekPage = 1;
+var jalurPage = 1;
+var scheduleSig = '';
+
+function schedulePageData(rows, page, size) {
+    var sorted = rows.slice().sort(function (a, b) {
+        var d = String(a.sessionDate || '').localeCompare(String(b.sessionDate || ''));
+        if (d !== 0) return d;
+        return String(a.startTime || '').localeCompare(String(b.startTime || ''));
+    });
+    var ids = sorted.map(function (s) { return s.id; });
+    var res = ELIPS.pagination ? ELIPS.pagination.dataList('classSessions', {
+        ids: ids, orderIds: ids, page: page, pageSize: size || 20
+    }) : { items: sorted.slice((page - 1) * 20, page * 20), pagination: { page: page, pageSize: 20, total: sorted.length, totalPages: Math.max(1, Math.ceil(sorted.length / 20)) } };
+    return res;
+}
+
+function renderSchedulePager(container, pagination, onPage) {
+    if (ELIPS.pagination) ELIPS.pagination.render(container, pagination, onPage);
+}
+
 function renderWeek() {
     const end = addDays(weekStart, 6);
     document.getElementById('wkRange').textContent = weekStart.getDate() + ' ' + SHORT_MONTHS[weekStart.getMonth()] +
@@ -413,7 +436,9 @@ function renderWeek() {
         end.getDate() + ' ' + SHORT_MONTHS[end.getMonth()] + ' ' + end.getFullYear();
     document.getElementById('wkJump').value = dateKey(weekStart);
 
-    const week = sessionsForWeek();
+    const weekPaged = schedulePageData(sessionsForWeek(), weekPage, 20);
+    const week = weekPaged.items || [];
+    weekPage = (weekPaged.pagination && weekPaged.pagination.page) || weekPage;
     let startHour = 8;
     let endHour = 18;
     week.forEach(function (session) {
@@ -450,6 +475,10 @@ function renderWeek() {
         '<div class="wk-body"><div class="wk-hours" style="height:' + (hours * HOUR_PX) + 'px">' + labels + '</div>' +
         '<div class="wk-cols" data-start="' + startHour + '">' + cols + '</div></div>' +
         (week.length === 0 ? '<div class="wk-empty">Tidak ada sesi pada pekan ini dengan filter yang dipilih.</div>' : '');
+    renderSchedulePager('wkWeekPager', weekPaged.pagination, function (next) {
+        weekPage = next;
+        renderWeek();
+    });
 }
 
 // Klik pada grid: blok sesi memilih sesi, area kosong membuka form tambah sesi.
@@ -589,7 +618,10 @@ function renderJalur() {
     const percent = valid.length ? Math.round(done / valid.length * 100) : 0;
     const today = dateKey(new Date());
     const tutor = classItem && classItem.instructorName ? classItem.instructorName : (selected.instructorName || '');
-    const chips = all.map(function (s) {
+    const paged = schedulePageData(all, jalurPage, 20);
+    const pageItems = paged.items || [];
+    jalurPage = (paged.pagination && paged.pagination.page) || jalurPage;
+    const chips = pageItems.map(function (s) {
         const cls = ['wk-chip', 'is-' + toneOf(s)];
         if (Number(s.id) === Number(selected.id)) cls.push('is-sel');
         if (isOverdue(s)) cls.push('is-flag');
@@ -609,6 +641,10 @@ function renderJalur() {
         '<span class="crs-meta">JP aktual ' + actualJp + ' dari rencana ' + plannedJp + '</span></div>' +
         '<div class="wk-j-chips">' + chips +
         '<button type="button" class="wk-chip is-add" data-add="' + (classItem ? classItem.id : selected.classId) + '" data-date="' + nextKey + '" title="Tambah pertemuan"><b>+</b><span>Tambah</span></button></div>';
+    renderSchedulePager('wkJalurPager', paged.pagination, function (next) {
+        jalurPage = next;
+        renderJalur();
+    });
 
     const att = [
         ['Hadir', selected.presentCount], ['Terlambat', selected.lateCount], ['Izin', selected.permissionCount],
@@ -691,6 +727,18 @@ function deleteSelected(id) {
 }
 
 function renderAllViews() {
+    var sig = [
+        document.getElementById('branchFilter') ? document.getElementById('branchFilter').value : '',
+        document.getElementById('classFilter') ? document.getElementById('classFilter').value : '',
+        document.getElementById('instructorFilter') ? document.getElementById('instructorFilter').value : '',
+        document.getElementById('locationFilter') ? document.getElementById('locationFilter').value : '',
+        selectedStatuses().join(','), dateKey(weekStart), selectedSessionId || ''
+    ].join('|');
+    if (sig !== scheduleSig) {
+        scheduleSig = sig;
+        weekPage = 1;
+        jalurPage = 1;
+    }
     renderBranchInfo();
     if (selectedSessionId && !ELIPS.getClassSessionById(selectedSessionId)) selectedSessionId = null;
     renderStatusChips();

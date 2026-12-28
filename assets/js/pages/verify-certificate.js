@@ -5,10 +5,21 @@ document.addEventListener('DOMContentLoaded', function () {
     const verifyBtn = document.getElementById('verifyBtn');
     const verifyInput = document.getElementById('verifyInput');
     const verifyResult = document.getElementById('verifyResult');
+    const verifyTranscriptPager = document.getElementById('verifyTranscriptPager');
     const base = (ELIPS.api && ELIPS.api.base) || 'api/index.php';
     const esc = ELIPS.escapeHtml;
+    let currentCert = null;
+    let currentParams = {};
+    let transcriptPage = 1;
+
+    function clearPager() {
+        if (ELIPS.pagination) ELIPS.pagination.render(verifyTranscriptPager, { page: 1, pageSize: 20, total: 0, totalPages: 1 });
+        else if (verifyTranscriptPager) verifyTranscriptPager.innerHTML = '';
+    }
 
     function showInvalid(message) {
+        clearPager();
+        currentCert = null;
         verifyResult.className = 'verify-result show invalid';
         verifyResult.innerHTML = '<div class="verify-result-header"><i class="bi bi-x-circle-fill" style="font-size: 1.25rem;"></i>' +
             '<span>Sertifikat Tidak Valid</span></div><div class="verify-result-details"><div>' + esc(message) + '</div></div>';
@@ -19,12 +30,35 @@ document.addEventListener('DOMContentLoaded', function () {
     }
 
     function showValid(c) {
-        const rows = (c.groups || []).map(function (g) {
-            return '<tr><td colspan="4" style="padding-top:.75rem"><strong>' + esc(g.title) + '</strong></td></tr>' +
-                g.items.map(function (it, i) {
-                    return '<tr><td>' + (i + 1) + '</td><td>' + esc(it.title) + '</td><td style="text-align:center">' + esc(Math.round(it.score)) +
-                        ' (' + esc(it.letter) + ')</td><td style="text-align:center">' + esc(it.jp) + '</td></tr>';
-                }).join('');
+        currentCert = c;
+        transcriptPage = 1;
+        renderCert();
+    }
+
+    function renderCert() {
+        const c = currentCert;
+        if (!c) return;
+        const flat = [];
+        (c.groups || []).forEach(function (g) {
+            (g.items || []).forEach(function (it) {
+                flat.push({
+                    id: flat.length + 1, group: g.title || '', title: it.title || '',
+                    score: Math.round(it.score), letter: it.letter || '', jp: it.jp || ''
+                });
+            });
+        });
+        const params = Object.assign({ page: transcriptPage, pageSize: 20, localItems: flat }, currentParams);
+        const paged = ELIPS.pagination ? ELIPS.pagination.dataList('certificateTranscript', params)
+            : { items: flat.slice((transcriptPage - 1) * 20, transcriptPage * 20), pagination: { page: transcriptPage, pageSize: 20, total: flat.length, totalPages: Math.max(1, Math.ceil(flat.length / 20)) } };
+        const visible = paged.items || [];
+        transcriptPage = (paged.pagination && paged.pagination.page) || transcriptPage;
+        if (ELIPS.pagination) ELIPS.pagination.render(verifyTranscriptPager, paged.pagination, function (next) {
+            transcriptPage = next;
+            renderCert();
+        });
+        const rows = visible.map(function (it) {
+            return '<tr><td>' + esc(it.id) + '</td><td>' + esc(it.title) + '</td><td style="text-align:center">' + esc(it.score) +
+                ' (' + esc(it.letter) + ')</td><td style="text-align:center">' + esc(it.jp) + '</td></tr>';
         }).join('');
         const expired = c.expired;
         verifyResult.className = 'verify-result show ' + (expired ? 'invalid' : 'valid');
@@ -47,6 +81,8 @@ document.addEventListener('DOMContentLoaded', function () {
 
     function verify(params) {
         verifyResult.className = 'verify-result';
+        clearPager();
+        currentParams = { token: params.token || '', number: params.number || '' };
         fetch(base, {
             method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ action: 'cert.verify', payload: params })

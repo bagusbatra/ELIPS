@@ -26,13 +26,23 @@ document.addEventListener('DOMContentLoaded', function () {
         return c.average === null || c.average === undefined ? '-' : TP.num(c.average, 1);
     }
 
-    TP.data('tp.grading.classes').then(function (res) {
-        render(res.data.classes || []);
-    }).catch(function (err) {
-        $('tpTasks').innerHTML = '';
-        $('tpFinals').innerHTML = '';
-        $('tpError').innerHTML = '<div class="tg-note" role="alert"><i class="bi bi-exclamation-triangle"></i><span>' + esc(err.message) + '</span></div>';
-    });
+    let page = 1;
+    let pagination = { page: 1, pageSize: 20, total: 0 };
+    let counts = { pending: 0, ready: 0 };
+
+    function load() {
+        TP.data('tp.grading.classes', { page: page, pageSize: 20 }).then(function (res) {
+            pagination = res.data.pagination || pagination;
+            page = pagination.page || page;
+            counts = res.data.counts || counts;
+            render(res.data.classes || []);
+        }).catch(function (err) {
+            $('tpTasks').innerHTML = '';
+            $('tpFinals').innerHTML = '';
+            $('tpError').innerHTML = '<div class="tg-note" role="alert"><i class="bi bi-exclamation-triangle"></i><span>' + esc(err.message) + '</span></div>';
+        });
+    }
+    load();
 
     function emptyBox(icon, title, text) {
         return '<div class="tg-card"><div class="tg-empty"><i class="bi ' + icon + '"></i><strong>' + esc(title) + '</strong><span>' + esc(text) + '</span></div></div>';
@@ -42,13 +52,14 @@ document.addEventListener('DOMContentLoaded', function () {
         if (!list.length) {
             $('tpTasks').innerHTML = emptyBox('bi-clipboard-check', 'Belum ada angkatan yang dinilai', 'Angkatan yang ditugaskan kepada Anda akan muncul di sini.');
             $('tpFinals').innerHTML = '';
+            if (window.ELIPS && ELIPS.pagination) ELIPS.pagination.render('tpGradingPager', pagination, function () {});
             return;
         }
 
         // Kolom kiri: angkatan yang belum ditutup admin (tugas masih bisa dinilai).
         const tasks = list.filter(function (c) { return c.status !== 'completed'; })
             .sort(function (a, b) { return (b.pending || 0) - (a.pending || 0); });
-        const pendingTotal = tasks.reduce(function (n, c) { return n + (c.pending || 0); }, 0);
+        const pendingTotal = counts.pending || tasks.reduce(function (n, c) { return n + (c.pending || 0); }, 0);
         $('tpTaskBadge').innerHTML = pendingTotal > 0 ? badge(pendingTotal + ' perlu dinilai', 'warning') : badge('Semua sudah dinilai', 'success');
         $('tpTasks').innerHTML = tasks.length
             ? tasks.map(taskRow).join('')
@@ -59,9 +70,15 @@ document.addEventListener('DOMContentLoaded', function () {
             const d = (FINAL_ORDER[a.finalState] === undefined ? 9 : FINAL_ORDER[a.finalState]) - (FINAL_ORDER[b.finalState] === undefined ? 9 : FINAL_ORDER[b.finalState]);
             return d !== 0 ? d : (b.pending || 0) - (a.pending || 0);
         });
-        const ready = list.filter(function (c) { return c.finalState === 'open'; }).length;
+        const ready = counts.ready || finals.filter(function (c) { return c.finalState === 'open'; }).length;
         $('tpFinalBadge').innerHTML = ready > 0 ? badge(ready + ' siap diisi', 'success') : '';
         $('tpFinals').innerHTML = finals.map(finalRow).join('');
+        if (window.ELIPS && ELIPS.pagination) {
+            ELIPS.pagination.render('tpGradingPager', pagination, function (next) {
+                page = next;
+                load();
+            });
+        }
     }
 
     function taskRow(c) {

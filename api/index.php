@@ -15,6 +15,7 @@ require __DIR__ . '/self_service.php';
 require __DIR__ . '/user_activity.php';
 require __DIR__ . '/alerts.php';
 require __DIR__ . '/admin_shortcuts.php';
+require __DIR__ . '/data_list.php';
 
 if (session_status() === PHP_SESSION_NONE) {
     session_set_cookie_params([
@@ -105,10 +106,10 @@ try {
         'employee.sendActivation', 'employee.activationInfo', 'employee.activationComplete',
         'cert.queue', 'cert.registry', 'cert.issue', 'cert.mine', 'cert.verify', 'cert.pickup.lookup', 'cert.pickup.confirm', 'cert.pickup.history', 'permission.get', 'permission.save',
         'payment.markPaid', 'payment.verify', 'payment.void', 'payment.setNumber', 'payment.settings.get', 'payment.settings.save',
-        'payment.summary', 'payment.target.save', 'report.daily', 'report.log', 'shift.board', 'shift.copy', 'attendance.board', 'letter.stats', 'letter.certificates', 'letter.list',
+        'payment.summary', 'payment.target.save', 'report.daily', 'report.log', 'report.table', 'shift.board', 'shift.copy', 'attendance.board', 'letter.stats', 'letter.certificates', 'letter.list',
         'settings.general.get', 'settings.general.save', 'settings.logo', 'settings.home.get', 'settings.home.upload', 'settings.home.save',
         'settings.branches','settings.certificate.get','settings.certificate.save','settings.certificate.preview',
-        'audit.list', 'audit.clear', 'user.activity', 'account.password', 'system.resetPreview', 'request.leave.list', 'request.leave.create', 'request.leave.cancel',
+        'audit.list', 'audit.clear', 'data.list', 'public.list', 'user.activity', 'account.password', 'system.resetPreview', 'request.leave.list', 'request.leave.create', 'request.leave.cancel',
         'request.overtime.list', 'request.overtime.create', 'request.overtime.cancel',
         'dashboard.shortcuts', 'dashboard.sessionStudents',
     ];

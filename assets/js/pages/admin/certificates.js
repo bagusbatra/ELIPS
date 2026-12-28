@@ -250,16 +250,28 @@ document.addEventListener('DOMContentLoaded', function () {
 
     // ---------- Arsip akan kedaluwarsa ----------
 
+    var expPage = 1;
+    var expSig = '';
+
     function renderExpiring() {
         var list = expiringList || [];
         var nExp = list.filter(function (r) { return Number(r.daysLeft) < 0; }).length;
         setText('certExpCount', list.length ? list.length + ' sertifikat' + (nExp ? ' - ' + nExp + ' sudah kedaluwarsa' : '') : 'Tidak ada');
         var head = '<div class="ct-row ct-head" role="row"><span class="ct-c-name">Peserta</span><span class="ct-c-course">Kursus</span><span class="ct-c-num">Nomor</span><span class="ct-c-date">Terbit</span><span class="ct-c-date">Kedaluwarsa</span><span class="ct-c-left">Sisa waktu</span><span class="ct-c-dl">Unduh</span></div>';
+        var sig = list.map(function (r) { return r.key; }).join('|');
+        if (sig !== expSig) { expSig = sig; expPage = 1; }
+        var pg = ELIPS.pagination ? ELIPS.pagination.normalize({ page: expPage, pageSize: 20, total: list.length }) : null;
+        if (pg) expPage = pg.page;
+        if (ELIPS.pagination) ELIPS.pagination.render('certExpiringPager', pg || { page: 1, pageSize: 20, total: 0, totalPages: 1 }, function (next) {
+            expPage = next;
+            renderExpiring();
+        });
         if (!list.length) {
             $('certExpiring').innerHTML = '<div class="crs-empty-note">Belum ada sertifikat yang terbit lebih dari 2 tahun lalu.</div>';
             return;
         }
-        $('certExpiring').innerHTML = head + list.map(function (r) {
+        var visible = pg ? list.slice((pg.page - 1) * 20, pg.page * 20) : list;
+        $('certExpiring').innerHTML = head + visible.map(function (r) {
             var days = Number(r.daysLeft);
             var dl = (r.hasFiles && r.certificateId)
                 ? '<a class="ct-dl" href="' + fileUrl(r.certificateId, 'pdf') + '">PDF</a><a class="ct-dl" href="' + fileUrl(r.certificateId, 'jpg', 'front') + '">JPG</a><a class="ct-dl" href="' + fileUrl(r.certificateId, 'png', 'front') + '">PNG</a>' : '-';

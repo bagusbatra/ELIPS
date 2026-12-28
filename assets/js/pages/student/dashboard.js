@@ -128,6 +128,8 @@ document.addEventListener('DOMContentLoaded', function () {
 
     // ---------- Daftar kursus ----------
 
+    let dashCoursePage = 1;
+
     function renderCourses() {
         const box = document.getElementById('studentCourses');
         if (!activeOverview.length) {
@@ -136,7 +138,20 @@ document.addEventListener('DOMContentLoaded', function () {
                 + '<a href="explore" class="btn btn-ghost"><i class="bi bi-compass"></i> Jelajahi Kursus</a></div>';
             return;
         }
-        box.innerHTML = activeOverview.map(function (item) {
+        const byEnroll = {};
+        activeOverview.forEach(function (item) { byEnroll[item.enrollment.id] = item; });
+        const enrollments = activeOverview.map(function (item) { return item.enrollment; });
+        const ids = enrollments.map(function (e) { return e.id; });
+        const paged = ELIPS.pagination ? ELIPS.pagination.dataList('enrollments', {
+            ids: ids, orderIds: ids, page: dashCoursePage, pageSize: 20, localItems: enrollments
+        }) : { items: enrollments.slice((dashCoursePage - 1) * 20, dashCoursePage * 20), pagination: { page: dashCoursePage, pageSize: 20, total: enrollments.length, totalPages: Math.max(1, Math.ceil(enrollments.length / 20)) } };
+        const pageItems = (paged.items || []).map(function (e) { return byEnroll[e.id]; }).filter(Boolean);
+        dashCoursePage = (paged.pagination && paged.pagination.page) || dashCoursePage;
+        if (ELIPS.pagination) ELIPS.pagination.render('studentCoursesPager', paged.pagination, function (next) {
+            dashCoursePage = next;
+            renderCourses();
+        });
+        box.innerHTML = pageItems.map(function (item) {
             const course = item.course;
             const progress = item.progress;
             const state = stateMap[item.state] || stateMap['not-started'];
@@ -203,6 +218,9 @@ document.addEventListener('DOMContentLoaded', function () {
     });
 });
 
+let studentAttendancePage = 1;
+let studentAttendanceSig = '';
+
 function renderStudentAttendance(result) {
     const body = document.getElementById('attendanceRecapBody');
     if (!result.ok) {
@@ -235,12 +253,29 @@ function renderStudentAttendance(result) {
         return Number(parts[2]) + ' ' + (months[Number(parts[1]) - 1] || parts[1]) + ' ' + parts[0];
     }
 
-    let totalPercentage = 0;
-    const html = classes.map(function (recap) {
+    const fullPercentage = classes.reduce(function (sum, recap) {
+        const st = recap.students && recap.students[0];
+        return sum + (st ? Number(st.percentage) || 0 : 0);
+    }, 0);
+    const sig = [classes.length, classes[0] ? classes[0].classId : '', classes[classes.length - 1] ? classes[classes.length - 1].classId : ''].join('|');
+    if (sig !== studentAttendanceSig) { studentAttendanceSig = sig; studentAttendancePage = 1; }
+    const byClass = {};
+    classes.forEach(function (recap) { byClass[recap.classId] = recap; });
+    const classRows = classes.map(function (recap) { return { id: recap.classId }; });
+    const ids = classRows.map(function (c) { return c.id; });
+    const paged = ELIPS.pagination ? ELIPS.pagination.dataList('classes', {
+        ids: ids, orderIds: ids, page: studentAttendancePage, pageSize: 20, localItems: classRows
+    }) : { items: classRows.slice((studentAttendancePage - 1) * 20, studentAttendancePage * 20), pagination: { page: studentAttendancePage, pageSize: 20, total: classes.length, totalPages: Math.max(1, Math.ceil(classes.length / 20)) } };
+    const pageClasses = (paged.items || []).map(function (c) { return byClass[c.id]; }).filter(Boolean);
+    studentAttendancePage = (paged.pagination && paged.pagination.page) || studentAttendancePage;
+    if (ELIPS.pagination) ELIPS.pagination.render('studentAttendancePager', paged.pagination, function (next) {
+        studentAttendancePage = next;
+        renderStudentAttendance(result);
+    });
+    const html = pageClasses.map(function (recap) {
         const student = recap.students && recap.students[0];
         if (!student) return '';
         const percentage = Number(student.percentage) || 0;
-        totalPercentage += percentage;
         const badgeClass = percentage >= 75 ? 'badge-success' : (percentage >= 50 ? 'badge-warning' : 'badge-danger');
         const sessions = student.sessions || [];
         const rows = sessions.length === 0
@@ -279,7 +314,7 @@ function renderStudentAttendance(result) {
     }).join('');
 
     body.innerHTML = html;
-    document.getElementById('statAttendance').textContent = Math.round(totalPercentage / classes.length) + '%';
+    document.getElementById('statAttendance').textContent = Math.round(fullPercentage / classes.length) + '%';
     const policy = classes[0].policy || {};
     if (policy.presentStatuses) {
         document.getElementById('attendancePolicyBadge').textContent =

@@ -167,6 +167,7 @@ function elips_access_rules(string $action, array $p, array $user): ?array
 
         'report.daily' => ['reports:view'],
         'report.log' => ['reports:view'],
+        'report.table' => ['reports:view'],
         'attendance.board' => ['attendance_recap:view'],
         'staffAttendance.recap' => ['attendance_recap:view'],
         'staffAttendance.summary' => ['attendance_recap:view'],

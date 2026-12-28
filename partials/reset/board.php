@@ -29,6 +29,7 @@
                         </div>
                     </div>
                     <div class="rp-tablewrap" id="rsTable" aria-live="polite"></div>
+                <div id="rsPager" class="lm-pager"></div>
                     <p class="us-hint">"Data uji" memilih semua kelompok kecuali Pengaturan aplikasi. Kelompok yang bergantung pada pilihanmu ikut terhapus dan tidak bisa dicentang terpisah.</p>
                 </section>
 

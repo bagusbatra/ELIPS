@@ -50,6 +50,7 @@ layout('app', $page);
                 <div id="tpRows">
                     <div class="tg-skel" style="height: 220px; margin: 0 1.5rem 1.5rem"></div>
                 </div>
+                <div id="tpPager" class="lm-pager"></div>
                 <div class="tg-foot" id="tpCount" aria-live="polite"></div>
             </section>
         </main>

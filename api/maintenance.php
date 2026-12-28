@@ -202,6 +202,20 @@ function elips_action_system_reset_preview(array $p): array
         ];
     }
 
+    $groupIndex = [];
+    foreach ($list as $g) {
+        $groupIndex[$g['key']] = ['label' => $g['label'], 'requires' => $g['requires'], 'count' => $g['count'], 'files' => $g['files'], 'unit' => $g['unit']];
+    }
+    $page = max(1, (int) ($p['page'] ?? 1));
+    $pageSize = (int) ($p['pageSize'] ?? 20);
+    if ($pageSize < 1) $pageSize = 20;
+    if ($pageSize > 20) $pageSize = 20;
+    $all = !empty($p['all']);
+    $total = count($list);
+    $totalPages = max(1, (int) ceil($total / $pageSize));
+    if ($page > $totalPages) $page = $totalPages;
+    $paged = $all ? $list : array_slice($list, ($page - 1) * $pageSize, $pageSize);
+
     $last = null;
     if (isset($existing['audit_logs'])) {
         $row = $db->query("SELECT actor_name, created_at FROM audit_logs WHERE action = 'reset' AND entity = 'system' ORDER BY id DESC LIMIT 1")->fetch();
@@ -216,7 +230,16 @@ function elips_action_system_reset_preview(array $p): array
         'phrasePartial' => ELIPS_RESET_PARTIAL_PHRASE,
         'admins' => (int) $db->query("SELECT COUNT(*) FROM users WHERE role = 'admin'")->fetchColumn(),
         'last' => $last,
-        'groups' => $list,
+        'groups' => $paged,
+        'groupIndex' => $groupIndex,
+        'pagination' => [
+            'page' => $all ? 1 : $page,
+            'pageSize' => $all ? max(1, $total) : $pageSize,
+            'total' => $total,
+            'totalPages' => $all ? 1 : $totalPages,
+            'hasPrev' => !$all && $page > 1,
+            'hasNext' => !$all && $page < $totalPages,
+        ],
     ]);
 }
 

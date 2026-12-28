@@ -15,6 +15,8 @@
         campaigns: [],
         leads: [],
         loading: false,
+        page: 1,
+        sig: '',
         status: '',
         priority: '',
         search: ''
@@ -120,12 +122,27 @@
         });
     }
 
+    function pagedTasks(all) {
+        const sig = [state.status || '', state.search || '', state.priority || '', all.length, all[0] ? all[0].id : '', all[all.length - 1] ? all[all.length - 1].id : ''].join('|');
+        if (sig !== state.sig) { state.sig = sig; state.page = 1; }
+        const ids = all.map(function (row) { return row.id; });
+        const res = ELIPS.pagination ? ELIPS.pagination.dataList('marketingTasks', {
+            ids: ids, orderIds: ids, page: state.page, pageSize: 20, localItems: all
+        }) : { items: all.slice((state.page - 1) * 20, state.page * 20), pagination: { page: state.page, pageSize: 20, total: all.length, totalPages: Math.max(1, Math.ceil(all.length / 20)) } };
+        state.page = (res.pagination && res.pagination.page) || state.page;
+        if (ELIPS.pagination) ELIPS.pagination.render('taskPager', res.pagination, function (next) {
+            state.page = next;
+            renderTasks();
+        });
+        return res.items || [];
+    }
+
     function renderTasks() {
         const container = el('taskList');
         if (!container) return;
         renderStats(state.tasks);
 
-        const tasks = filteredTasks();
+        const tasks = pagedTasks(filteredTasks());
         if (tasks.length === 0) {
             const empty = state.tasks.length === 0
                 ? 'Belum ada task. Tambahkan task pertama untuk mulai mengatur pekerjaan.'

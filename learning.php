@@ -38,6 +38,7 @@ layout('page', $page);
                 <h3 class="learning-sidebar-title">Perjalanan belajar</h3>
             </div>
             <div class="learning-modules" id="learningModules"></div>
+            <div id="learningModulesPager" class="lm-pager"></div>
         </aside>
 
         <main class="learning-main">

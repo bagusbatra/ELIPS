@@ -23,10 +23,15 @@ document.addEventListener('DOMContentLoaded', function () {
     // =============== 1. PREDIKAT NILAI ===============
     var body = $('gcPredBody');
 
-    function rowHtml(r) {
+    var predDraft = [];
+    var predPage = 1;
+    var predPagination = { page: 1, pageSize: 20, total: 0, totalPages: 1 };
+    var pageStart = 0;
+
+    function rowHtml(r, index) {
         r = r || {};
         var num = function (v) { return v === undefined || v === null || v === '' ? '' : Number(v); };
-        return '<tr data-row>' +
+        return '<tr data-row data-index="' + (index === undefined ? '' : index) + '">' +
             '<td><input type="text" class="form-input gc-in gc-in-s" data-f="letter" maxlength="4" aria-label="Huruf" value="' + esc(r.letter || '') + '"></td>' +
             '<td><input type="text" class="form-input gc-in" data-f="label" aria-label="Label" placeholder="Label predikat" value="' + esc(r.label || '') + '"></td>' +
             '<td><input type="number" class="form-input gc-in gc-in-n" data-f="minScore" aria-label="Skor minimum" min="0" max="100" step="0.01" value="' + num(r.minScore) + '"></td>' +
@@ -35,23 +40,57 @@ document.addEventListener('DOMContentLoaded', function () {
             '<td><button type="button" class="btn btn-ghost lm-danger" data-del title="Hapus rentang" aria-label="Hapus rentang"><i class="bi bi-trash"></i></button></td>' +
             '</tr>';
     }
-    function renderPred() {
-        var ranges = ELIPS.getPredicateRanges().slice().sort(function (a, b) { return Number(b.minScore) - Number(a.minScore); });
-        body.innerHTML = ranges.map(rowHtml).join('') || '<tr data-empty><td colspan="6" class="st-empty">Belum ada rentang predikat.</td></tr>';
-        refreshPred();
-    }
-    function readRows() {
-        var out = [];
-        body.querySelectorAll('[data-row]').forEach(function (tr, i) {
+    function syncDraftFromDom() {
+        body.querySelectorAll('[data-row]').forEach(function (tr) {
+            var idx = Number(tr.getAttribute('data-index'));
+            if (!isFinite(idx) || idx < 0 || idx >= predDraft.length) return;
             var g = function (f) { return tr.querySelector('[data-f="' + f + '"]'); };
-            out.push({
+            predDraft[idx] = {
                 letter: g('letter').value.trim(), label: g('label').value.trim(),
                 minScore: g('minScore').value === '' ? null : Number(g('minScore').value),
                 maxScore: g('maxScore').value === '' ? null : Number(g('maxScore').value),
-                sortOrder: i + 1, isActive: g('isActive').checked
-            });
+                sortOrder: idx + 1, isActive: g('isActive').checked
+            };
         });
-        return out;
+    }
+    function renderPredRows() {
+        var total = predDraft.length;
+        var totalPages = Math.max(1, Math.ceil(total / 20));
+        if (predPage > totalPages) predPage = totalPages;
+        pageStart = (predPage - 1) * 20;
+        predPagination = {
+            page: predPage, pageSize: 20, total: total, totalPages: totalPages,
+            hasPrev: predPage > 1, hasNext: predPage < totalPages
+        };
+        var rows = predDraft.slice(pageStart, pageStart + 20);
+        body.innerHTML = rows.map(function (r, i) { return rowHtml(r, pageStart + i); }).join('')
+            || '<tr data-empty><td colspan="6" class="st-empty">Belum ada rentang predikat.</td></tr>';
+        if (window.ELIPS && ELIPS.pagination) {
+            ELIPS.pagination.render('gcPredPager', predPagination, function (next) {
+                syncDraftFromDom();
+                predPage = next;
+                renderPredRows();
+                refreshPred();
+            });
+        }
+        refreshPred();
+    }
+    function renderPred() {
+        var paged = ELIPS.pagination
+            ? ELIPS.pagination.dataList('predicateRanges', { sort: 'minScore', dir: 'desc', page: predPage, pageSize: 20 })
+            : { items: ELIPS.getPredicateRanges().slice().sort(function (a, b) { return Number(b.minScore) - Number(a.minScore); }) };
+        predPagination = paged.pagination || predPagination;
+        predPage = predPagination.page || 1;
+        var full = ELIPS.pagination
+            ? ELIPS.pagination.dataList('predicateRanges', { sort: 'minScore', dir: 'desc', all: true })
+            : { items: ELIPS.getPredicateRanges() };
+        predDraft = (full.items || []).slice();
+        predDraft.forEach(function (r, i) { r.sortOrder = i + 1; });
+        renderPredRows();
+    }
+    function readRows() {
+        syncDraftFromDom();
+        return predDraft.slice();
     }
     var RAMP = ['#c43d3d', '#e0603a', '#ee8a2a', '#f0a830', '#e0c23a', '#b9c94a', '#8cc152', '#58b878', '#2f9e5b'];
     function rampColor(i, n) { return RAMP[n <= 1 ? RAMP.length - 1 : Math.round((i / (n - 1)) * (RAMP.length - 1))]; }
@@ -111,30 +150,31 @@ document.addEventListener('DOMContentLoaded', function () {
         var b = e.target.closest('[data-del]');
         if (!b) return;
         var tr = b.closest('[data-row]');
-        if (tr) tr.parentNode.removeChild(tr);
-        refreshPred();
+        if (!tr) return;
+        syncDraftFromDom();
+        var idx = Number(tr.getAttribute('data-index'));
+        if (isFinite(idx) && idx >= 0 && idx < predDraft.length) predDraft.splice(idx, 1);
+        renderPredRows();
     });
     $('gcTestIn').addEventListener('input', testScore);
     $('gcPredAdd').addEventListener('click', function () {
-        var empty = body.querySelector('[data-empty]');
-        if (empty) body.innerHTML = '';
-        var t = document.createElement('tbody');
-        t.innerHTML = rowHtml({ isActive: true });
-        body.appendChild(t.firstElementChild);
-        refreshPred();
-        var last = body.querySelector('[data-row]:last-child [data-f="letter"]');
-        if (last) last.focus();
+        syncDraftFromDom();
+        predDraft.unshift({ letter: '', label: '', minScore: null, maxScore: null, isActive: true, sortOrder: 1 });
+        predPage = 1;
+        renderPredRows();
+        var first = body.querySelector('[data-row] [data-f="letter"]');
+        if (first) first.focus();
     });
     $('gcPredSave').addEventListener('click', function () {
         var res = ELIPS.savePredicateRanges({ ranges: readRows(), actorId: user.id });
         ELIPS.toast(res.message, res.ok ? undefined : 'error');
-        if (res.ok) { renderPred(); loadPreview(); }
+        if (res.ok) { predPage = 1; renderPred(); loadPreview(); }
     });
     $('gcPredReset').addEventListener('click', function () {
         if (!window.confirm('Kembalikan rentang predikat ke default A–E?')) return;
         var res = ELIPS.savePredicateRanges({ ranges: ELIPS.defaultPredicateRanges(), actorId: user.id });
         ELIPS.toast(res.message, res.ok ? undefined : 'error');
-        if (res.ok) { renderPred(); loadPreview(); }
+        if (res.ok) { predPage = 1; renderPred(); loadPreview(); }
     });
 
     // =============== 2 & 3. PENGATURAN SERTIFIKAT ===============

@@ -144,6 +144,9 @@ document.addEventListener('DOMContentLoaded', function () {
 
     // ---- peta ringkasan ----
     var branches = [];
+    var allBranches = [];
+    var branchPage = 1;
+    var branchPagination = { page: 1, pageSize: 20, total: 0, totalPages: 1 };
     var selectedId = 0;
     var viewMap = null, viewMarkers = {};
 
@@ -151,7 +154,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
     function paintViewMap() {
         var host = $('stMap');
-        if (!branches.some(hasGeo)) {
+        if (!allBranches.some(hasGeo)) {
             if (viewMap) { viewMap.remove(); viewMap = null; viewMarkers = {}; }
             host.classList.add('is-empty');
             host.innerHTML = '<div class="st-map-empty"><i class="bi bi-geo-alt"></i><span>Belum ada cabang dengan titik lokasi.</span></div>';
@@ -173,7 +176,7 @@ document.addEventListener('DOMContentLoaded', function () {
             Object.keys(viewMarkers).forEach(function (k) { viewMap.removeLayer(viewMarkers[k]); });
             viewMarkers = {};
             var pts = [];
-            branches.filter(hasGeo).forEach(function (b) {
+            allBranches.filter(hasGeo).forEach(function (b) {
                 var m = L.marker([b.latitude, b.longitude], { icon: pin(b.id === selectedId), title: b.name }).addTo(viewMap);
                 m.on('click', function () { select(b.id); });
                 viewMarkers[b.id] = m;
@@ -181,7 +184,7 @@ document.addEventListener('DOMContentLoaded', function () {
             });
             setTimeout(function () {
                 viewMap.invalidateSize();
-                var sel = branches.filter(function (b) { return b.id === selectedId && hasGeo(b); })[0];
+                var sel = allBranches.filter(function (b) { return b.id === selectedId && hasGeo(b); })[0];
                 if (sel) viewMap.setView([sel.latitude, sel.longitude], 15);
                 else if (pts.length === 1) viewMap.setView(pts[0], 14);
                 else viewMap.fitBounds(pts, { padding: [30, 30], maxZoom: 14 });
@@ -190,7 +193,7 @@ document.addEventListener('DOMContentLoaded', function () {
     }
 
     function paintInfo() {
-        var b = branches.filter(function (x) { return x.id === selectedId; })[0];
+        var b = allBranches.filter(function (x) { return x.id === selectedId; })[0];
         var box = $('stMapInfo');
         if (!b) { box.innerHTML = '<p class="st-hint">Pilih cabang pada tabel untuk melihat lokasinya.</p>'; return; }
         box.innerHTML =
@@ -210,7 +213,7 @@ document.addEventListener('DOMContentLoaded', function () {
         renderBranches();
         paintInfo();
         Object.keys(viewMarkers).forEach(function (k) { viewMarkers[k].setIcon(pin(Number(k) === id)); });
-        var b = branches.filter(function (x) { return x.id === id; })[0];
+        var b = allBranches.filter(function (x) { return x.id === id; })[0];
         if (b && hasGeo(b) && viewMap) viewMap.setView([b.latitude, b.longitude], 15);
     }
 
@@ -235,17 +238,30 @@ document.addEventListener('DOMContentLoaded', function () {
                 '<button type="button" class="btn btn-ghost lm-danger" data-act="del" title="Hapus cabang" aria-label="Hapus ' + esc(b.name) + '"><i class="bi bi-trash"></i></button>' +
                 '</td></tr>';
         }).join('');
+        if (ELIPS.pagination && $('stBrPager')) {
+            ELIPS.pagination.render('stBrPager', {
+                page: branchPagination.page,
+                pageSize: branchPagination.pageSize,
+                total: branchPagination.total
+            }, function (next) {
+                branchPage = next;
+                loadBranches(true);
+            });
+        }
     }
 
     function loadBranches(keepSelection) {
-        var res = call('settings.branches', {}, true);
+        var res = call('settings.branches', { page: branchPage, pageSize: 20 }, true);
         if (!res.ok) {
             $('stBrBody').innerHTML = '<tr><td colspan="5" class="st-empty">' + esc(res.message) + '</td></tr>';
             return;
         }
         branches = res.data.branches || [];
-        if (!keepSelection || !branches.some(function (b) { return b.id === selectedId; })) {
-            var first = branches.filter(hasGeo)[0] || branches[0];
+        allBranches = res.data.allBranches || branches;
+        branchPagination = res.data.pagination || { page: branchPage, pageSize: 20, total: branches.length, totalPages: 1 };
+        branchPage = branchPagination.page || branchPage;
+        if (!keepSelection || !allBranches.some(function (b) { return b.id === selectedId; })) {
+            var first = allBranches.filter(hasGeo)[0] || allBranches[0];
             selectedId = first ? first.id : 0;
         }
         renderBranches();

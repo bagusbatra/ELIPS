@@ -71,6 +71,7 @@ layout('app', $page);
                         </div>
                         <div class="sg-pad">
                             <div class="sg-courses" id="studentCourses"></div>
+                            <div id="studentCoursesPager" class="lm-pager"></div>
                         </div>
                     </section>
 
@@ -82,11 +83,13 @@ layout('app', $page);
                         <div class="sg-pad" id="attendanceRecapBody">
                             <p class="sg-dim">Memuat rekap kehadiran...</p>
                         </div>
+                        <div id="studentAttendancePager" class="lm-pager"></div>
                     </section>
                 </div>
 
                 <aside class="sg-col sg-side" aria-label="Tagihan">
                     <div id="billingSection"></div>
+                    <div id="billPager" class="lm-pager"></div>
                 </aside>
             </div>
         </main>

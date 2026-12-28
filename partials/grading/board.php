@@ -28,6 +28,7 @@
                                 <thead><tr><th>Huruf</th><th>Label</th><th>Skor min</th><th>Skor maks</th><th class="gc-c">Aktif</th><th><span class="us-sr">Hapus</span></th></tr></thead>
                                 <tbody id="gcPredBody"></tbody>
                             </table>
+                            <div id="gcPredPager" class="lm-pager"></div>
                         </div>
                         <div class="gc-actions">
                             <button type="button" class="btn btn-outline" id="gcPredAdd"><i class="bi bi-plus-lg"></i> Rentang</button>

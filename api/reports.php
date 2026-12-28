@@ -129,6 +129,30 @@ function elips_report_bf(string $alias, ?int $bf, array &$args): string
     return " AND $alias.branch_id = ?";
 }
 
+/** Halaman tabel rincian laporan (server-side, 20 baris/halaman). */
+function elips_report_page(array $w): array
+{
+    $page = max(1, (int) ($w['tablePage'] ?? 1));
+    return [$page, 20, ($page - 1) * 20];
+}
+
+function elips_report_limit(array $w): string
+{
+    [, $size, $offset] = elips_report_page($w);
+    return ' LIMIT ' . $size . ' OFFSET ' . $offset;
+}
+
+function elips_report_pagination(int $total, array $w): array
+{
+    [$page, $size] = elips_report_page($w);
+    $totalPages = max(1, (int) ceil($total / $size));
+    if ($page > $totalPages) $page = $totalPages;
+    return [
+        'page' => $page, 'pageSize' => $size, 'total' => $total, 'totalPages' => $totalPages,
+        'hasPrev' => $page > 1, 'hasNext' => $page < $totalPages,
+    ];
+}
+
 function elips_report_section(string $key, string $title, string $big, string $label, array $lines, array $extra = []): array
 {
     return array_merge([
@@ -234,37 +258,28 @@ function elips_report_section_peserta(array $w, ?int $bf, bool $detail): array
         }
     }
 
-    $rows = [];
     $args = $t;
-    foreach (elips_report_all(
-        'SELECT r.created_at, r.name, r.course_title, r.class_name, r.status, b.name AS branch
+    $sqlA = 'SELECT r.created_at AS sort, r.id AS rid, r.name, r.course_title, r.class_name, b.name AS branch, \'Pendaftaran\' AS kind
          FROM course_registrations r LEFT JOIN classes c ON c.id = r.class_id LEFT JOIN branches b ON b.id = c.branch_id
-         WHERE r.created_at >= ? AND r.created_at < ?' . elips_report_bf('c', $bf, $args) . ' ORDER BY r.created_at DESC LIMIT 25',
-        $args
-    ) as $r) {
-        $rows[] = ['sort' => $r['created_at'], 'cells' => [
-            elips_report_local($r['created_at'], $mode), $r['name'],
-            trim($r['course_title'] . ($r['class_name'] !== '' ? ' · ' . $r['class_name'] : '')),
-            $r['branch'] ?: 'Pusat', 'Pendaftaran',
-        ]];
-    }
-    $args = $t;
-    foreach (elips_report_all(
-        "SELECT ce.issued_at, u.name, co.title AS course_title, b.name AS branch
+         WHERE r.created_at >= ? AND r.created_at < ?' . elips_report_bf('c', $bf, $args);
+    $argsB = $t;
+    $sqlB = "SELECT ce.issued_at AS sort, ce.id AS rid, u.name, co.title AS course_title, '' AS class_name, b.name AS branch, 'Sertifikat terbit' AS kind
          FROM certificates ce JOIN users u ON u.id = ce.student_id LEFT JOIN courses co ON co.id = ce.course_id
          LEFT JOIN enrollments e ON e.id = ce.enrollment_id LEFT JOIN classes c ON c.id = COALESCE(ce.class_id, e.class_id)
          LEFT JOIN branches b ON b.id = c.branch_id
-         WHERE ce.status = 'publish' AND ce.issued_at >= ? AND ce.issued_at < ?" . elips_report_bf('c', $bf, $args) . ' ORDER BY ce.issued_at DESC LIMIT 25',
-        $args
-    ) as $r) {
-        $rows[] = ['sort' => $r['issued_at'], 'cells' => [
-            elips_report_local($r['issued_at'], $mode), $r['name'], (string) $r['course_title'], $r['branch'] ?: 'Pusat', 'Sertifikat terbit',
-        ]];
+         WHERE ce.status = 'publish' AND ce.issued_at >= ? AND ce.issued_at < ?" . elips_report_bf('c', $bf, $argsB);
+    $union = '(' . $sqlA . ') UNION ALL (' . $sqlB . ')';
+    $allArgs = array_merge($args, $argsB);
+    $total = (int) elips_report_val('SELECT COUNT(*) FROM (' . $union . ') x', $allArgs);
+    $rows = [];
+    foreach (elips_report_all('SELECT * FROM (' . $union . ') x ORDER BY sort DESC, kind DESC, rid DESC' . elips_report_limit($w), $allArgs) as $r) {
+        $course = trim((string) $r['course_title'] . ($r['class_name'] !== '' ? ' · ' . $r['class_name'] : ''));
+        $rows[] = [elips_report_local($r['sort'], $mode), $r['name'], $course, $r['branch'] ?: 'Pusat', $r['kind']];
     }
-    usort($rows, fn($a, $b) => strcmp($b['sort'], $a['sort']));
     $s['table'] = [
         'columns' => ['Waktu', 'Peserta', 'Kursus / kelas', 'Cabang', 'Kejadian'],
-        'rows' => array_map(fn($r) => $r['cells'], array_slice($rows, 0, 30)),
+        'rows' => $rows,
+        'pagination' => elips_report_pagination($total, $w),
     ];
     $s['note'] = 'Aktif = menyelesaikan materi, hadir di pertemuan, atau masuk sistem. Data masuk hanya menyimpan login terakhir, sehingga hari lampau lebih mengandalkan aktivitas belajar.';
     return $s;
@@ -349,17 +364,19 @@ function elips_report_section_kursus(array $w, ?int $bf, bool $detail): array
 
     $labels = ['scheduled' => 'Terjadwal', 'confirmed' => 'Dikonfirmasi', 'completed' => 'Selesai', 'rescheduled' => 'Dijadwal ulang', 'cancelled' => 'Dibatalkan', 'no_show' => 'Tidak hadir'];
     $args = $d;
+    $where = ' FROM class_sessions s JOIN classes c ON c.id = s.class_id LEFT JOIN branches b ON b.id = c.branch_id
+         WHERE s.session_date BETWEEN ? AND ?' . elips_report_bf('c', $bf, $args);
+    $total = (int) elips_report_val('SELECT COUNT(*)' . $where, $args);
     $rows = [];
     foreach (elips_report_all(
-        'SELECT s.session_date, s.start_time, s.end_time, s.session_number, s.title, s.status, c.name AS class_name, b.name AS branch
-         FROM class_sessions s JOIN classes c ON c.id = s.class_id LEFT JOIN branches b ON b.id = c.branch_id
-         WHERE s.session_date BETWEEN ? AND ?' . elips_report_bf('c', $bf, $args) . ' ORDER BY s.session_date, s.start_time, c.name LIMIT 40',
+        'SELECT s.session_date, s.start_time, s.end_time, s.session_number, s.title, s.status, c.name AS class_name, b.name AS branch'
+        . $where . ' ORDER BY s.session_date, s.start_time, c.name, s.id' . elips_report_limit($w),
         $args
     ) as $r) {
         $when = ($mode === 'day' ? '' : elips_report_dlabel($r['session_date']) . ' ') . substr((string) $r['start_time'], 0, 5) . '–' . substr((string) $r['end_time'], 0, 5);
         $rows[] = [$when, $r['class_name'], 'Pertemuan ' . $r['session_number'] . ($r['title'] ? ' · ' . $r['title'] : ''), $r['branch'] ?: 'Pusat', $labels[$r['status']] ?? $r['status']];
     }
-    $s['table'] = ['columns' => ['Waktu', 'Kelas', 'Pertemuan', 'Cabang', 'Status'], 'rows' => $rows];
+    $s['table'] = ['columns' => ['Waktu', 'Kelas', 'Pertemuan', 'Cabang', 'Status'], 'rows' => $rows, 'pagination' => elips_report_pagination($total, $w)];
     return $s;
 }
 
@@ -415,17 +432,19 @@ function elips_report_section_karyawan(array $w, ?int $bf, bool $detail): array
         }
     }
 
+    $where = " FROM " . elips_pt('staff_attendances') . " a JOIN users u ON u.id = a.user_id
+         WHERE a.kind = 'in' AND a.attendance_date BETWEEN ? AND ?";
+    $total = (int) elips_report_val('SELECT COUNT(*)' . $where, $d);
     $rows = [];
     foreach (elips_report_all(
-        "SELECT a.taken_at, a.status, a.late_minutes, a.location_label, a.geofence_name, u.name, u.division
-         FROM " . elips_pt('staff_attendances') . " a JOIN users u ON u.id = a.user_id
-         WHERE a.kind = 'in' AND a.attendance_date BETWEEN ? AND ? ORDER BY a.taken_at DESC LIMIT 40",
+        'SELECT a.taken_at, a.status, a.late_minutes, a.location_label, a.geofence_name, u.name, u.division'
+        . $where . ' ORDER BY a.taken_at DESC, a.id DESC' . elips_report_limit($w),
         $d
     ) as $r) {
         $st = $r['status'] === 'late' ? 'Terlambat ' . (int) $r['late_minutes'] . ' menit' : 'Tepat waktu';
         $rows[] = [elips_report_local($r['taken_at'], $mode), $r['name'], $r['division'] !== '' ? ucfirst($r['division']) : 'Admin', $st, $r['geofence_name'] ?: ($r['location_label'] ?: '-')];
     }
-    $s['table'] = ['columns' => ['Waktu', 'Karyawan', 'Divisi', 'Status', 'Lokasi'], 'rows' => $rows];
+    $s['table'] = ['columns' => ['Waktu', 'Karyawan', 'Divisi', 'Status', 'Lokasi'], 'rows' => $rows, 'pagination' => elips_report_pagination($total, $w)];
     $s['note'] = 'Absensi karyawan belum terikat cabang, sehingga tidak ikut tersaring oleh filter cabang.';
     return $s;
 }
@@ -504,17 +523,19 @@ function elips_report_section_keuangan(array $w, ?int $bf, bool $detail): array
 
     $labels = ['pending' => 'Menunggu', 'verified' => 'Terverifikasi', 'rejected' => 'Ditolak', 'void' => 'Dibatalkan'];
     $args = [$w['uf'], $w['ut'], $w['from'], $w['to']];
+    $where = ' FROM payments p JOIN invoices i ON i.id = p.invoice_id JOIN users u ON u.id = i.student_id
+         LEFT JOIN classes c ON c.id = i.class_id LEFT JOIN branches b ON b.id = c.branch_id
+         WHERE ((p.created_at >= ? AND p.created_at < ?) OR p.paid_date BETWEEN ? AND ?)' . elips_report_bf('c', $bf, $args);
+    $total = (int) elips_report_val('SELECT COUNT(*)' . $where, $args);
     $rows = [];
     foreach (elips_report_all(
-        'SELECT p.created_at, p.amount, p.status, u.name, i.course_title, i.class_name, b.name AS branch
-         FROM payments p JOIN invoices i ON i.id = p.invoice_id JOIN users u ON u.id = i.student_id
-         LEFT JOIN classes c ON c.id = i.class_id LEFT JOIN branches b ON b.id = c.branch_id
-         WHERE ((p.created_at >= ? AND p.created_at < ?) OR p.paid_date BETWEEN ? AND ?)' . elips_report_bf('c', $bf, $args) . ' ORDER BY p.created_at DESC LIMIT 40',
+        'SELECT p.created_at, p.amount, p.status, u.name, i.course_title, i.class_name, b.name AS branch'
+        . $where . ' ORDER BY p.created_at DESC, p.id DESC' . elips_report_limit($w),
         $args
     ) as $r) {
         $rows[] = [elips_report_local($r['created_at'], $mode), $r['name'], trim($r['course_title'] . ($r['class_name'] !== '' ? ' · ' . $r['class_name'] : '')), $r['branch'] ?: 'Pusat', elips_report_rp_full((float) $r['amount']), $labels[$r['status']] ?? $r['status']];
     }
-    $s['table'] = ['columns' => ['Waktu', 'Peserta', 'Tagihan', 'Cabang', 'Jumlah', 'Status'], 'rows' => $rows];
+    $s['table'] = ['columns' => ['Waktu', 'Peserta', 'Tagihan', 'Cabang', 'Jumlah', 'Status'], 'rows' => $rows, 'pagination' => elips_report_pagination($total, $w)];
     return $s;
 }
 
@@ -547,16 +568,18 @@ function elips_report_section_marketing(array $w, ?int $bf, bool $detail): array
         $s['attention'][] = ['title' => $cold . ' lead belum di-follow-up 3 hari+', 'sub' => 'Lead aktif tanpa follow-up dalam 3 hari terakhir', 'link' => '../employee/marketing/campaigns'];
     }
 
+    $where = ' FROM marketing_followups f JOIN marketing_leads l ON l.id = f.lead_id LEFT JOIN users u ON u.id = f.owner_id
+         WHERE f.followup_date BETWEEN ? AND ?';
+    $total = (int) elips_report_val('SELECT COUNT(*)' . $where, $d);
     $rows = [];
     foreach (elips_report_all(
-        'SELECT f.followup_date, f.channel, f.note, f.outcome, l.name AS lead_name, u.name AS owner_name
-         FROM marketing_followups f JOIN marketing_leads l ON l.id = f.lead_id LEFT JOIN users u ON u.id = f.owner_id
-         WHERE f.followup_date BETWEEN ? AND ? ORDER BY f.followup_date DESC, f.id DESC LIMIT 40',
+        'SELECT f.followup_date, f.channel, f.note, f.outcome, l.name AS lead_name, u.name AS owner_name'
+        . $where . ' ORDER BY f.followup_date DESC, f.id DESC' . elips_report_limit($w),
         $d
     ) as $r) {
         $rows[] = [elips_report_dlabel($r['followup_date']), $r['lead_name'], (string) $r['channel'], trim((string) $r['outcome'] . ($r['note'] !== '' ? ' · ' . $r['note'] : ''), ' ·'), (string) ($r['owner_name'] ?? '-')];
     }
-    $s['table'] = ['columns' => ['Tanggal', 'Lead', 'Kanal', 'Hasil / catatan', 'Petugas'], 'rows' => $rows];
+    $s['table'] = ['columns' => ['Tanggal', 'Lead', 'Kanal', 'Hasil / catatan', 'Petugas'], 'rows' => $rows, 'pagination' => elips_report_pagination($total, $w)];
     $s['note'] = 'Data marketing belum terikat cabang, sehingga tidak ikut tersaring oleh filter cabang.';
     return $s;
 }
@@ -621,7 +644,9 @@ function elips_report_section_ops(array $w, ?int $bf, bool $detail): array
     foreach ($ended as $r) {
         $rows[] = [elips_report_dlabel($r['d']), $r['name'], $r['branch'] ?: 'Pusat', 'Program selesai', $r['n'] . ' peserta'];
     }
-    $s['table'] = ['columns' => ['Tanggal', 'Program', 'Cabang', 'Kejadian', 'Peserta'], 'rows' => $rows];
+    $total = count($rows);
+    [, $size, $offset] = elips_report_page($w);
+    $s['table'] = ['columns' => ['Tanggal', 'Program', 'Cabang', 'Kejadian', 'Peserta'], 'rows' => array_slice($rows, $offset, $size), 'pagination' => elips_report_pagination($total, $w)];
     $s['note'] = 'Penutupan hari (potret tetap) akan dikerjakan di bagian admin operasional; saat ini semua angka adalah data langsung.';
     return $s;
 }
@@ -692,6 +717,8 @@ function elips_action_report_daily(array $p): array
     $actor = elips_require_admin_or_operasional();
     elips_report_boot();
     $w = elips_report_range($p);
+    $w['tablePage'] = 1;
+    $w['tablePageSize'] = 20;
     $bf = elips_report_branch_param($p);
     $prev = $w['prev'] + ['mode' => $w['mode'], 'includesToday' => false];
 
@@ -742,6 +769,24 @@ function elips_action_report_daily(array $p): array
         'closed' => false,
         'dataUntil' => (new DateTimeImmutable('now', elips_report_tz()))->format('H.i'),
     ]];
+}
+
+/** Tabel rincian satu domain laporan, server-side 20 baris/halaman. */
+function elips_action_report_table(array $p): array
+{
+    $actor = elips_require_admin_or_operasional();
+    elips_report_boot();
+    $w = elips_report_range($p);
+    $w['tablePage'] = max(1, (int) ($p['page'] ?? 1));
+    $w['tablePageSize'] = 20;
+    $bf = elips_report_branch_param($p);
+    $domain = trim((string) ($p['domain'] ?? ''));
+    if (!in_array($domain, elips_report_domains_for($actor), true)) {
+        return elips_fail('Domain laporan tidak valid.');
+    }
+    $fn = 'elips_report_section_' . $domain;
+    $section = elips_report_safe($domain, $fn, $w, $bf, true);
+    return elips_ok('', ['domain' => $domain, 'table' => $section['table']]);
 }
 
 const ELIPS_REPORT_ENTITY_DOMAIN = [

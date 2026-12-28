@@ -134,6 +134,7 @@ $___see = ['admin' => !$___staff, 'instruktur' => $___may('users_tentor'), 'pese
                         <tbody id="usersTableBody"></tbody>
                     </table>
                     <div class="us-empty" id="usEmpty" hidden>Tidak ada pengguna yang cocok dengan filter.</div>
+                    <div id="usUsersPager" class="lm-pager"></div>
                 </div>
             </section>
 
@@ -180,6 +181,7 @@ $___see = ['admin' => !$___staff, 'instruktur' => $___may('users_tentor'), 'pese
                         </thead>
                         <tbody id="registrationsTable"></tbody>
                     </table>
+                    <div id="registrationsPager" class="lm-pager"></div>
                 </div>
             </section>
         </main>

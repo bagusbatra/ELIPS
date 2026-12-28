@@ -14,6 +14,8 @@
     const state = {
         campaigns: [],
         loading: false,
+        page: 1,
+        sig: '',
         status: '',
         search: ''
     };
@@ -124,12 +126,27 @@
         });
     }
 
+    function pagedCampaigns(all) {
+        const sig = [state.status || '', state.search || '', state.priority || '', all.length, all[0] ? all[0].id : '', all[all.length - 1] ? all[all.length - 1].id : ''].join('|');
+        if (sig !== state.sig) { state.sig = sig; state.page = 1; }
+        const ids = all.map(function (row) { return row.id; });
+        const res = ELIPS.pagination ? ELIPS.pagination.dataList('marketingCampaigns', {
+            ids: ids, orderIds: ids, page: state.page, pageSize: 20, localItems: all
+        }) : { items: all.slice((state.page - 1) * 20, state.page * 20), pagination: { page: state.page, pageSize: 20, total: all.length, totalPages: Math.max(1, Math.ceil(all.length / 20)) } };
+        state.page = (res.pagination && res.pagination.page) || state.page;
+        if (ELIPS.pagination) ELIPS.pagination.render('campaignPager', res.pagination, function (next) {
+            state.page = next;
+            renderCampaigns();
+        });
+        return res.items || [];
+    }
+
     function renderCampaigns() {
         const container = el('campaignList');
         if (!container) return;
         renderStats(state.campaigns);
 
-        const campaigns = filteredCampaigns();
+        const campaigns = pagedCampaigns(filteredCampaigns());
         if (campaigns.length === 0) {
             const empty = state.campaigns.length === 0
                 ? 'Belum ada campaign. Mulai dengan menambahkan campaign pertama Anda.'

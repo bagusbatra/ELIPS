@@ -92,6 +92,7 @@ $dsUser = elips_current_user();
                     <div class="dashboard-section-body" id="marketingActionList">
                         <div class="attendance-empty">Memuat agenda follow-up&hellip;</div>
                     </div>
+                    <div id="marketingActionPager" class="lm-pager"></div>
                 </div>
 
                 <div class="dashboard-section">
@@ -125,6 +126,7 @@ $dsUser = elips_current_user();
                                 <tr><td colspan="5" style="text-align: center; color: var(--text-secondary);">Memuat lead&hellip;</td></tr>
                             </tbody>
                         </table>
+                        <div id="marketingLeadPager" class="lm-pager"></div>
                     </div>
                 </div>
             </div>

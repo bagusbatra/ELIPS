@@ -73,6 +73,7 @@ document.addEventListener('DOMContentLoaded', function () {
     const daftarSubmit = document.getElementById('daftarSubmit');
     let lastFocused = null;
     let classChoiceRequired = false;
+    let classPage = 1;
 
     function fmtPeriod(item) {
         const start = item.periodStart ? ELIPS.formatDate(item.periodStart) : '';
@@ -81,7 +82,7 @@ document.addEventListener('DOMContentLoaded', function () {
         return start || end || 'Jadwal menyusul';
     }
 
-    // Memuat kelas yang dibuka untuk program ini beserta sisa kuotanya (mode server).
+    // Memuat kelas yang dibuka untuk program ini beserta sisa kuotanya (server-side, 20/halaman).
     function loadClassChoices() {
         classChoiceRequired = false;
         if (!daftarKelasWrap || !(ELIPS.api && ELIPS.api.enabled)) return;
@@ -91,8 +92,9 @@ document.addEventListener('DOMContentLoaded', function () {
         daftarKelasEmpty.hidden = true;
         if (daftarSubmit) daftarSubmit.disabled = false;
 
-        const items = result && result.ok ? (result.data || []) : [];
-        if (!items.length) {
+        const all = result && result.ok ? (result.data || []) : [];
+        if (!all.length) {
+            if (ELIPS.pagination) ELIPS.pagination.render('daftarKelasPager', { page: 1, pageSize: 20, total: 0, totalPages: 1 });
             daftarKelasEmpty.textContent = result && result.ok
                 ? 'Belum ada kelas yang dibuka untuk program ini. Silakan hubungi kami.'
                 : ((result && result.message) || 'Daftar kelas tidak dapat dimuat.');
@@ -100,6 +102,15 @@ document.addEventListener('DOMContentLoaded', function () {
             if (daftarSubmit) daftarSubmit.disabled = true;
             return;
         }
+        const paged = ELIPS.pagination ? ELIPS.pagination.dataList('courseClasses', {
+            courseId: course.id, page: classPage, pageSize: 20
+        }) : { items: all.slice((classPage - 1) * 20, classPage * 20), pagination: { page: classPage, pageSize: 20, total: all.length, totalPages: Math.max(1, Math.ceil(all.length / 20)) } };
+        const items = paged.items || [];
+        classPage = (paged.pagination && paged.pagination.page) || classPage;
+        if (ELIPS.pagination) ELIPS.pagination.render('daftarKelasPager', paged.pagination, function (next) {
+            classPage = next;
+            loadClassChoices();
+        });
         classChoiceRequired = true;
         items.forEach(function (item) {
             const label = document.createElement('label');
@@ -129,6 +140,7 @@ document.addEventListener('DOMContentLoaded', function () {
         if (daftarCourseId) daftarCourseId.value = course.id;
         if (daftarCourseTitle) daftarCourseTitle.value = course.title;
         if (daftarError) daftarError.hidden = true;
+        classPage = 1;
         loadClassChoices();
         daftarModal.hidden = false;
         document.body.classList.add('lp-modal-open');
@@ -281,14 +293,31 @@ document.addEventListener('DOMContentLoaded', function () {
     const moduleHint = document.getElementById('moduleHint');
     if (moduleHint) moduleHint.innerHTML = '<strong>' + ELIPS.escapeHtml(course.title) + '</strong>';
 
+    var modulePage = 1;
     if (structure.length === 0) {
         modulesList.innerHTML = '<p class="lp-detail-empty">Modul untuk kursus ini belum ditambahkan.</p>';
+        if (ELIPS.pagination) ELIPS.pagination.render('courseModulesPager', { page: 1, pageSize: 20, total: 0, totalPages: 1 });
     } else {
-        modulesList.innerHTML = structure.map(function (item) {
-            return '<div class="lp-module lp-module--flat"><div class="lp-module-head lp-module-head--static">' +
-                '<span class="lp-module-info">' + iconFolder + '<span class="lp-module-title">' + ELIPS.escapeHtml(item.module.title) + '</span></span>' +
-                '</div></div>';
-        }).join('');
+        var moduleItems = structure.map(function (item) {
+            return { id: item.module.id, title: item.module.title };
+        });
+        function renderModules() {
+            var paged = ELIPS.pagination ? ELIPS.pagination.dataList('courseModules', {
+                courseId: course.id, page: modulePage, pageSize: 20, localItems: moduleItems
+            }) : { items: moduleItems.slice((modulePage - 1) * 20, modulePage * 20), pagination: { page: modulePage, pageSize: 20, total: moduleItems.length, totalPages: Math.max(1, Math.ceil(moduleItems.length / 20)) } };
+            var visible = paged.items || [];
+            modulePage = (paged.pagination && paged.pagination.page) || modulePage;
+            if (ELIPS.pagination) ELIPS.pagination.render('courseModulesPager', paged.pagination, function (next) {
+                modulePage = next;
+                renderModules();
+            });
+            modulesList.innerHTML = visible.map(function (item) {
+                return '<div class="lp-module lp-module--flat"><div class="lp-module-head lp-module-head--static">' +
+                    '<span class="lp-module-info">' + iconFolder + '<span class="lp-module-title">' + ELIPS.escapeHtml(item.title) + '</span></span>' +
+                    '</div></div>';
+            }).join('');
+        }
+        renderModules();
     }
 
     // Tombol aksi: belum login -> Daftar Sekarang.

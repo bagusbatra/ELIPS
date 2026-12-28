@@ -40,6 +40,7 @@
                         <span>Cukup isi <strong>judul</strong>. Tekan <kbd>Enter</kbd> pada judul materi untuk langsung menambah materi berikutnya. Tujuan, materi, penugasan, dan durasi diisi tentor.</span>
                     </div>
                     <div id="cpbTree" class="cpb-tree"><div class="cpb-skel"></div></div>
+                    <div id="cpbTreePager" class="lm-pager"></div>
                 </section>
 
                 <aside class="cpb-card cpb-side">
@@ -52,6 +53,7 @@
                     <button type="button" class="btn btn-primary cpb-block" id="cpbNewAngkatan"><i class="bi bi-plus-circle"></i> Buat angkatan baru</button>
                     <p class="cpb-note" id="cpbAngkatanNote" hidden></p>
                     <div id="cpbAngkatan" class="cpb-angkatan"></div>
+                    <div id="cpbAngkatanPager" class="lm-pager"></div>
                 </aside>
             </div>
 

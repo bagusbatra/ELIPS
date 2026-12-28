@@ -53,6 +53,7 @@
                     </div>
                 </div>
                 <div class="sh-scroll"><div id="shBoard" aria-live="polite"></div></div>
+                <div id="shBoardPager" class="lm-pager"></div>
                 <p class="sh-hint">Klik kotak tanggal untuk mengisi atau mengubah karyawan cabang itu. Pagi 08:00–16:00, Sore 16:00–00:00. Shift Custom tidak dihitung sebagai Pagi atau Sore.</p>
             </section>
 

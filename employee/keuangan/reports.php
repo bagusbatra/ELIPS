@@ -137,6 +137,7 @@ layout('app', $page);
                             <tr><td colspan="7" class="us-empty-cell">Memuat data...</td></tr>
                         </tbody>
                     </table>
+                    <div id="reportTablePager" class="lm-pager"></div>
                 </div>
             </section>
         </main>

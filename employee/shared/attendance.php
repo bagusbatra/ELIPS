@@ -79,6 +79,7 @@ layout('app', $page);
                 <div class="attendance-history" id="attendanceHistory">
                     <div class="attendance-empty">Memuat riwayat absensi&hellip;</div>
                 </div>
+                <div id="attendanceHistoryPager" class="lm-pager"></div>
             </div>
         </div>
     </main>

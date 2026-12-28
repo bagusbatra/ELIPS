@@ -236,6 +236,9 @@
         $('cpbCount').textContent = t.modules + ' modul (pertemuan)' + (t.real ? ' · ' + t.real + ' materi' : '');
     }
 
+    var treePage = 1, treeSig = '';
+    var angPage = 1, angSig = '';
+
     function renderTree() {
         var tree = $('cpbTree');
         updateCount();
@@ -244,12 +247,26 @@
         if (!draft.length) {
             tree.innerHTML = '<div class="cpb-empty"><i class="bi bi-diagram-3"></i><strong>Struktur masih kosong</strong>' +
                 '<span>Klik "Modul" untuk mulai, tempel daftar sekaligus, atau salin dari kursus lain.</span></div>';
+            if (ELIPS.pagination) ELIPS.pagination.render('cpbTreePager', { page: 1, pageSize: 20, total: 0, totalPages: 1 });
             return;
         }
 
+        var tSig = [courseId, draft.length, draft.map(function (m) { return m.id; }).join(',')].join('|');
+        if (tSig !== treeSig) { treeSig = tSig; treePage = 1; }
+        if (focusNext && focusNext.m != null) treePage = Math.floor(focusNext.m / 20) + 1;
+        var tp = ELIPS.pagination ? ELIPS.pagination.normalize({ page: treePage, pageSize: 20, total: draft.length }) : null;
+        if (tp) treePage = tp.page;
+        var offset = (treePage - 1) * 20;
+        if (ELIPS.pagination) ELIPS.pagination.render('cpbTreePager', tp || { page: 1, pageSize: 20, total: 0, totalPages: 1 }, function (next) {
+            treePage = next;
+            renderTree();
+        });
+
         var number = 0;
+        for (var pi = 0; pi < offset; pi++) number += draft[pi].lessons.length;
         var html = '';
-        draft.forEach(function (m, mi) {
+        draft.slice(offset, offset + 20).forEach(function (m, idx) {
+            var mi = offset + idx;
             html += '<div class="cpb-module" data-m="' + mi + '">' +
                 '<div class="cpb-module-head">' +
                 '<span class="cpb-module-no">Modul ' + (mi + 1) + '</span>' +
@@ -323,10 +340,20 @@
         var list = $('cpbAngkatan');
         if (!server.angkatan.length) {
             list.innerHTML = '<div class="cpb-ang-empty"><i class="bi bi-people"></i><span>Belum ada angkatan.</span></div>';
+            if (ELIPS.pagination) ELIPS.pagination.render('cpbAngkatanPager', { page: 1, pageSize: 20, total: 0, totalPages: 1 });
             return;
         }
+        var aSig = [courseId, server.angkatan.map(function (a) { return a.id; }).join(',')].join('|');
+        if (aSig !== angSig) { angSig = aSig; angPage = 1; }
+        var ap = ELIPS.pagination ? ELIPS.pagination.normalize({ page: angPage, pageSize: 20, total: server.angkatan.length }) : null;
+        if (ap) angPage = ap.page;
+        if (ELIPS.pagination) ELIPS.pagination.render('cpbAngkatanPager', ap, function (next) {
+            angPage = next;
+            renderAngkatan();
+        });
         var label = { draft: 'Pendaftaran', open: 'Pendaftaran', ready: 'Pendaftaran', ongoing: 'Berlangsung', completed: 'Selesai', cancelled: 'Arsip', archived: 'Arsip' };
-        list.innerHTML = server.angkatan.map(function (a) {
+        var visibleAng = ap ? server.angkatan.slice((ap.page - 1) * 20, ap.page * 20) : server.angkatan;
+        list.innerHTML = visibleAng.map(function (a) {
             var tone = a.status === 'ongoing' ? 'green' : (a.status === 'open' || a.status === 'draft' || a.status === 'ready') ? 'amber' : 'gray';
             var sessionText = a.sessions + ' sesi';
             if (a.missingSessions > 0 && a.sessions > 0) sessionText += ' (kurang ' + a.missingSessions + ')';

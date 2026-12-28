@@ -94,6 +94,7 @@
                             </thead>
                             <tbody id="stBrBody"><tr><td colspan="5" class="st-empty">Memuat cabang…</td></tr></tbody>
                         </table>
+                        <div id="stBrPager" class="lm-pager"></div>
                     </div>
                     <aside class="st-map-card" aria-label="Peta cabang">
                         <div class="st-map" id="stMap" role="img" aria-label="Peta lokasi cabang"></div>

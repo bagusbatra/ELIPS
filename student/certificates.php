@@ -63,6 +63,7 @@ layout('app', $page);
             <section id="certOthersSection" class="sct-others-wrap" style="display: none;">
                 <h2 class="sct-sec-title">Sertifikat lainnya</h2>
                 <div id="certOthers" class="sct-others"></div>
+                <div id="certOthersPager" class="lm-pager"></div>
             </section>
 
             <div id="certificatesEmpty" class="dashboard-section" style="display: none;">

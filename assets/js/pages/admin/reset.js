@@ -13,6 +13,8 @@ document.addEventListener('DOMContentLoaded', function () {
     var byKey = {};         // key -> kelompok
     var picked = {};        // pilihan eksplisit admin: key -> true
     var busy = false;
+    var page = 1;
+    var pagination = { page: 1, pageSize: 20, total: 0, totalPages: 1 };
 
     // Buang sisa data demo lama di browser (localStorage "elips_*") agar tidak tampil kembali.
     function clearStaleLocalData() {
@@ -52,16 +54,18 @@ document.addEventListener('DOMContentLoaded', function () {
     }
 
     function load() {
-        var res = ELIPS.api.call('system.resetPreview', {});
+        var res = ELIPS.api.call('system.resetPreview', { page: page, pageSize: 20 });
         if (!res || !res.ok) {
             showError('rsLoadError', (res && res.message) || 'Gagal memuat daftar data.');
             $('rsCount').textContent = '';
             return;
         }
         meta = res.data;
-        byKey = {};
-        meta.groups.forEach(function (g) { byKey[g.key] = g; });
-        picked = {};
+        byKey = meta.groupIndex || {};
+        (meta.groups || []).forEach(function (g) { byKey[g.key] = g; });
+        pagination = meta.pagination || { page: page, pageSize: 20, total: meta.groups.length, totalPages: 1 };
+        page = pagination.page || page;
+        if (!Object.keys(picked).length) { /* pertahankan pilihan lintas halaman */ }
         renderChips();
         render();
     }
@@ -98,13 +102,24 @@ document.addEventListener('DOMContentLoaded', function () {
         });
         html += '</tbody></table>';
         $('rsTable').innerHTML = html;
+        if (ELIPS.pagination && $('rsPager')) {
+            ELIPS.pagination.render('rsPager', {
+                page: pagination.page,
+                pageSize: pagination.pageSize,
+                total: pagination.total
+            }, function (next) {
+                page = next;
+                load();
+            });
+        }
         if (focusId && $(focusId)) $(focusId).focus();
 
         var effKeys = Object.keys(eff);
         var rows = 0, files = 0;
         effKeys.forEach(function (k) { rows += byKey[k].count; files += byKey[k].files; });
-        $('rsCount').textContent = meta.groups.length + ' kelompok data';
-        $('rsSumGroups').textContent = effKeys.length + ' dari ' + meta.groups.length;
+        var totalGroups = Number((pagination && pagination.total) || meta.groups.length);
+        $('rsCount').textContent = totalGroups + ' kelompok data';
+        $('rsSumGroups').textContent = effKeys.length + ' dari ' + totalGroups;
         $('rsSumRows').textContent = fmt(rows);
         $('rsSumFiles').textContent = fmt(files);
 
@@ -115,7 +130,7 @@ document.addEventListener('DOMContentLoaded', function () {
         var settingsOn = !!eff.pengaturan;
         $('rsKeep').textContent = 'Tetap ada: akun admin' + (settingsOn ? '.' : ' dan pengaturan aplikasi.') + (eff.akun_tentor ? ' Kelas yang tersisa kehilangan tentornya.' : '');
 
-        var all = effKeys.length === meta.groups.length;
+        var all = effKeys.length === Number((pagination && pagination.total) || meta.groups.length);
         var phrase = all ? meta.phraseAll : meta.phrasePartial;
         $('rsPhraseText').textContent = phrase;
         refreshConfirm();

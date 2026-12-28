@@ -5,6 +5,33 @@ let editingVersionId = null;
 let editingClassId = null;
 let activeRosterClassId = null;
 
+// Pagination sisi server (20/halaman) untuk tabel & daftar di halaman akademik.
+const AC_PAGE_SIZE = 20;
+const acPageState = {};
+const acSigState = {};
+
+function acPaged(key, sig, list) {
+    if (acSigState[key] !== sig) { acSigState[key] = sig; acPageState[key] = 1; }
+    var p = ELIPS.pagination ? ELIPS.pagination.normalize({ page: acPageState[key] || 1, pageSize: AC_PAGE_SIZE, total: list.length }) : null;
+    if (p) acPageState[key] = p.page;
+    return {
+        items: p ? list.slice((p.page - 1) * AC_PAGE_SIZE, p.page * AC_PAGE_SIZE) : list,
+        pager: p
+    };
+}
+
+function acPager(id, pager, onPage) {
+    if (!ELIPS.pagination) return;
+    if (!pager) {
+        ELIPS.pagination.render(id, { page: 1, pageSize: AC_PAGE_SIZE, total: 0, totalPages: 1 });
+        return;
+    }
+    ELIPS.pagination.render(id, pager, function (next) {
+        acPageState[id] = next;
+        onPage(next);
+    });
+}
+
 function currentActorId() {
     const user = ELIPS.getCurrentUser();
     return user ? user.id : null;
@@ -67,10 +94,13 @@ function renderVersions() {
 
     if (versions.length === 0) {
         tbody.innerHTML = '<tr><td colspan="7" style="text-align: center; color: var(--text-secondary);">Belum ada versi kurikulum.</td></tr>';
+        acPager('versionTablePager', null, renderVersions);
         return;
     }
 
-    tbody.innerHTML = versions.map(function (version) {
+    const paged = acPaged('versionTablePager', filter + '|' + versions.map(function (v) { return v.id; }).join(','), versions);
+    acPager('versionTablePager', paged.pager, renderVersions);
+    tbody.innerHTML = paged.items.map(function (version) {
         const course = ELIPS.getCourseById(version.courseId);
         const actions = [];
         if (version.status === 'draft') {
@@ -115,10 +145,13 @@ function renderClasses() {
 
     if (classes.length === 0) {
         tbody.innerHTML = '<tr><td colspan="9" style="text-align: center; color: var(--text-secondary);">Belum ada kelas/angkatan.</td></tr>';
+        acPager('classTablePager', null, renderClasses);
         return;
     }
 
-    tbody.innerHTML = classes.map(function (item) {
+    const paged = acPaged('classTablePager', filter + '|' + branchFilter + '|' + classes.map(function (c) { return c.id; }).join(','), classes);
+    acPager('classTablePager', paged.pager, renderClasses);
+    tbody.innerHTML = paged.items.map(function (item) {
         const course = ELIPS.getCourseById(item.courseId);
         const version = ELIPS.getCurriculumVersionById(item.curriculumVersionId);
         const activeCount = ELIPS.activeClassEnrollmentCount(item.id);
@@ -316,10 +349,13 @@ function renderSessions() {
 
     if (sessions.length === 0) {
         tbody.innerHTML = '<tr><td colspan="8" style="text-align: center; color: var(--text-secondary);">Belum ada sesi pertemuan untuk filter ini.</td></tr>';
+        acPager('sessionTablePager', null, renderSessions);
         return;
     }
 
-    tbody.innerHTML = sessions.map(function (entry) {
+    const paged = acPaged('sessionTablePager', filter + '|' + sessions.map(function (e) { return e.session.id; }).join(','), sessions);
+    acPager('sessionTablePager', paged.pager, renderSessions);
+    tbody.innerHTML = paged.items.map(function (entry) {
         const item = entry.session;
         const classItem = entry.classItem;
         const actions = [];
@@ -717,14 +753,18 @@ function saveInstructor() {
 }
 
 // ---------- Roster modal ----------
+let rosterSelected = new Set();
+
 function openRosterModal(classId) {
     activeRosterClassId = Number(classId);
+    rosterSelected = new Set();
     renderRoster();
     document.getElementById('rosterModal').style.display = 'flex';
 }
 
 function closeRosterModal() {
     activeRosterClassId = null;
+    rosterSelected = new Set();
     document.getElementById('rosterModal').style.display = 'none';
 }
 
@@ -742,11 +782,14 @@ function renderRoster() {
     const candidates = ELIPS.getUsersByRole('peserta').filter(function (user) {
         return user.status === 'aktif' && enrolledIds.indexOf(user.id) === -1;
     });
-    document.getElementById('rosterCandidates').innerHTML = candidates.length === 0
+    const pagedCandidates = acPaged('rosterCandidatesPager', item.id + '|c|' + candidates.map(function (u) { return u.id; }).join(','), candidates);
+    acPager('rosterCandidatesPager', pagedCandidates.pager, renderRoster);
+    const candBox = document.getElementById('rosterCandidates');
+    candBox.innerHTML = pagedCandidates.items.length === 0
         ? '<span style="color: var(--text-secondary); font-size: 0.875rem;">Semua peserta aktif sudah terdaftar atau belum ada peserta baru.</span>'
-        : candidates.map(function (user) {
+        : pagedCandidates.items.map(function (user) {
             return '<label style="display: flex; align-items: center; gap: 0.5rem;">' +
-                '<input type="checkbox" value="' + user.id + '">' +
+                '<input type="checkbox" value="' + user.id + '"' + (rosterSelected.has(Number(user.id)) ? ' checked' : '') + '>' +
                 '<span>' + ELIPS.escapeHtml(user.name) + ' <small style="color: var(--text-secondary);">' + ELIPS.escapeHtml(user.email) + '</small></span>' +
                 '</label>';
         }).join('');
@@ -755,9 +798,12 @@ function renderRoster() {
     const tbody = document.getElementById('rosterTable');
     if (enrollments.length === 0) {
         tbody.innerHTML = '<tr><td colspan="4" style="text-align: center; color: var(--text-secondary);">Belum ada peserta di kelas ini.</td></tr>';
+        acPager('rosterTablePager', null, renderRoster);
         return;
     }
-    tbody.innerHTML = enrollments.map(function (enrollment) {
+    const pagedEnrollments = acPaged('rosterTablePager', item.id + '|e|' + enrollments.map(function (e) { return e.id; }).join(','), enrollments);
+    acPager('rosterTablePager', pagedEnrollments.pager, renderRoster);
+    tbody.innerHTML = pagedEnrollments.items.map(function (enrollment) {
         const student = ELIPS.getUserById(enrollment.studentId);
         const options = statuses.map(function (status) {
             return '<option value="' + status + '" ' + (status === enrollment.status ? 'selected' : '') + '>' + status + '</option>';
@@ -773,8 +819,7 @@ function renderRoster() {
 }
 
 function addRosterStudents() {
-    const checked = Array.from(document.querySelectorAll('#rosterCandidates input[type="checkbox"]:checked'))
-        .map(function (input) { return Number(input.value); });
+    const checked = Array.from(rosterSelected);
     if (checked.length === 0) {
         alert('Pilih minimal satu peserta.');
         return;
@@ -785,6 +830,7 @@ function addRosterStudents() {
         return;
     }
     ELIPS.toast(result.message);
+    rosterSelected.clear();
     renderRoster();
     renderAll();
 }
@@ -963,6 +1009,56 @@ function removeSession(id) {
 }
 
 // ---------- Attendance modal ----------
+let attendanceSession = null;
+let attendanceEnrollments = [];
+let attendanceDraft = {};
+
+function syncAttendanceDraft() {
+    const rows = Array.from(document.querySelectorAll('#attendanceTableBody tr[data-enrollment-id]'));
+    rows.forEach(function (row) {
+        const id = Number(row.dataset.enrollmentId);
+        if (!attendanceDraft[id]) return;
+        attendanceDraft[id].status = row.querySelector('.attendance-status').value;
+        attendanceDraft[id].note = row.querySelector('.attendance-note').value.trim();
+    });
+}
+
+function renderAttendanceRows() {
+    const session = attendanceSession;
+    const tbody = document.getElementById('attendanceTableBody');
+    if (!session) {
+        tbody.innerHTML = '';
+        acPager('attendanceTablePager', null, renderAttendanceRows);
+        return;
+    }
+    const paged = acPaged('attendanceTablePager', session.id + '|' + attendanceEnrollments.map(function (e) { return e.id; }).join(','), attendanceEnrollments);
+    acPager('attendanceTablePager', paged.pager, function () {
+        syncAttendanceDraft();
+        renderAttendanceRows();
+    });
+    if (attendanceEnrollments.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="3" style="text-align: center; color: var(--text-secondary);">Belum ada peserta aktif pada kelas ini.</td></tr>';
+        return;
+    }
+    tbody.innerHTML = paged.items.map(function (enrollment) {
+        const student = ELIPS.getUserById(enrollment.studentId);
+        const existing = ELIPS.getAttendance(session.id, enrollment.id);
+        const draft = attendanceDraft[enrollment.id];
+        const status = draft ? draft.status : 'present';
+        const note = draft ? draft.note : '';
+        const options = ATTENDANCE_STATUSES.map(function (value) {
+            return '<option value="' + value + '" ' + (value === status ? 'selected' : '') + '>' +
+                ELIPS.escapeHtml(attendanceStatusLabel(value)) + '</option>';
+        }).join('');
+        return '<tr data-enrollment-id="' + enrollment.id + '">' +
+            '<td><div class="table-course-title">' + ELIPS.escapeHtml(student ? student.name : 'Peserta #' + enrollment.studentId) + '</div>' +
+            '<div class="table-course-meta">' + ELIPS.escapeHtml(student ? student.email : '') + (existing ? ' • sudah tercatat' : '') + '</div></td>' +
+            '<td><select class="form-input attendance-status" style="padding: 0.375rem 0.5rem; font-size: 0.8125rem;">' + options + '</select></td>' +
+            '<td><input type="text" class="form-input attendance-note" value="' + ELIPS.escapeHtml(note) + '" placeholder="Opsional"></td>' +
+            '</tr>';
+    }).join('');
+}
+
 function openAttendanceModal(sessionId) {
     const session = ELIPS.getClassSessionById(sessionId);
     if (!session) {
@@ -970,12 +1066,21 @@ function openAttendanceModal(sessionId) {
         return;
     }
     const classItem = ELIPS.getClassById(session.classId);
-    const enrollments = ELIPS.getClassEnrollments(session.classId).filter(function (enrollment) {
+    attendanceEnrollments = ELIPS.getClassEnrollments(session.classId).filter(function (enrollment) {
         return ['active', 'pending', 'completed'].indexOf(enrollment.status) !== -1;
     }).sort(function (a, b) {
         const userA = ELIPS.getUserById(a.studentId);
         const userB = ELIPS.getUserById(b.studentId);
         return String(userA ? userA.name : '').localeCompare(String(userB ? userB.name : ''));
+    });
+    attendanceSession = session;
+    attendanceDraft = {};
+    attendanceEnrollments.forEach(function (enrollment) {
+        const existing = ELIPS.getAttendance(session.id, enrollment.id);
+        attendanceDraft[enrollment.id] = {
+            status: existing ? existing.status : 'present',
+            note: existing ? (existing.note || '') : ''
+        };
     });
 
     document.getElementById('attendanceSessionId').value = session.id;
@@ -984,53 +1089,37 @@ function openAttendanceModal(sessionId) {
         formatSessionDate(session.sessionDate) + ' • ' + session.startTime + '-' + session.endTime +
         ' • ' + sessionStatusLabel(session.status);
     document.getElementById('attendanceReason').value = '';
-
-    const tbody = document.getElementById('attendanceTableBody');
-    if (enrollments.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="3" style="text-align: center; color: var(--text-secondary);">Belum ada peserta aktif pada kelas ini.</td></tr>';
-    } else {
-        tbody.innerHTML = enrollments.map(function (enrollment) {
-            const student = ELIPS.getUserById(enrollment.studentId);
-            const existing = ELIPS.getAttendance(session.id, enrollment.id);
-            const status = existing ? existing.status : (session.status === 'completed' ? 'present' : 'present');
-            const options = ATTENDANCE_STATUSES.map(function (value) {
-                return '<option value="' + value + '" ' + (value === status ? 'selected' : '') + '>' +
-                    ELIPS.escapeHtml(attendanceStatusLabel(value)) + '</option>';
-            }).join('');
-            return '<tr data-enrollment-id="' + enrollment.id + '">' +
-                '<td><div class="table-course-title">' + ELIPS.escapeHtml(student ? student.name : 'Peserta #' + enrollment.studentId) + '</div>' +
-                '<div class="table-course-meta">' + ELIPS.escapeHtml(student ? student.email : '') + (existing ? ' • sudah tercatat' : '') + '</div></td>' +
-                '<td><select class="form-input attendance-status" style="padding: 0.375rem 0.5rem; font-size: 0.8125rem;">' + options + '</select></td>' +
-                '<td><input type="text" class="form-input attendance-note" value="' + ELIPS.escapeHtml(existing ? (existing.note || '') : '') + '" placeholder="Opsional"></td>' +
-                '</tr>';
-        }).join('');
-    }
+    renderAttendanceRows();
     document.getElementById('attendanceModal').style.display = 'flex';
 }
 
 function closeAttendanceModal() {
+    attendanceSession = null;
+    attendanceEnrollments = [];
+    attendanceDraft = {};
     document.getElementById('attendanceModal').style.display = 'none';
 }
 
 function saveAttendance() {
+    syncAttendanceDraft();
     const sessionId = Number(document.getElementById('attendanceSessionId').value);
     const session = ELIPS.getClassSessionById(sessionId);
     if (!session) {
         alert('Sesi tidak ditemukan.');
         return;
     }
-    const rows = Array.from(document.querySelectorAll('#attendanceTableBody tr[data-enrollment-id]'));
-    if (rows.length === 0) {
+    if (attendanceEnrollments.length === 0) {
         alert('Tidak ada peserta pada kelas ini.');
         return;
     }
     const reason = document.getElementById('attendanceReason').value.trim();
     const records = [];
     let changed = false;
-    rows.forEach(function (row) {
-        const enrollmentId = Number(row.dataset.enrollmentId);
-        const status = row.querySelector('.attendance-status').value;
-        const note = row.querySelector('.attendance-note').value.trim();
+    attendanceEnrollments.forEach(function (enrollment) {
+        const enrollmentId = enrollment.id;
+        const draft = attendanceDraft[enrollmentId] || { status: 'present', note: '' };
+        const status = draft.status;
+        const note = draft.note;
         const existing = ELIPS.getAttendance(sessionId, enrollmentId);
         if (existing && existing.status !== status) changed = true;
         const record = { enrollmentId: enrollmentId, status: status, note: note };
@@ -1076,11 +1165,13 @@ function openRecapModal(classId) {
     if (!recap.students || recap.students.length === 0) {
         document.getElementById('recapBody').innerHTML = '<p style="color: var(--text-secondary);">Belum ada peserta aktif pada kelas ini.</p>' +
             '<p style="font-size: 0.875rem; color: var(--text-secondary);">' + ELIPS.escapeHtml(policyText) + '</p>';
+        acPager('recapBodyPager', null, function () { openRecapModal(id); });
         document.getElementById('recapModal').style.display = 'flex';
         return;
     }
 
-    const rows = recap.students.map(function (student) {
+    const paged = acPaged('recapBodyPager', id + '|' + recap.students.map(function (s) { return s.studentId; }).join(','), recap.students);
+    const rows = paged.items.map(function (student) {
         const percentage = Number(student.percentage) || 0;
         const badgeClass = percentage >= 75 ? 'badge-success' : (percentage >= 50 ? 'badge-warning' : 'badge');
         const details = (student.sessions || []).map(function (detail) {
@@ -1114,6 +1205,7 @@ function openRecapModal(classId) {
         '<thead><tr><th>Peserta</th><th>Hadir</th><th>Terlambat</th><th>Izin</th><th>Sakit</th><th>Alpa</th><th>JP Hadir / Wajib</th><th>Kehadiran</th></tr></thead>' +
         '<tbody>' + rows + '</tbody></table></div>' +
         '<p style="font-size: 0.8125rem; color: var(--text-secondary);">' + ELIPS.escapeHtml(policyText) + '</p>';
+    acPager('recapBodyPager', paged.pager, function () { openRecapModal(id); });
     document.getElementById('recapModal').style.display = 'flex';
 }
 
@@ -1130,5 +1222,15 @@ document.addEventListener('DOMContentLoaded', function () {
     if (user.role === 'karyawan' && ELIPS.employee.initEmployeeShell) {
         ELIPS.employee.initEmployeeShell(user, { toggleId: 'opsSidebarToggle', backdropId: 'opsSidebarBackdrop' });
     }
+    const candBox = document.getElementById('rosterCandidates');
+    if (candBox) candBox.addEventListener('change', function (e) {
+        if (!e.target.matches('input[type="checkbox"]')) return;
+        const id = Number(e.target.value);
+        if (e.target.checked) rosterSelected.add(id);
+        else rosterSelected.delete(id);
+    });
+    const attBody = document.getElementById('attendanceTableBody');
+    if (attBody) attBody.addEventListener('change', syncAttendanceDraft);
+    if (attBody) attBody.addEventListener('input', syncAttendanceDraft);
     renderAll();
 });

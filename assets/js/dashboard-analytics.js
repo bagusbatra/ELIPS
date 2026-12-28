@@ -462,25 +462,67 @@
         return svg;
     }
 
-    // ---------- Tabel (kembaran grafik) ----------
+    // ---------- Tabel (kembaran grafik, 20 baris/halaman) ----------
+    function pageState() {
+        if (!ctl) return null;
+        if (!ctl.tablePages) ctl.tablePages = {};
+        return ctl.tablePages;
+    }
+
+    function pagerFor(host) {
+        var id = host.id + 'Pager';
+        var node = document.getElementById(id);
+        if (!node) {
+            node = document.createElement('div');
+            node.id = id;
+            node.className = 'lm-pager';
+            if (host.parentNode) host.parentNode.insertBefore(node, host.nextSibling);
+        }
+        return node;
+    }
+
     function fillTable(host, headers, rows, caption) {
-        host.innerHTML = '';
-        var wrap = el('div', 'an-table-wrap');
-        var table = el('table', 'an-table');
-        var cap = el('caption', 'an-sr', caption);
-        table.appendChild(cap);
-        var thead = el('thead'), trh = el('tr');
-        headers.forEach(function (h) { var th = el('th', '', h); th.scope = 'col'; trh.appendChild(th); });
-        thead.appendChild(trh); table.appendChild(thead);
-        var tbody = el('tbody');
-        rows.forEach(function (r) {
-            var tr = el('tr');
-            r.forEach(function (c, i) { var cell = el(i === 0 ? 'th' : 'td', '', c); if (i === 0) cell.scope = 'row'; tr.appendChild(cell); });
-            tbody.appendChild(tr);
-        });
-        table.appendChild(tbody);
-        wrap.appendChild(table);
-        host.appendChild(wrap);
+        var pages = pageState();
+        var sig = caption + '|' + headers.join('|') + '|' + rows.length + '|'
+            + JSON.stringify(rows[0] || []) + '|' + JSON.stringify(rows[rows.length - 1] || []);
+        var page = 1;
+        if (pages) {
+            if (pages[host.id + '_sig'] !== sig) { pages[host.id + '_sig'] = sig; pages[host.id] = 1; }
+            page = pages[host.id] || 1;
+        }
+        function draw() {
+            host.innerHTML = '';
+            var pg = (root.ELIPS && root.ELIPS.pagination)
+                ? root.ELIPS.pagination.normalize({ page: page, pageSize: 20, total: rows.length })
+                : null;
+            var visible = pg ? rows.slice((pg.page - 1) * 20, pg.page * 20) : rows;
+            var wrap = el('div', 'an-table-wrap');
+            var table = el('table', 'an-table');
+            var cap = el('caption', 'an-sr', caption);
+            table.appendChild(cap);
+            var thead = el('thead'), trh = el('tr');
+            headers.forEach(function (h) { var th = el('th', '', h); th.scope = 'col'; trh.appendChild(th); });
+            thead.appendChild(trh); table.appendChild(thead);
+            var tbody = el('tbody');
+            visible.forEach(function (r) {
+                var tr = el('tr');
+                r.forEach(function (c, i) { var cell = el(i === 0 ? 'th' : 'td', '', c); if (i === 0) cell.scope = 'row'; tr.appendChild(cell); });
+                tbody.appendChild(tr);
+            });
+            table.appendChild(tbody);
+            wrap.appendChild(table);
+            host.appendChild(wrap);
+            if (pg && root.ELIPS.pagination) {
+                page = pg.page;
+                if (pages) pages[host.id] = page;
+                root.ELIPS.pagination.render(pagerFor(host), pg, function (next) {
+                    page = next;
+                    if (pages) pages[host.id] = next;
+                    draw();
+                });
+            }
+        }
+        draw();
     }
 
     // ============================================================
@@ -766,9 +808,19 @@
             $('anRankMore').hidden = true;
             return;
         }
-        var limit = ctl.state.showAll ? v.rows.length : 8;
+        var pages = pageState();
+        var rSig = ctl.state.by + '|' + v.rows.length + '|' + (v.rows[0] ? v.rows[0].name : '') + '|' + (v.rows[v.rows.length - 1] ? v.rows[v.rows.length - 1].name : '');
+        var rPage = 1;
+        if (pages) {
+            if (pages.anRank_sig !== rSig) { pages.anRank_sig = rSig; pages.anRank = 1; }
+            rPage = pages.anRank || 1;
+        }
+        var pg = (root.ELIPS && root.ELIPS.pagination)
+            ? root.ELIPS.pagination.normalize({ page: rPage, pageSize: 20, total: v.rows.length })
+            : null;
+        if (pg) rPage = pg.page;
         var ul = el('ul', 'an-rank-list');
-        v.rows.slice(0, limit).forEach(function (r) {
+        v.rows.slice((rPage - 1) * 20, rPage * 20).forEach(function (r) {
             var li = el('li', 'an-rank-row');
             li.appendChild(el('span', 'an-rank-name', r.name));
             var track = el('span', 'an-rank-track');
@@ -782,9 +834,15 @@
             ul.appendChild(li);
         });
         host.appendChild(ul);
+        if (pg && root.ELIPS.pagination) {
+            if (pages) pages.anRank = rPage;
+            root.ELIPS.pagination.render(pagerFor(host), pg, function (next) {
+                if (pages) pages.anRank = next;
+                renderRank();
+            });
+        }
         var more = $('anRankMore');
-        more.hidden = v.rows.length <= 8;
-        more.textContent = ctl.state.showAll ? 'Tampilkan 8 teratas' : 'Tampilkan semua (' + v.rows.length + ')';
+        if (more) more.hidden = true;
         fillTable($('anTableRank'), ['Nama', 'Sesi', 'Tepat waktu', 'Rasio'],
             v.rows.map(function (r) { return [r.name, fmtInt(r.den), fmtInt(r.ontime), fmtPct(r.ratio)]; }), 'Ketepatan waktu per ' + label);
     }

@@ -86,10 +86,113 @@
         return p;
     }
 
+    function localDataList(collection, p) {
+        var key = (window.ELIPS.KEYS || {})[collection] || collection;
+        var items = (Array.isArray(p.localItems) ? p.localItems : (window.ELIPS.read ? window.ELIPS.read(key, []) : [])).slice();
+        var filter = p.filter;
+        if (filter && typeof filter === 'object') {
+            items = items.filter(function (row) {
+                if (!row || typeof row !== 'object') return false;
+                return Object.keys(filter).every(function (k) {
+                    var val = filter[k];
+                    if (val === '' || val === null || val === 'all') return true;
+                    var actual = row[k];
+                    if (!isNaN(Number(val)) && !isNaN(Number(actual))) return Number(actual) === Number(val);
+                    return String(actual == null ? '' : actual).toLowerCase() === String(val).toLowerCase();
+                });
+            });
+        }
+        var parseList = function (val, lower) {
+            if (val == null) return [];
+            if (!Array.isArray(val)) val = String(val).split(',');
+            var out = val.map(function (v) { return String(v).trim(); }).filter(Boolean);
+            return lower ? out.map(function (v) { return v.toLowerCase(); }) : out;
+        };
+        var roles = parseList(p.roles, true);
+        if (roles.length) {
+            items = items.filter(function (row) {
+                return row && roles.indexOf(String(row.role == null ? '' : row.role).toLowerCase()) !== -1;
+            });
+        }
+        var keyField = String(p.keyField || 'id');
+        var ids = parseList(p.ids);
+        if (ids.length) {
+            var idSet = {};
+            ids.forEach(function (v) { idSet[v] = true; });
+            items = items.filter(function (row) {
+                return row && idSet[String(row[keyField] == null ? '' : row[keyField])] === true;
+            });
+        }
+        var q = String(p.q || '').trim().toLowerCase();
+        if (q) {
+            var fields = parseList(p.fields);
+            items = items.filter(function (row) {
+                if (!row || typeof row !== 'object') return false;
+                var lowerMap = {};
+                if (fields.length) Object.keys(row).forEach(function (k) { lowerMap[k.toLowerCase()] = k; });
+                var keys = fields.length ? fields.map(function (f) { return lowerMap[f.toLowerCase()]; }).filter(Boolean) : Object.keys(row);
+                return keys.some(function (k) {
+                    if (!fields.length && (k === 'content' || k === 'body' || k === 'description' || k === 'notes')) return false;
+                    var v = row[k];
+                    return v !== null && v !== undefined && typeof v !== 'object' &&
+                        String(v).toLowerCase().indexOf(q) !== -1;
+                });
+            });
+        }
+        var orderIds = parseList(p.orderIds);
+        if (orderIds.length) {
+            var rank = {};
+            orderIds.forEach(function (v, i) { rank[v] = i; });
+            items.sort(function (a, b) {
+                var ka = String(a && a[keyField] == null ? '' : a[keyField]);
+                var kb = String(b && b[keyField] == null ? '' : b[keyField]);
+                return (rank[ka] === undefined ? 1000000000 : rank[ka]) -
+                    (rank[kb] === undefined ? 1000000000 : rank[kb]);
+            });
+        } else {
+        var sort = String(p.sort || 'id');
+        var dir = String(p.dir || 'asc').toLowerCase() === 'desc' ? -1 : 1;
+        items.sort(function (a, b) {
+            var va = a ? a[sort] : null, vb = b ? b[sort] : null;
+            var cmp = (!isNaN(Number(va)) && !isNaN(Number(vb)) && va !== null && vb !== null)
+                ? Number(va) - Number(vb)
+                : String(va == null ? '' : va).localeCompare(String(vb == null ? '' : vb));
+            if (cmp !== 0) return cmp * dir;
+            return Number(a && a.id || 0) - Number(b && b.id || 0);
+        });
+        }
+        var state = normalize(p);
+        var slice = p.all ? items : items.slice((state.page - 1) * state.pageSize, state.page * state.pageSize);
+        return {
+            items: slice,
+            pagination: p.all
+                ? { page: 1, pageSize: Math.max(1, items.length), total: items.length, totalPages: 1, hasPrev: false, hasNext: false }
+                : { page: state.page, pageSize: state.pageSize, total: items.length, totalPages: state.totalPages, hasPrev: state.hasPrev, hasNext: state.hasNext }
+        };
+    }
+
+    /** Ambil satu halaman koleksi snapshot dari server (fallback lokal bila mode demo). */
+    function dataList(collection, params) {
+        var p = Object.assign({ page: 1, pageSize: DEFAULT_PAGE_SIZE }, params || {}, { collection: collection });
+        if (Array.isArray(p.ids) && p.ids.length === 0) {
+            return { items: [], pagination: { page: 1, pageSize: DEFAULT_PAGE_SIZE, total: 0, totalPages: 1, hasPrev: false, hasNext: false } };
+        }
+        if (window.ELIPS && window.ELIPS.api && window.ELIPS.api.enabled) {
+            var payload = Object.assign({}, p);
+            delete payload.localItems;
+            var user = window.ELIPS.getCurrentUser ? window.ELIPS.getCurrentUser() : null;
+            var action = user ? 'data.list' : 'public.list';
+            var res = window.ELIPS.api.call(action, payload);
+            if (res && res.ok && res.data) return res.data;
+        }
+        return localDataList(collection, p);
+    }
+
     window.ELIPS = window.ELIPS || {};
     window.ELIPS.pagination = {
         pageSize: DEFAULT_PAGE_SIZE,
         normalize: normalize,
-        render: render
+        render: render,
+        dataList: dataList
     };
 })();

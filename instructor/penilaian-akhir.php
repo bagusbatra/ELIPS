@@ -39,5 +39,6 @@ layout('app', $page);
             <div id="tpBanner"></div>
             <section class="tp-stats" id="tpStats"></section>
             <div id="tpList"><div class="tp-skel" style="height: 280px"></div></div>
+        <div id="tpListPager" class="lm-pager"></div>
         </main>
 <?php end_layout(); ?>

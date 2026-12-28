@@ -29,6 +29,8 @@
     var selected = {};
     var currentCancel = null;
     var currentLink = null;
+    var regPage = 1;
+    var regSig = '';
 
     function $(id) { return document.getElementById(id); }
     function esc(value) { return ELIPS.escapeHtml(value === null || value === undefined ? '' : String(value)); }
@@ -208,10 +210,24 @@
         renderChips();
         renderBadge();
         populateCourseFilter();
-        var rows = filtered();
+        var all = filtered();
+        var course = $('filterRegCourse') ? $('filterRegCourse').value : 'all';
+        var search = $('searchRegistrations') ? $('searchRegistrations').value.trim() : '';
+        var sig = [statusFilter, course, search, all.length].join('|');
+        if (sig !== regSig) { regSig = sig; regPage = 1; }
+        var ids = all.map(function (r) { return r.id; });
+        var paged = ELIPS.pagination ? ELIPS.pagination.dataList('courseRegistrations', {
+            ids: ids, orderIds: ids, page: regPage, pageSize: 20, localItems: all
+        }) : { items: all.slice((regPage - 1) * 20, regPage * 20), pagination: { page: regPage, pageSize: 20, total: all.length, totalPages: Math.max(1, Math.ceil(all.length / 20)) } };
+        var rows = paged.items || [];
+        regPage = (paged.pagination && paged.pagination.page) || regPage;
+        if (ELIPS.pagination) ELIPS.pagination.render('registrationsPager', paged.pagination, function (next) {
+            regPage = next;
+            renderRegistrations();
+        });
         var tbody = $('registrationsTable');
         var count = $('usRegCount');
-        if (count) count.textContent = rows.length + ' dari ' + registrations.length + ' pendaftar';
+        if (count) count.textContent = all.length + ' dari ' + registrations.length + ' pendaftar';
         if (tbody) {
             tbody.innerHTML = rows.length
                 ? rows.map(rowHtml).join('')

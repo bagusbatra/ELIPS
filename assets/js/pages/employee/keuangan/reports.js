@@ -7,10 +7,10 @@
     function esc(s) { return ELIPS.escapeHtml(String(s == null ? '' : s)); }
     function fmtRp(n) { return 'Rp ' + Number(n || 0).toLocaleString('id-ID'); }
 
-    var state = { tab: 'pemasukan', rows: [], q: '', period: 'all', month: (new Date()).toISOString().slice(0,7) };
+    var state = { tab: 'pemasukan', rows: [], q: '', period: 'all', month: (new Date()).toISOString().slice(0,7), page: 1, sig: '' };
 
     function load() {
-        var res = ELIPS.api.call('payment.invoices', { status: 'all' });
+        var res = ELIPS.api.call('payment.invoices', { status: 'all', all: 1 });
         state.rows = (res && res.data) ? res.data : (Array.isArray(res) ? res : []);
         if (!Array.isArray(state.rows)) state.rows = [];
         render();
@@ -124,18 +124,34 @@
     function renderTable(list, mode) {
         var body = $('reportTableBody');
         var sorted = list.slice().sort(function (a, b) {
-            return mode === 'pemasukan' ? (b.paid - a.paid) : (b.remaining - a.remaining || b.due - a.due);
+            var cmp = mode === 'pemasukan' ? (b.paid - a.paid) : (b.remaining - a.remaining || b.due - a.due);
+            return cmp !== 0 ? cmp : String(a.name || '').localeCompare(String(b.name || ''));
+        }).map(function (r) {
+            return Object.assign({}, r, { id: String(r.studentId || r.email || r.name || '0') });
         });
-        if (!sorted.length) {
+        var keys = sorted.map(function (r) { return r.id; });
+        var sig = [state.tab, state.q, state.period, state.month, keys.length, keys[0] || '', keys[keys.length - 1] || ''].join('|');
+        if (sig !== state.sig) { state.sig = sig; state.page = 1; }
+        var paged = ELIPS.pagination ? ELIPS.pagination.dataList('financeStudentAggregates', {
+            ids: keys, orderIds: keys, page: state.page, pageSize: 20, localItems: sorted
+        }) : { items: sorted.slice((state.page - 1) * 20, state.page * 20), pagination: { page: state.page, pageSize: 20, total: sorted.length, totalPages: Math.max(1, Math.ceil(sorted.length / 20)) } };
+        var rows = paged.items || [];
+        state.page = (paged.pagination && paged.pagination.page) || state.page;
+        if (ELIPS.pagination) ELIPS.pagination.render('reportTablePager', paged.pagination, function (next) {
+            state.page = next;
+            renderTable(list, mode);
+        });
+        if (!rows.length) {
             body.innerHTML = '<tr><td colspan="7" class="us-empty-cell">Tidak ada data siswa.</td></tr>';
             return;
         }
-        body.innerHTML = sorted.map(function (r, idx) {
+        var offset = (state.page - 1) * 20;
+        body.innerHTML = rows.map(function (r, idx) {
             var rate = pct(r.paid, r.due);
             var status = r.remaining <= 0 ? '<span class="badge badge-success">Lunas</span>'
                 : (r.paid > 0 ? '<span class="badge badge-warning">Sebagian</span>' : '<span class="badge badge-danger">Belum bayar</span>');
             return '<tr>'
-                + '<td>' + (idx + 1) + '</td>'
+                + '<td>' + (offset + idx + 1) + '</td>'
                 + '<td><div class="us-user-cell"><span class="us-avatar is-admin">' + esc((r.name || 'S').trim().charAt(0).toUpperCase()) + '</span><div class="us-user-meta"><div class="us-user-name">' + esc(r.name) + '</div><div class="us-user-sub">' + esc(r.email || r.phone || '-') + '</div></div></div></td>'
                 + '<td class="num">' + fmtRp(r.due) + '</td>'
                 + '<td class="num">' + fmtRp(r.paid) + '</td>'

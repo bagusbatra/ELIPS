@@ -45,6 +45,7 @@ layout('page', $page);
                             </button>
                         </div>
                         <div id="verifyResult" class="verify-result"></div>
+                        <div id="verifyTranscriptPager" class="lm-pager"></div>
                     </div>
                 </div>
                 <p class="lp-verify-note">Pindai kode QR pada sertifikat atau masukkan nomor sertifikat untuk memeriksa keasliannya.</p>
