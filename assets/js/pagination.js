@@ -50,7 +50,7 @@
         var p = normalize(state);
         if (p.total === 0) {
             el.innerHTML = '';
-            el.className = (el.className || '').replace(/\s*\bel-pagination\b/g, '') + ' el-pagination is-empty';
+            el.classList.add('el-pagination', 'is-empty');
             return p;
         }
 
@@ -71,19 +71,62 @@
             + '</div>';
 
         el.innerHTML = html;
-        el.className = (el.className || '').replace(/\s*\bel-pagination\b/g, '') + ' el-pagination';
+        el.classList.add('el-pagination');
+        el.classList.remove('is-empty');         // tampil lagi setelah sebelumnya kosong
 
-        if (el.__elPagBound !== onPageChange) {
-            el.__elPagBound = onPageChange;
+        el.__elPagBound = onPageChange;          // selalu simpan callback terbaru
+        if (!el.__elPagListener) {               // listener cukup dipasang satu kali
+            el.__elPagListener = true;
             el.addEventListener('click', function (e) {
                 var btn = e.target.closest('[data-page]');
                 if (!btn || btn.disabled) return;
                 var next = Number(btn.getAttribute('data-page'));
                 if (!isFinite(next) || next < 1) return;
-                if (typeof el.__elPagBound === 'function') el.__elPagBound(next);
+                if (el.__elPagBusy || typeof el.__elPagBound !== 'function') return;
+                el.__elPagBusy = true;
+                el.classList.add('is-loading');
+                var buttons = Array.prototype.filter.call(el.querySelectorAll('[data-page]'), function (b) { return !b.disabled; });
+                buttons.forEach(function (b) { b.disabled = true; });
+                window.setTimeout(function () {
+                    try {
+                        el.__elPagBound(next);
+                    } finally {
+                        el.__elPagBusy = false;
+                        el.classList.remove('is-loading');
+                        // Bila callback tidak menggambar ulang pager, aktifkan lagi tombolnya.
+                        buttons.forEach(function (b) { if (el.contains(b)) b.disabled = false; });
+                    }
+                }, 30);
             });
         }
         return p;
+    }
+
+    var domPages = {};
+
+    // list = elemen yang anak langsungnya adalah baris (tbody atau div daftar).
+    // key  = penanda daftar + filternya; halaman aktif diingat per key.
+    function paginateDom(list, key, pageSize) {
+        if (!list) return;
+        var size = clamp(pageSize || DEFAULT_PAGE_SIZE, 1, DEFAULT_PAGE_SIZE);
+        var anchor = list.tagName === 'TBODY' ? list.closest('table') : list;
+        var pager = anchor.nextElementSibling;
+        if (!pager || !pager.hasAttribute('data-dom-pager')) {
+            pager = document.createElement('div');
+            pager.setAttribute('data-dom-pager', '');
+            anchor.parentNode.insertBefore(pager, anchor.nextSibling);
+        }
+        var rows = Array.prototype.slice.call(list.children);
+        function show(page) {
+            var p = normalize({ page: page, pageSize: size, total: rows.length });
+            domPages[key] = p.page;
+            rows.forEach(function (row, i) {
+                row.classList.toggle('el-page-hide', i < p.from - 1 || i >= p.to);
+            });
+            // Satu halaman saja: tidak perlu tombol.
+            render(pager, rows.length > size ? p : { total: 0 }, show);
+        }
+        show(domPages[key] || 1);
     }
 
     function localDataList(collection, p) {
@@ -181,7 +224,8 @@
             var payload = Object.assign({}, p);
             delete payload.localItems;
             var user = window.ELIPS.getCurrentUser ? window.ELIPS.getCurrentUser() : null;
-            var action = user ? 'data.list' : 'public.list';
+            // Koleksi publik hanya dilayani public.list, juga untuk pengguna yang sudah login.
+            var action = user && !/^(courseClasses|courseModules|certificateTranscript)$/.test(collection) ? 'data.list' : 'public.list';
             var res = window.ELIPS.api.call(action, payload);
             if (res && res.ok && res.data) return res.data;
         }
@@ -193,6 +237,7 @@
         pageSize: DEFAULT_PAGE_SIZE,
         normalize: normalize,
         render: render,
+        dom: paginateDom,
         dataList: dataList
     };
 })();

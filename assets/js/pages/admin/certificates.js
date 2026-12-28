@@ -160,19 +160,12 @@ document.addEventListener('DOMContentLoaded', function () {
     }
 
     function renderPager() {
-        var pager = $('certPager');
-        if (!pager) return;
-        var total = Number((pagination && pagination.total) || 0);
-        var pages = Math.max(1, Number((pagination && pagination.totalPages) || 1));
-        var p = Number((pagination && pagination.page) || page || 1);
-        if (!total) { pager.innerHTML = ''; return; }
-        if (pages <= 1) { pager.innerHTML = '<span class="us-count">Menampilkan semua ' + total + '</span>'; return; }
-        var from = (p - 1) * pageSize + 1;
-        var to = Math.min(total, p * pageSize);
-        pager.innerHTML = '<span class="us-count">Menampilkan ' + from + '-' + to + ' dari ' + total + '</span><span class="lm-pages">' +
-            '<button type="button" class="btn btn-outline" data-page="' + (p - 1) + '"' + (p <= 1 ? ' disabled' : '') + ' aria-label="Halaman sebelumnya"><i class="bi bi-chevron-left"></i></button>' +
-            '<b>' + p + ' / ' + pages + '</b>' +
-            '<button type="button" class="btn btn-outline" data-page="' + (p + 1) + '"' + (p >= pages ? ' disabled' : '') + ' aria-label="Halaman berikutnya"><i class="bi bi-chevron-right"></i></button></span>';
+        ELIPS.pagination.render('certPager', {
+            page: (pagination && pagination.page) || page, pageSize: pageSize, total: (pagination && pagination.total) || 0
+        }, function (next) {
+            page = next;
+            load();
+        });
     }
 
     function updateIssueButton() {
@@ -400,13 +393,6 @@ document.addEventListener('DOMContentLoaded', function () {
     on('certSearch', 'input', function () { clearTimeout(timer); timer = setTimeout(function () { page = 1; load(); }, 250); });
     on('certRefresh', 'click', function () { load(); });
     document.addEventListener('elips:cert-pickup-done', function () { load(); });
-    var pagerEl = $('certPager');
-    if (pagerEl) pagerEl.addEventListener('click', function (e) {
-        var btn = e.target.closest('[data-page]');
-        if (!btn || btn.disabled) return;
-        page = Number(btn.getAttribute('data-page')) || 1;
-        load();
-    });
 
     load();
 });

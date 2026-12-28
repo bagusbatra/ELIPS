@@ -85,9 +85,6 @@ function renderDashboardMiniCal(sessions, todayKey) {
     grid.innerHTML = html;
 }
 
-var dashAgendaPage = 1;
-var dashAgendaPagination = { page: 1, pageSize: 20, total: 0, totalPages: 1 };
-var dashAgendaSig = '';
 
 function renderDashboardAgenda(sessions, todayKey) {
     const box = document.getElementById('schedAgenda');
@@ -99,19 +96,8 @@ function renderDashboardAgenda(sessions, todayKey) {
                 String(a.startTime || '').localeCompare(String(b.startTime || '')) ||
                 Number(a.id || 0) - Number(b.id || 0);
         });
-    const sig = [todayKey, all.length, all[0] ? all[0].id : '', all[all.length - 1] ? all[all.length - 1].id : ''].join('|');
-    if (sig !== dashAgendaSig) { dashAgendaSig = sig; dashAgendaPage = 1; }
-    const ids = all.map(function (s) { return s.id; });
-    const paged = ELIPS.pagination ? ELIPS.pagination.dataList('classSessions', {
-        ids: ids, orderIds: ids, page: dashAgendaPage, pageSize: 20
-    }) : { items: all.slice((dashAgendaPage - 1) * 20, dashAgendaPage * 20), pagination: { page: dashAgendaPage, pageSize: 20, total: all.length, totalPages: Math.max(1, Math.ceil(all.length / 20)) } };
-    const visible = paged.items || [];
-    dashAgendaPagination = paged.pagination || dashAgendaPagination;
-    dashAgendaPage = dashAgendaPagination.page || 1;
-    if (ELIPS.pagination) ELIPS.pagination.render('schedAgendaPager', dashAgendaPagination, function (next) {
-        dashAgendaPage = next;
-        renderDashboardSchedule(sessions);
-    });
+    // Agenda 3 hari tidak dipaginasi: hitungan per hari harus lengkap (dibatasi DASH_MAX_PER_DAY).
+    const visible = all;
     const groups = [
         { name: 'Kemarin', key: dashShift(todayKey, -1), cls: 'is-past' },
         { name: 'Hari ini', key: todayKey, cls: 'is-today' },

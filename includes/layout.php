@@ -133,7 +133,7 @@ function elips_script_list(array $page): array
     $list = $bundle !== null ? [$bundle] : $core;
     // Hak akses karyawan di browser; harus setelah inti dan sebelum skrip halaman.
     if (array_intersect(['admin', 'karyawan'], (array) ($page['roles'] ?? []))) {
-        $list[] = 'access';
+        $list[] = 'pages/admin/access';
     }
     foreach (($page['scripts'] ?? []) as $name) {
         if ($name === '@crud') {

@@ -31,7 +31,7 @@ function elips_data_list_finance_aggregates(array $p): array
     $res = elips_action_payment_invoices(['all' => true]);
     if (!$res['ok']) return $res;
     $map = [];
-    foreach (($res['data']['invoices'] ?? []) as $inv) {
+    foreach (($res['data']['items'] ?? []) as $inv) {
         if (!is_array($inv)) continue;
         $key = (string) ($inv['studentId'] ?? ($inv['studentEmail'] ?? ($inv['studentName'] ?? '0')));
         if ($key === '') $key = '0';
@@ -96,7 +96,8 @@ function elips_action_data_list(array $p): array
         if (!$res['ok']) return $res;
         $data = $res['data'] ?? [];
         $dataKeys = [
-            'financeInvoices' => 'invoices',
+            'financeInvoices' => 'items',
+            'paymentInvoices' => 'invoices',
             'marketingCampaigns' => 'campaigns',
             'marketingClients' => 'clients',
             'marketingTasks' => 'tasks',

@@ -1,4 +1,5 @@
 <?php
+// Direktori: api/snapshot.php
 declare(strict_types=1);
 
 // ============================================================
@@ -7,6 +8,8 @@ declare(strict_types=1);
 // model data JavaScript, sehingga UI dapat merender secara
 // sinkron dari cache.
 // ============================================================
+
+require_once __DIR__ . '/snapshot_scope.php';
 
 function elips_snapshot(): array
 {
@@ -447,7 +450,7 @@ function elips_snapshot(): array
         ];
     }
 
-    return elips_access_filter_snapshot([
+    return elips_scope_snapshot(elips_access_filter_snapshot([
         'users' => $users,
         'branches' => $branches,
         'categories' => $categories,
@@ -484,5 +487,5 @@ function elips_snapshot(): array
         'examResults' => $examResults,
         'auditLogs' => $auditLogs,
         'notifications' => $notifications,
-    ]);
+    ]));
 }

@@ -388,7 +388,7 @@ function elips_action_cert_registry(array $p): array
     return elips_ok('', [
         'rows' => $paged,
         'counts' => $counts,
-        'expiring' => array_values(array_slice($expiring, 0, 20)),
+        'expiring' => array_values($expiring), // lengkap: halaman memotongnya per 20 di browser
         'expiringTotal' => count($expiring),
         'classes' => $classes,
         'today' => $today->format('Y-m-d'),

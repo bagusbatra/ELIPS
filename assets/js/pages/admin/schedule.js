@@ -408,7 +408,6 @@ function eventHtml(item, startHour) {
 
 // ---------- Paginasi server-side (20/halaman) ----------
 
-var weekPage = 1;
 var jalurPage = 1;
 var scheduleSig = '';
 
@@ -436,9 +435,8 @@ function renderWeek() {
         end.getDate() + ' ' + SHORT_MONTHS[end.getMonth()] + ' ' + end.getFullYear();
     document.getElementById('wkJump').value = dateKey(weekStart);
 
-    const weekPaged = schedulePageData(sessionsForWeek(), weekPage, 20);
-    const week = weekPaged.items || [];
-    weekPage = (weekPaged.pagination && weekPaged.pagination.page) || weekPage;
+    // Kisi pekan adalah kalender: semua sesi pekan ini harus tampil (tanpa pagination).
+    const week = sessionsForWeek();
     let startHour = 8;
     let endHour = 18;
     week.forEach(function (session) {
@@ -475,10 +473,6 @@ function renderWeek() {
         '<div class="wk-body"><div class="wk-hours" style="height:' + (hours * HOUR_PX) + 'px">' + labels + '</div>' +
         '<div class="wk-cols" data-start="' + startHour + '">' + cols + '</div></div>' +
         (week.length === 0 ? '<div class="wk-empty">Tidak ada sesi pada pekan ini dengan filter yang dipilih.</div>' : '');
-    renderSchedulePager('wkWeekPager', weekPaged.pagination, function (next) {
-        weekPage = next;
-        renderWeek();
-    });
 }
 
 // Klik pada grid: blok sesi memilih sesi, area kosong membuka form tambah sesi.
@@ -736,7 +730,6 @@ function renderAllViews() {
     ].join('|');
     if (sig !== scheduleSig) {
         scheduleSig = sig;
-        weekPage = 1;
         jalurPage = 1;
     }
     renderBranchInfo();

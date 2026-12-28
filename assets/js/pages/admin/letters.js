@@ -241,17 +241,12 @@ document.addEventListener('DOMContentLoaded', function () {
         return html + '</tbody></table>';
     }
     function renderPager(pages, total) {
-        if (!total) { $('lmPager').innerHTML = ''; return; }
-        if (pages <= 1) { $('lmPager').innerHTML = '<span class="us-count">Menampilkan semua ' + total + '</span>'; return; }
-        var size = Number((pagination && pagination.pageSize) || PAGE_SIZE);
-        var page = Number((pagination && pagination.page) || state.page || 1);
-        var from = (page - 1) * size + 1;
-        var to = Math.min(total, page * size);
-        var h = '<span class="us-count">Menampilkan ' + from + '-' + to + ' dari ' + total + '</span><span class="lm-pages">' +
-            '<button type="button" class="btn btn-outline" data-page="' + (page - 1) + '"' + (page <= 1 ? ' disabled' : '') + ' aria-label="Halaman sebelumnya"><i class="bi bi-chevron-left"></i></button>' +
-            '<b>' + page + ' / ' + pages + '</b>' +
-            '<button type="button" class="btn btn-outline" data-page="' + (page + 1) + '"' + (page >= pages ? ' disabled' : '') + ' aria-label="Halaman berikutnya"><i class="bi bi-chevron-right"></i></button></span>';
-        $('lmPager').innerHTML = h;
+        ELIPS.pagination.render('lmPager', {
+            page: (pagination && pagination.page) || state.page || 1, pageSize: (pagination && pagination.pageSize) || PAGE_SIZE, total: total
+        }, function (next) {
+            state.page = next;
+            reload(true);
+        });
     }
 
     // ---------- modal tambah / ubah ----------
@@ -465,8 +460,6 @@ document.addEventListener('DOMContentLoaded', function () {
         if (ed) { openForm(findRow(ed.getAttribute('data-edit'))); return; }
         var row = e.target.closest('.lm-row');
         if (row && !e.target.closest('button,a')) { openDetail(row.getAttribute('data-id')); return; }
-        var pg = e.target.closest('[data-page]');
-        if (pg && !pg.disabled) { state.page = Number(pg.getAttribute('data-page')); reload(true); return; }
         var cp = e.target.closest('[data-copy]');
         if (cp) {
             var txt = cp.getAttribute('data-copy');

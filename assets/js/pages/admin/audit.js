@@ -160,17 +160,11 @@ document.addEventListener('DOMContentLoaded', function () {
     }
 
     function renderPager(pagination) {
-        var el = $('auPager');
-        var p = (window.ELIPS && ELIPS.pagination) ? ELIPS.pagination.normalize(pagination || { page: 1, pageSize: PAGE_SIZE, total: 0 }) : null;
-        if (!p || p.total <= 0) { el.innerHTML = ''; return; }
-        if (p.totalPages <= 1) {
-            el.innerHTML = '<span class="us-count">Menampilkan semua ' + p.total + '</span>';
-            return;
-        }
-        el.innerHTML = '<span class="us-count">Menampilkan ' + p.from + '-' + p.to + ' dari ' + p.total + '</span><span class="lm-pages">' +
-            '<button type="button" class="btn btn-outline" data-page="' + (p.page - 1) + '"' + (p.page <= 1 ? ' disabled' : '') + ' aria-label="Halaman sebelumnya"><i class="bi bi-chevron-left"></i></button>' +
-            '<b>' + p.page + ' / ' + p.totalPages + '</b>' +
-            '<button type="button" class="btn btn-outline" data-page="' + (p.page + 1) + '"' + (p.page >= p.totalPages ? ' disabled' : '') + ' aria-label="Halaman berikutnya"><i class="bi bi-chevron-right"></i></button></span>';
+        ELIPS.pagination.render('auPager', pagination || { page: 1, pageSize: PAGE_SIZE, total: 0 }, function (next) {
+            state.page = next;
+            load();
+            $('auListTitle').scrollIntoView({ behavior: 'smooth', block: 'start' });
+        });
     }
 
     function load() {
@@ -248,12 +242,5 @@ document.addEventListener('DOMContentLoaded', function () {
         var id = row.getAttribute('data-id');
         state.open[id] = !state.open[id];
         renderRows((state.last && state.last.items) || [], (state.last && state.last.pagination) || { page: state.page, pageSize: PAGE_SIZE, total: 0 });
-    });
-    $('auPager').addEventListener('click', function (e) {
-        var btn = e.target.closest('[data-page]');
-        if (!btn || btn.disabled) return;
-        state.page = Number(btn.getAttribute('data-page')) || 1;
-        load();
-        $('auListTitle').scrollIntoView({ behavior: 'smooth', block: 'start' });
     });
 });

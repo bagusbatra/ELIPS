@@ -29,7 +29,7 @@ const ELIPS_TP_MATERIAL_KINDS = ['teks', 'dokumen', 'video', 'tautan'];
 /** Nomor halaman dan ukuran halaman (maksimal 20) untuk sebuah koleksi. */
 function elips_tp_page(array $p, string $prefix = ''): array
 {
-    $page = max(1, (int) ($p[$prefix . 'page'] ?? $p['page'] ?? 1));
+    $page = max(1, (int) ($p[$prefix === '' ? 'page' : $prefix . 'Page'] ?? $p['page'] ?? 1));
     $pageSize = (int) ($p[$prefix . 'pageSize'] ?? $p['pageSize'] ?? 20);
     if ($pageSize < 1) $pageSize = 20;
     if ($pageSize > 20) $pageSize = 20;

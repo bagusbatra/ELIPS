@@ -208,7 +208,7 @@ function renderGrid() {
         if (date) meta.push('mulai ' + date);
         if (course.meetings) meta.push(Number(course.meetings) + ' pertemuan');
         const cover = course.image
-            ? '<img src="' + exploreEsc(course.image) + '" alt="" loading="lazy" onerror="this.remove()">'
+            ? '<img src="' + exploreEsc(/^(https?:|data:|\/)/i.test(course.image) ? course.image : ELIPS.basePathPrefix() + course.image) + '" alt="" loading="lazy" onerror="this.remove()">'
             : '';
         const tone = Math.abs(Number(course.id) || 0) % 4;
         return '<article class="sx-card' + (course.id === exploreSelectedId ? ' is-selected' : '') + '">' +

@@ -171,6 +171,7 @@ function renderInstructorCourses() {
         ].join('');
         tbody.appendChild(tr);
     });
+    ELIPS.pagination.dom(tbody, 'kursus');
 }
 
 function selectCourseForStructure(courseId, scrollToSection) {
@@ -439,6 +440,7 @@ function renderClassMaterialList(classItem, container) {
             '</div>'
         ].join('');
     }).join('') + '</div>';
+    ELIPS.pagination.dom(container.firstElementChild, 'materi|' + classItem.id);
 }
 
 function selectMaterialClass(classId) {
@@ -906,6 +908,9 @@ function renderTaskPanel(assignments, exams) {
         renderExamTable(exams),
         '</div>'
     ].join('');
+    // panel.children: [blok Tugas, blok Ujian]; daftar ada di elemen terakhir tiap blok.
+    ELIPS.pagination.dom(panel.children[0].children[1], 'tugas|' + selectedTaskClassId);
+    ELIPS.pagination.dom(panel.children[1].children[1], 'ujian|' + selectedTaskClassId);
 }
 
 function renderAssignmentTable(assignments) {
@@ -1254,6 +1259,8 @@ function renderAssignmentSubmissionsModal() {
                 }).join('') + '</tbody></table></div>',
         '<div id="submissionReviewPanel" style="margin-top: 1rem;"></div>'
     ].join('');
+    const submissionRows = body.querySelector('tbody');
+    if (submissionRows) ELIPS.pagination.dom(submissionRows, 'kumpul|' + openSubmissionsAssignmentId);
 }
 
 function openSubmissionReview(enrollmentId) {
@@ -1482,6 +1489,8 @@ function renderExamResultsModal() {
                     ].join('');
                 }).join('') + '</tbody></table>'
     ].join('');
+    const resultRows = body.querySelector('tbody');
+    if (resultRows) ELIPS.pagination.dom(resultRows, 'hasil|' + exam.id);
 }
 
 function saveExamResultRow(examId, enrollmentId) {

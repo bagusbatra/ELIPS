@@ -1,4 +1,5 @@
-﻿/* ============================================================
+﻿/* Direktori: assets/css/auth.css */
+/* ============================================================
    ELIPS LMS - auth.css
    Tampilan modern untuk halaman masuk dan daftar. Semua aturan
    dibatasi pada body.auth-page agar halaman lain tidak berubah.
@@ -588,5 +589,3 @@ body.register-page .auth-card {
         transition: none;
     }
 }
-
-

@@ -50,7 +50,7 @@ define('BASE_URL', elips_detect_base_url());
 // Konfigurasi: includes/maintenance.php
 // ============================================================
 (function (): void {
-    $cfgPath = __DIR__ . '/maintenance';
+    $cfgPath = __DIR__ . '/maintenance.php';
     if (!is_file($cfgPath)) {
         return;
     }

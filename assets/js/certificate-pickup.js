@@ -1,4 +1,5 @@
-﻿// certificate-pickup.js - modal scan QR/barcode + foto bukti ambil sertifikat
+﻿// Direktori: assets/js/certificate-pickup.js
+// certificate-pickup.js - modal scan QR/barcode + foto bukti ambil sertifikat
 (function () {
     'use strict';
     var state = { stream: null, photo: '', cert: null, scanning: false, detector: null, scanTimer: null };

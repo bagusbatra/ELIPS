@@ -238,16 +238,8 @@ document.addEventListener('DOMContentLoaded', function () {
             }).join('') + '</tr>';
         }).join('');
         var html = '<div class="rp-tablewrap"><table class="rp-table"><thead>' + head + '</thead><tbody>' + body + '</tbody></table></div>';
-        var pg = t.pagination;
-        if (pg && pg.totalPages > 1) {
-            var p = Number(pg.page || 1), pages = Number(pg.totalPages || 1);
-            var from = (p - 1) * Number(pg.pageSize || 20) + 1;
-            var to = Math.min(Number(pg.total || 0), p * Number(pg.pageSize || 20));
-            html += '<div class="lm-pager"><span class="us-count">Menampilkan ' + from + '-' + to + ' dari ' + pg.total + '</span><span class="lm-pages">' +
-                '<button type="button" class="btn btn-outline" data-table-page="' + (p - 1) + '"' + (p <= 1 ? ' disabled' : '') + ' aria-label="Halaman sebelumnya"><i class="bi bi-chevron-left"></i></button>' +
-                '<b>' + p + ' / ' + pages + '</b>' +
-                '<button type="button" class="btn btn-outline" data-table-page="' + (p + 1) + '"' + (p >= pages ? ' disabled' : '') + ' aria-label="Halaman berikutnya"><i class="bi bi-chevron-right"></i></button></span></div>';
-        }
+        // Tempat pager; diisi ELIPS.pagination setelah HTML dipasang (lihat renderContent).
+        if (t.pagination && t.pagination.totalPages > 1) html += '<div id="rpTablePager" class="lm-pager"></div>';
         return html;
     }
 
@@ -291,6 +283,23 @@ document.addEventListener('DOMContentLoaded', function () {
 
     function renderContent() {
         $('rpContent').innerHTML = state.domain === 'all' ? renderOverview() : renderDetail(state.domain);
+        if (state.domain !== 'all' && $('rpTablePager')) {
+            var t = state.tableCache[state.domain] || section(state.domain).table;
+            ELIPS.pagination.render('rpTablePager', t.pagination, loadTablePage);
+        }
+    }
+
+    function loadTablePage(next) {
+        state.tablePage = next;
+        var payload = basePayload();
+        payload.domain = state.domain;
+        payload.page = next;
+        var d = call('report.table', payload);
+        if (d && d.table) {
+            state.tableCache[state.domain] = d.table;
+            if (d.table.pagination) state.tablePage = d.table.pagination.page;
+            renderContent();
+        }
     }
 
     // ---------- log aktivitas ----------
@@ -342,15 +351,10 @@ document.addEventListener('DOMContentLoaded', function () {
             }).join('');
         }
         var d = logData;
-        var from = d.total ? (d.page - 1) * d.perPage + 1 : 0;
-        var to = Math.min(d.total, d.page * d.perPage);
-        var pager = '<span class="rp-pager-info">Menampilkan ' + from + '–' + to + ' dari ' + d.total + ' aktivitas</span>';
-        if (d.pages > 1) {
-            pager += '<span class="rp-pager-nav"><button type="button" class="btn btn-outline" data-page="' + (d.page - 1) + '"' + (d.page <= 1 ? ' disabled' : '') + '>‹ Sebelumnya</button>' +
-                '<b>' + d.page + ' / ' + d.pages + '</b>' +
-                '<button type="button" class="btn btn-outline" data-page="' + (d.page + 1) + '"' + (d.page >= d.pages ? ' disabled' : '') + '>Berikutnya ›</button></span>';
-        }
-        $('rpLogPager').innerHTML = pager;
+        ELIPS.pagination.render('rpLogPager', { page: d.page, pageSize: d.perPage, total: d.total }, function (next) {
+            state.log.page = next;
+            loadLog();
+        });
     }
 
     function csvCell(v) { return '"' + String(v === null || v === undefined ? '' : v).replace(/"/g, '""') + '"'; }
@@ -404,21 +408,6 @@ document.addEventListener('DOMContentLoaded', function () {
         if (b) selectDomain(b.getAttribute('data-dom'));
     });
     $('rpContent').addEventListener('click', function (e) {
-        var pg = e.target.closest('[data-table-page]');
-        if (pg) {
-            if (pg.disabled || state.domain === 'all') return;
-            state.tablePage = Number(pg.getAttribute('data-table-page')) || 1;
-            var payload = basePayload();
-            payload.domain = state.domain;
-            payload.page = state.tablePage;
-            var d = call('report.table', payload);
-            if (d && d.table) {
-                state.tableCache[state.domain] = d.table;
-                if (d.table.pagination) state.tablePage = d.table.pagination.page;
-                renderContent();
-            }
-            return;
-        }
         var b = e.target.closest('.rp-dcard');
         if (b) selectDomain(b.getAttribute('data-dom'));
     });
@@ -442,12 +431,6 @@ document.addEventListener('DOMContentLoaded', function () {
         qTimer = setTimeout(function () { state.log.q = v.trim(); state.log.page = 1; loadLog(); }, 300);
     });
     $('rpLogCsv').addEventListener('click', exportCsv);
-    $('rpLogPager').addEventListener('click', function (e) {
-        var b = e.target.closest('[data-page]');
-        if (!b || b.disabled) return;
-        state.log.page = Number(b.getAttribute('data-page'));
-        loadLog();
-    });
     $('rpLogBody').addEventListener('click', function (e) {
         var b = e.target.closest('[data-log]');
         if (!b) return;

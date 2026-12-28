@@ -1,3 +1,4 @@
+// Direktori: assets/js/pages/instructor/students.js
 // ELIPS LMS - skrip halaman instructor/students.php
 // Diekstrak dari inline <script>; URL relatif terhadap halaman.
 let currentInstructor = null;
@@ -95,9 +96,11 @@ function renderInstructorStudents() {
     });
 
     tbody.innerHTML = '';
+    const pageKey = ['peserta', document.getElementById('courseFilter').value, statusFilter, search].join('|');
 
     if (rows.length === 0) {
         tbody.innerHTML = '<tr><td colspan="7" style="text-align: center; padding: 2rem; color: var(--text-secondary);">Tidak ada peserta yang sesuai filter.</td></tr>';
+        ELIPS.pagination.dom(tbody, pageKey);
         return;
     }
 
@@ -171,6 +174,7 @@ function renderInstructorStudents() {
             });
         }
     });
+    ELIPS.pagination.dom(tbody, pageKey);
 }
 
 let currentGradeClassId = null;
@@ -416,6 +420,8 @@ function renderRosterCard(data) {
             '</tr></thead><tbody>', rows, '</tbody></table></div>'
         ].join('') : '<div class="form-hint">Belum ada peserta aktif pada kelas ini.</div>'
     ].join('');
+    const rosterBody = card.querySelector('tbody');
+    if (rosterBody) ELIPS.pagination.dom(rosterBody, 'nilai|' + currentGradeClassId);
 }
 
 function renderRosterComponentCell(row, component, computed) {
@@ -671,4 +677,3 @@ function saveGrade() {
     closeGradeModal();
     refreshData();
 }
-

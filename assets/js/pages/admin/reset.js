@@ -139,7 +139,7 @@ document.addEventListener('DOMContentLoaded', function () {
     function refreshConfirm() {
         if (!meta) return;
         var eff = Object.keys(effective());
-        var phrase = eff.length === meta.groups.length ? meta.phraseAll : meta.phrasePartial;
+        var phrase = eff.length === Object.keys(byKey).length ? meta.phraseAll : meta.phrasePartial;
         $('rsConfirm').disabled = busy || !meta.enabled || !eff.length ||
             $('rsPhrase').value.trim() !== phrase || $('rsPassword').value === '';
     }
@@ -147,8 +147,9 @@ document.addEventListener('DOMContentLoaded', function () {
     function preset(name) {
         picked = {};
         if (name === 'log') { picked.audit = true; picked.notif = true; }
-        else if (name === 'test') meta.groups.forEach(function (g) { if (g.key !== 'pengaturan') picked[g.key] = true; });
-        else if (name === 'all') meta.groups.forEach(function (g) { picked[g.key] = true; });
+        // byKey memuat SEMUA kelompok (semua halaman); meta.groups hanya halaman aktif.
+        else if (name === 'test') Object.keys(byKey).forEach(function (key) { if (key !== 'pengaturan') picked[key] = true; });
+        else if (name === 'all') Object.keys(byKey).forEach(function (key) { picked[key] = true; });
         showError('rsError', '');
         render();
     }

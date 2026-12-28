@@ -11,7 +11,7 @@
 
     function load() {
         var res = ELIPS.api.call('payment.invoices', { status: 'all', all: 1 });
-        state.rows = (res && res.data) ? res.data : (Array.isArray(res) ? res : []);
+        state.rows = (res && res.ok && res.data) ? (Array.isArray(res.data) ? res.data : (res.data.items || [])) : [];
         if (!Array.isArray(state.rows)) state.rows = [];
         render();
     }

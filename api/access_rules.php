@@ -1,4 +1,5 @@
 <?php
+// Direktori: api/access_rules.php
 declare(strict_types=1);
 
 // ============================================================
@@ -141,6 +142,7 @@ function elips_access_rules(string $action, array $p, array $user): ?array
         'employee.create' => ['users_karyawan:create'],
         'employee.sendActivation' => ['users_karyawan:create'],
 
+        'audit.list' => ['audit:view'],
         'payment.invoices' => ['payments:view', 'finance_report:view'],
         'payment.invoice' => ['payments:view'],
         'payment.proof' => ['payments:view'],
@@ -192,6 +194,25 @@ function elips_access_rules(string $action, array $p, array $user): ?array
         'marketing.followup.delete' => ['marketing_clients:delete'],
         'marketing.target.save' => ['marketing_campaigns:update'],
     ];
+
+    // Endpoint pagination generik: fitur ditentukan oleh koleksi yang diminta.
+    if ($action === 'data.list') {
+        $akun = ['users_peserta:view', 'users_tentor:view', 'users_karyawan:view'];
+        $marketing = ['marketing_campaigns:view', 'marketing_tasks:view', 'marketing_clients:view', 'marketing_reports:view'];
+        $byCollection = [
+            'users' => $akun,
+            'courseRegistrations' => ['users_peserta:view', 'marketing_clients:view'],
+            'marketingLeads' => $marketing,
+            'marketingActions' => $marketing,
+            'marketingFollowups' => $marketing,
+            'marketingCampaigns' => $marketing,
+            'marketingTasks' => ['marketing_tasks:view', 'marketing_reports:view'],
+            'marketingClients' => ['marketing_clients:view', 'marketing_reports:view'],
+            'financeInvoices' => ['payments:view', 'finance_report:view'],
+            'financeStudentAggregates' => ['payments:view', 'finance_report:view'],
+        ];
+        return $byCollection[(string) ($p['collection'] ?? '')] ?? null;
+    }
 
     // Simpan = "tambah" bila tanpa id, "ubah" bila dengan id.
     static $saves = [

@@ -181,19 +181,12 @@ document.addEventListener('DOMContentLoaded', function () {
     }
 
     function renderPager() {
-        var pager = $('arPager');
-        if (!pager) return;
-        var total = Number((pagination && pagination.total) || 0);
-        var pages = Math.max(1, Number((pagination && pagination.totalPages) || 1));
-        var p = Number((pagination && pagination.page) || page || 1);
-        if (!total) { pager.innerHTML = ''; return; }
-        if (pages <= 1) { pager.innerHTML = '<span class="us-count">Menampilkan semua ' + total + '</span>'; return; }
-        var from = (p - 1) * pageSize + 1;
-        var to = Math.min(total, p * pageSize);
-        pager.innerHTML = '<span class="us-count">Menampilkan ' + from + '-' + to + ' dari ' + total + ' karyawan</span><span class="lm-pages">' +
-            '<button type="button" class="btn btn-outline" data-page="' + (p - 1) + '"' + (p <= 1 ? ' disabled' : '') + ' aria-label="Halaman sebelumnya"><i class="bi bi-chevron-left"></i></button>' +
-            '<b>' + p + ' / ' + pages + '</b>' +
-            '<button type="button" class="btn btn-outline" data-page="' + (p + 1) + '"' + (p >= pages ? ' disabled' : '') + ' aria-label="Halaman berikutnya"><i class="bi bi-chevron-right"></i></button></span>';
+        ELIPS.pagination.render('arPager', {
+            page: (pagination && pagination.page) || page, pageSize: pageSize, total: (pagination && pagination.total) || 0
+        }, function (next) {
+            page = next;
+            load(true);
+        });
     }
 
     function renderMain() {
@@ -541,13 +534,6 @@ document.addEventListener('DOMContentLoaded', function () {
     });
     $('arCsv').addEventListener('click', exportSummary);
     $('arCsvDay').addEventListener('click', function () { if (data) exportDaily(allFilteredStaff(), 'harian'); });
-    var pagerEl = $('arPager');
-    if (pagerEl) pagerEl.addEventListener('click', function (e) {
-        var btn = e.target.closest('[data-page]');
-        if (!btn || btn.disabled) return;
-        page = Number(btn.getAttribute('data-page')) || 1;
-        load(true);
-    });
 
     state.anchor = fmtDate(new Date());
     state.from = monthStart(state.anchor);

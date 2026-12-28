@@ -57,9 +57,14 @@
         sel.value = current;
     }
 
+    // Alamat penuh (http, data:, /...) dipakai apa adanya; hanya alamat relatif yang diberi awalan.
+    function imageUrl(src) {
+        return /^(https?:|data:|\/)/i.test(src) ? src : ELIPS.basePathPrefix() + src;
+    }
+
     function imageStyle(course) {
         if (!course.image) return '';
-        return ' style="background-image:url(\'' + ELIPS.basePathPrefix() + esc(course.image) + '\')"';
+        return ' style="background-image:url(\'' + esc(imageUrl(course.image)) + '\')"';
     }
 
     function actionButtons(course) {
@@ -647,7 +652,7 @@
         $('courseDiscount').value = c && Number(c.discountPrice) > 0 ? Math.round(c.discountPrice) : '';
         $('courseMeetings').value = c && c.meetings ? c.meetings : '';
         fillLocationSelect('courseLocation', c ? c.location || '' : '');
-        setPreview(c && c.image ? ELIPS.basePathPrefix() + c.image : '');
+        setPreview(c && c.image ? imageUrl(c.image) : '');
         $('courseModal').hidden = false;
         $('courseTitle').focus();
     }

@@ -183,6 +183,8 @@ function elips_dispatch_core(string $action, array $payload): array
             return elips_action_report_daily($payload);
         case 'report.log':
             return elips_action_report_log($payload);
+        case 'report.table':
+            return elips_action_report_table($payload);
         case 'payment.target.save':
             return elips_action_payment_target_save($payload);
         case 'curriculum.create':

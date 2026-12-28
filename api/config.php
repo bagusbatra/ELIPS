@@ -1,21 +1,26 @@
 <?php
+// Direktori: api/config.php
 declare(strict_types=1);
 
 // ============================================================
 // ELIPS LMS - konfigurasi backend
-// Nilai dapat dioverride lewat environment variable sehingga
-// kredensial tidak perlu diubah di kode saat deployment.
+// Kata sandi TIDAK ditulis di berkas ini. Urutan sumber nilai:
+// environment variable, lalu api/config.local.php (tidak ikut Git), lalu bawaan.
+// Contoh isinya ada di api/config.local.example.php.
 // ============================================================
+
+$local = is_file(__DIR__ . '/config.local.php') ? (array) require __DIR__ . '/config.local.php' : [];
+$localDb = (array) ($local['db'] ?? []);
 
 return [
     // development | production. Pada production seed demo ditolak.
-    'env' => getenv('ELIPS_ENV') ?: 'development',
+    'env' => getenv('ELIPS_ENV') ?: ($local['env'] ?? 'development'),
     'db' => [
-        'host' => getenv('ELIPS_DB_HOST') ?: '127.0.0.1',
-        'port' => (int) (getenv('ELIPS_DB_PORT') ?: 3306),
-        'name' => getenv('ELIPS_DB_NAME') ?: 'u403525286_elips_lms',
-        'user' => getenv('ELIPS_DB_USER') ?: 'u403525286_elips_lms',
-        'pass' => getenv('ELIPS_DB_PASS') ?: 'Elips123!!',
+        'host' => getenv('ELIPS_DB_HOST') ?: ($localDb['host'] ?? '127.0.0.1'),
+        'port' => (int) (getenv('ELIPS_DB_PORT') ?: ($localDb['port'] ?? 3306)),
+        'name' => getenv('ELIPS_DB_NAME') ?: ($localDb['name'] ?? 'u403525286_elips_lms'),
+        'user' => getenv('ELIPS_DB_USER') ?: ($localDb['user'] ?? 'u403525286_elips_lms'),
+        'pass' => getenv('ELIPS_DB_PASS') ?: ($localDb['pass'] ?? 'Elips123!!'),
     ],
     // Mode 1 database: semua tabel (termasuk presensi karyawan) disimpan di database utama.
     // Password akun demo. Dipakai hanya oleh installer.

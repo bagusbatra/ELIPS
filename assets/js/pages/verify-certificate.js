@@ -9,7 +9,6 @@ document.addEventListener('DOMContentLoaded', function () {
     const base = (ELIPS.api && ELIPS.api.base) || 'api/index.php';
     const esc = ELIPS.escapeHtml;
     let currentCert = null;
-    let currentParams = {};
     let transcriptPage = 1;
 
     function clearPager() {
@@ -40,24 +39,31 @@ document.addEventListener('DOMContentLoaded', function () {
         if (!c) return;
         const flat = [];
         (c.groups || []).forEach(function (g) {
-            (g.items || []).forEach(function (it) {
+            (g.items || []).forEach(function (it, i) {
                 flat.push({
-                    id: flat.length + 1, group: g.title || '', title: it.title || '',
+                    id: flat.length + 1, no: i + 1, group: g.title || '', title: it.title || '',
                     score: Math.round(it.score), letter: it.letter || '', jp: it.jp || ''
                 });
             });
         });
-        const params = Object.assign({ page: transcriptPage, pageSize: 20, localItems: flat }, currentParams);
-        const paged = ELIPS.pagination ? ELIPS.pagination.dataList('certificateTranscript', params)
-            : { items: flat.slice((transcriptPage - 1) * 20, transcriptPage * 20), pagination: { page: transcriptPage, pageSize: 20, total: flat.length, totalPages: Math.max(1, Math.ceil(flat.length / 20)) } };
-        const visible = paged.items || [];
-        transcriptPage = (paged.pagination && paged.pagination.page) || transcriptPage;
+        // Seluruh nilai sudah ada di respons cert.verify, jadi halaman dipotong di browser
+        // (tidak memverifikasi ulang ke server setiap ganti halaman).
+        const totalPages = Math.max(1, Math.ceil(flat.length / 20));
+        transcriptPage = Math.min(Math.max(1, transcriptPage), totalPages);
+        const visible = flat.slice((transcriptPage - 1) * 20, transcriptPage * 20);
+        const paged = { pagination: { page: transcriptPage, pageSize: 20, total: flat.length, totalPages: totalPages } };
         if (ELIPS.pagination) ELIPS.pagination.render(verifyTranscriptPager, paged.pagination, function (next) {
             transcriptPage = next;
             renderCert();
         });
+        let lastGroup = null;
         const rows = visible.map(function (it) {
-            return '<tr><td>' + esc(it.id) + '</td><td>' + esc(it.title) + '</td><td style="text-align:center">' + esc(it.score) +
+            let head = '';
+            if (it.group !== lastGroup) {
+                lastGroup = it.group;
+                head = '<tr><td colspan="4" style="padding-top:.75rem"><strong>' + esc(it.group) + '</strong></td></tr>';
+            }
+            return head + '<tr><td>' + esc(it.no) + '</td><td>' + esc(it.title) + '</td><td style="text-align:center">' + esc(it.score) +
                 ' (' + esc(it.letter) + ')</td><td style="text-align:center">' + esc(it.jp) + '</td></tr>';
         }).join('');
         const expired = c.expired;
@@ -82,7 +88,6 @@ document.addEventListener('DOMContentLoaded', function () {
     function verify(params) {
         verifyResult.className = 'verify-result';
         clearPager();
-        currentParams = { token: params.token || '', number: params.number || '' };
         fetch(base, {
             method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ action: 'cert.verify', payload: params })
