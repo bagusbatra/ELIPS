@@ -13,6 +13,6 @@
     const prefix = typeof window.ELIPS_BASE === 'string' ? window.ELIPS_BASE + '/' : (/\/(admin|instructor|student|employee)\/[^/]*$/.test(path) ? '../' : '');
 
     window.ELIPS_CONFIG = {
-        apiBase: prefix + 'api/index.php'
+        apiBase: prefix + 'api/index'
     };
 })(window);

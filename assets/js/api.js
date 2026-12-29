@@ -53,7 +53,7 @@
     function resolveBase() {
         const config = window.ELIPS_CONFIG || null;
         if (config && config.apiBase) return config.apiBase;
-        return basePrefix() + 'api/index.php';
+        return basePrefix() + 'api/index';
     }
 
     function supportedProtocol() {

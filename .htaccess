@@ -1,11 +1,31 @@
 RewriteEngine On
 
-# Mengarahkan URL lama yang masih memakai .php
+# ==========================================
+# 1. PENGECUALIAN KHUSUS API
+# ==========================================
+
+# Pertahankan URL /api/index.php
+# Jangan redirect atau menghapus ekstensi .php
+RewriteRule ^api/index\.php$ - [L]
+
+
+# ==========================================
+# 2. REDIRECT URL LAMA YANG MEMAKAI .PHP
+# ==========================================
+
+# Mengarahkan index.php ke halaman utama
 RewriteCond %{THE_REQUEST} \s/+index\.php(?:[\s?]|$) [NC]
 RewriteRule ^index\.php$ / [R=301,L]
 
+# Menghapus ekstensi .php dari URL selain API
 RewriteCond %{THE_REQUEST} \s/+(.+?)\.php(?:[\s?]|$) [NC]
+RewriteCond %{REQUEST_URI} !^/api/index\.php$ [NC]
 RewriteRule ^(.+)\.php$ /$1 [R=301,L,NE]
+
+
+# ==========================================
+# 3. MEMBUKA FILE PHP TANPA EKSTENSI
+# ==========================================
 
 # Membuka file PHP tanpa menampilkan ekstensi .php
 RewriteCond %{REQUEST_FILENAME} !-d

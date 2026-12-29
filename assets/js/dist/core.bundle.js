@@ -14,7 +14,7 @@
     const prefix = typeof window.ELIPS_BASE === 'string' ? window.ELIPS_BASE + '/' : (/\/(admin|instructor|student|employee)\/[^/]*$/.test(path) ? '../' : '');
 
     window.ELIPS_CONFIG = {
-        apiBase: prefix + 'api/index.php'
+        apiBase: prefix + 'api/index'
     };
 })(window);
 ;
@@ -235,7 +235,7 @@
     function resolveBase() {
         const config = window.ELIPS_CONFIG || null;
         if (config && config.apiBase) return config.apiBase;
-        return basePrefix() + 'api/index.php';
+        return basePrefix() + 'api/index';
     }
 
     function supportedProtocol() {
