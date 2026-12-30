@@ -88,8 +88,8 @@ layout('page', $page);
                 <div class="lp-detail-layout">
                     <div class="lp-detail-main">
                         <article class="lp-detail-panel lp-detail-reveal">
-                            <h2 class="lp-detail-h2">Tentang Kursus</h2>
-                            <p class="lp-detail-text">Kursus ini dirancang untuk memberikan pemahaman komprehensif tentang manajemen dasar. Peserta akan mempelajari fungsi-fungsi manajemen, pengambilan keputusan, komunikasi efektif, serta manajemen waktu dan sumber daya.</p>
+                            <h2 class="lp-detail-h2">Tentang Kursus Elips</h2>
+                            <p class="lp-detail-text">Kursus ini dirancang untuk membantu peserta mengembangkan pengetahuan dan keterampilan melalui metode pembelajaran yang terstruktur, praktis, dan relevan. Dengan materi yang aplikatif, peserta diharapkan mampu meningkatkan kompetensi dan mengoptimalkan potensi diri.</p>
                         </article>
 
                         <article class="lp-detail-panel lp-detail-reveal">
